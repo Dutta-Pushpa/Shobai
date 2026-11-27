@@ -1,0 +1,168 @@
+export type ErrorCode =
+  | "INVALID_REQUEST"
+  | "EMPTY_INPUT"
+  | "TEXT_TOO_LARGE"
+  | "FILE_TOO_LARGE"
+  | "IMAGE_TOO_LARGE"
+  | "UNSUPPORTED_FILE_TYPE"
+  | "FILE_TYPE_MISMATCH"
+  | "CORRUPT_FILE"
+  | "ENCRYPTED_PDF"
+  | "TOO_MANY_PAGES"
+  | "NO_TEXT"
+  | "TIMEOUT"
+  | "RATE_LIMITED"
+  | "OCR_UNAVAILABLE"
+  | "INTERNAL";
+
+type ErrorDefinition = {
+  status: number;
+  message: string;
+  nextStep: string;
+};
+
+const DEFINITIONS: Record<ErrorCode, ErrorDefinition> = {
+  INVALID_REQUEST: {
+    status: 400,
+    message: "The request could not be understood.",
+    nextStep: "Reload the page and try again.",
+  },
+  EMPTY_INPUT: {
+    status: 400,
+    message: "No content was received.",
+    nextStep: "Paste some text or choose a supported file, then try again.",
+  },
+  TEXT_TOO_LARGE: {
+    status: 413,
+    message: "The text is longer than the 60,000-character limit.",
+    nextStep: "Shorten the text, or split it into smaller parts.",
+  },
+  FILE_TOO_LARGE: {
+    status: 413,
+    message: "The file is larger than the 10 MB limit.",
+    nextStep: "Choose a smaller file, or paste the important text instead.",
+  },
+  IMAGE_TOO_LARGE: {
+    status: 422,
+    message: "The image has more pixels than this build can process safely.",
+    nextStep: "Resize the image so its longest side is under 6,000 pixels.",
+  },
+  UNSUPPORTED_FILE_TYPE: {
+    status: 415,
+    message: "This file type is not supported.",
+    nextStep: "Use a text-layer PDF, PNG, or JPEG file.",
+  },
+  FILE_TYPE_MISMATCH: {
+    status: 415,
+    message: "The file contents do not match its name or declared type.",
+    nextStep: "Export the file again in a supported format, then retry.",
+  },
+  CORRUPT_FILE: {
+    status: 422,
+    message: "The file could not be read. It may be damaged or malformed.",
+    nextStep: "Try another copy of the file, or paste the text instead.",
+  },
+  ENCRYPTED_PDF: {
+    status: 422,
+    message: "Password-protected PDFs are not supported.",
+    nextStep: "Remove the password in a PDF editor, then try again.",
+  },
+  TOO_MANY_PAGES: {
+    status: 422,
+    message: "The PDF has more pages than the 50-page limit.",
+    nextStep: "Split the PDF, or paste the relevant pages instead.",
+  },
+  NO_TEXT: {
+    status: 422,
+    message: "No readable text was found.",
+    nextStep: "Check that the file contains selectable text, or paste the text instead.",
+  },
+  TIMEOUT: {
+    status: 504,
+    message: "Processing took too long and was stopped.",
+    nextStep: "Try a smaller file or a shorter passage.",
+  },
+  RATE_LIMITED: {
+    status: 429,
+    message: "Too many processing requests were sent from this connection.",
+    nextStep: "Wait a few minutes before trying again.",
+  },
+  OCR_UNAVAILABLE: {
+    status: 503,
+    message: "Image text extraction is temporarily unavailable.",
+    nextStep: "Paste the text instead, or try again later.",
+  },
+  INTERNAL: {
+    status: 500,
+    message: "Something went wrong while processing the content.",
+    nextStep: "Try again. If the problem continues, use the text input instead.",
+  },
+};
+
+export type AppErrorOptions = {
+  nextStep?: string;
+  /** Seconds to wait, used by rate limiting. */
+  retryAfterSeconds?: number;
+  cause?: unknown;
+};
+
+export class AppError extends Error {
+  readonly code: ErrorCode;
+  readonly status: number;
+  readonly userMessage: string;
+  readonly nextStep: string;
+  readonly retryAfterSeconds?: number;
+
+  constructor(code: ErrorCode, options: AppErrorOptions = {}) {
+    const definition = DEFINITIONS[code];
+    super(definition.message, { cause: options.cause });
+    this.name = "AppError";
+    this.code = code;
+    this.status = definition.status;
+    this.userMessage = definition.message;
+    this.nextStep = options.nextStep ?? definition.nextStep;
+    this.retryAfterSeconds = options.retryAfterSeconds;
+  }
+}
+
+export type ErrorPayload = {
+  ok: false;
+  requestId: string;
+  error: {
+    code: ErrorCode;
+    message: string;
+    nextStep: string;
+  };
+};
+
+export type ErrorResult = {
+  status: number;
+  headers: Record<string, string>;
+  body: ErrorPayload;
+};
+
+export function toErrorResult(error: unknown, requestId: string): ErrorResult {
+  const appError =
+    error instanceof AppError ? error : new AppError("INTERNAL", { cause: error });
+
+  const headers: Record<string, string> = {
+    "cache-control": "no-store",
+  };
+  if (appError.retryAfterSeconds !== undefined) {
+    headers["retry-after"] = String(appError.retryAfterSeconds);
+  }
+
+  return {
+    status: appError.status,
+    headers,
+    body: {
+      ok: false,
+      requestId,
+      error: {
+        code: appError.code,
+        message: appError.userMessage,
+        nextStep: appError.nextStep,
+      },
+    },
+  };
+}
