@@ -1,6 +1,9 @@
 # AI Specification — Shobai
 
-**Status:** Provider-neutral behavior contract. No model/provider integration is implemented by this scaffold.
+**Status:** Provider-neutral behavior contract. No model or server-side speech
+provider is integrated in the current build. Reading and Cards are
+source-preserving/source-derived views, and Audio-first uses browser speech; none
+of these is an AI transformation.
 
 ## Intended AI tasks
 

@@ -15,6 +15,24 @@
 
 Before enabling upload, implement and test: explicit allowlist of formats/extensions; server-side MIME/content validation; byte and page limits; decompression safeguards; processing timeout; rate/usage limits; safe error handling; malware/abuse review suitable to the chosen hosting environment; and no execution of uploaded files. Store files privately with least privilege and short-lived access where storage is required. Delete temporary inputs promptly according to a published retention rule. Do not accept arbitrary URL imports in the initial release.
 
+Current build status: format allowlist, content sniffing, byte/page/pixel caps, a
+pre-parse request-body cap, a 25-second timeout, in-memory rate limiting with an
+optional shared Redis-compatible store, safe error mapping, and no document
+persistence are implemented and tested. Scanned PDF pages are rendered in-process
+for OCR with an 8 MP per-page cap; no external URL is fetched. No file is executed.
+Still open before public
+deployment: a live shared rate-limit store, access controls, malware/abuse review
+for the hosting environment, and a published privacy notice.
+
+Browser speech is client-side and user-initiated. Depending on the browser and
+installed voice, the speech engine may process text locally or through a vendor
+network service. The app does not send text to a server for speech, but it cannot
+guarantee that the browser's speech implementation is offline. This must be
+disclosed before using audio with sensitive content.
+
+The rate limiter trusts `x-forwarded-for`/`x-real-ip`. Deploy behind a proxy that
+sets and strips these headers; otherwise a direct client can spoof its identity.
+
 If URL import is later introduced, protect against SSRF by blocking loopback, private, link-local, and cloud metadata ranges; restrict schemes and redirects; re-resolve DNS safely; and limit response size/time.
 
 ## AI and prompt injection
@@ -34,6 +52,8 @@ Preferences are not diagnoses. Do not frame accessibility as charity or imply on
 - [ ] Threat model and data-flow review completed.
 - [ ] Secrets configured in server environment and rotated if ever exposed.
 - [ ] Upload allowlist, size/page/time bounds and access controls tested.
+- [ ] Shared rate-limit store configured and tested for multi-instance deployment.
+- [ ] Browser speech privacy behavior documented for the target devices.
 - [ ] Retention/deletion and provider terms documented and verified.
 - [ ] Rate limits and safe provider-failure behavior in place.
 - [ ] Logs contain no document contents, secrets, or unnecessary personal data.

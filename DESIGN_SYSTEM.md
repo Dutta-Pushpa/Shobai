@@ -47,7 +47,12 @@ Typography must support Bangla and Latin scripts. Use a readable system sans-ser
 
 ## Adaptive Switch
 
-Use three explicitly named choices: **Simplified Reading**, **Audio-first**, and **Visual Learning Cards**. Implement as accessible tabs or a labelled radio group, following the selected pattern's keyboard behavior. Announce changed mode and preserve logical focus. Mode changes must change content organization, not just color or font. If audio is not available, show a truthful unavailable state and keep transcript accessible.
+Use three explicitly named modes: **Simplified Reading**, **Audio-first**, and **Visual Learning Cards**. Implement as accessible tabs or a labelled radio group, following the selected pattern's keyboard behavior. Announce changed mode and preserve logical focus. Mode changes must change content organization, not just color or font. If audio is not available, show a truthful unavailable state and keep transcript accessible.
+
+The current build labels its source-derived panels **Reading** and **Cards**, not
+Simplified Reading or AI-generated Learning Cards, because AI adaptation is not
+configured. Keep those distinctions visible until the AI phase is implemented and
+validated.
 
 ## Interaction states
 
