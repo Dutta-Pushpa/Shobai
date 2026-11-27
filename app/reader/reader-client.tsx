@@ -1,0 +1,412 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ExtractionResult } from "@/components/reader/extraction-result";
+import { usePreferences } from "@/components/preferences-provider";
+import {
+  ACCEPTED_FILE_ATTRIBUTE,
+  INPUT_LIMITS,
+  SUPPORTED_FILE_TYPES,
+} from "@/lib/config";
+import type { ExtractResponse } from "@/types/api";
+import type { ProcessedDocument } from "@/types/content";
+import type { ContentLanguage } from "@/types/preferences";
+
+type Status = "idle" | "loading" | "success" | "error";
+type InputMode = "text" | "file";
+
+type FormError = {
+  title: string;
+  message: string;
+  requestId?: string;
+};
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function ReaderClient() {
+  const { preferences, hydrated } = usePreferences();
+  const [inputMode, setInputMode] = useState<InputMode>("text");
+  const [text, setText] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [language, setLanguage] = useState<ContentLanguage>(
+    preferences.language,
+  );
+  const [title, setTitle] = useState("");
+  const [adapt, setAdapt] = useState(false);
+  const [status, setStatus] = useState<Status>("idle");
+  const [document, setDocument] = useState<ProcessedDocument | null>(null);
+  const [formError, setFormError] = useState<FormError | null>(null);
+
+  const languageTouched = useRef(false);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const inputHeadingRef = useRef<HTMLHeadingElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (hydrated && !languageTouched.current) {
+      setLanguage(preferences.language);
+    }
+  }, [hydrated, preferences.language]);
+
+  useEffect(() => {
+    if (status === "error") errorRef.current?.focus();
+  }, [status, formError]);
+
+  const showError = (error: FormError) => {
+    setFormError(error);
+    setStatus("error");
+  };
+
+  const validate = (): FormError | null => {
+    if (inputMode === "text") {
+      const trimmed = text.trim();
+      if (!trimmed) {
+        return {
+          title: "No text to extract",
+          message: "Enter or paste some text before extracting.",
+        };
+      }
+      if (trimmed.length > INPUT_LIMITS.maxTextChars) {
+        return {
+          title: "Text is too long",
+          message: `The text is longer than the ${INPUT_LIMITS.maxTextChars.toLocaleString(
+            "en-US",
+          )}-character limit. Shorten it, or split it into smaller parts.`,
+        };
+      }
+      return null;
+    }
+
+    if (!file) {
+      return {
+        title: "No file selected",
+        message: "Choose a PDF, PNG, or JPEG file first.",
+      };
+    }
+    if (file.size === 0) {
+      return {
+        title: "The file is empty",
+        message: "Choose a file that contains text, then try again.",
+      };
+    }
+    if (file.size > INPUT_LIMITS.maxFileBytes) {
+      return {
+        title: "File is too large",
+        message: `The file is larger than the ${formatBytes(
+          INPUT_LIMITS.maxFileBytes,
+        )} limit. Choose a smaller file, or paste the important text instead.`,
+      };
+    }
+
+    const dotIndex = file.name.lastIndexOf(".");
+    const extension = dotIndex >= 0 ? file.name.slice(dotIndex).toLowerCase() : "";
+    if (!SUPPORTED_FILE_TYPES.some((type) => type.extension === extension)) {
+      return {
+        title: "Unsupported file type",
+        message: "Use a text-layer PDF, PNG, or JPEG file.",
+      };
+    }
+
+    return null;
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFormError(null);
+    setDocument(null);
+
+    const validationError = validate();
+    if (validationError) {
+      showError(validationError);
+      return;
+    }
+
+    setStatus("loading");
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 45_000);
+
+    try {
+      let response: Response;
+      if (inputMode === "text") {
+        response = await fetch("/api/extract", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            kind: "text",
+            text: text.trim(),
+            language,
+            title: title.trim() || undefined,
+            adapt,
+          }),
+          signal: controller.signal,
+        });
+      } else {
+        const formData = new FormData();
+        if (file) formData.set("file", file);
+        formData.set("language", language);
+        if (title.trim()) formData.set("title", title.trim());
+        formData.set("adapt", String(adapt));
+        response = await fetch("/api/extract", {
+          method: "POST",
+          body: formData,
+          signal: controller.signal,
+        });
+      }
+
+      const payload = (await response
+        .json()
+        .catch(() => null)) as ExtractResponse | null;
+
+      if (!response.ok || !payload || payload.ok !== true) {
+        const serverError = payload && payload.ok === false ? payload.error : null;
+        showError({
+          title: serverError?.message ?? "The server returned an unexpected response.",
+          message:
+            serverError?.nextStep ??
+            "Try again. If the problem continues, paste the text instead.",
+          requestId: payload?.requestId,
+        });
+        return;
+      }
+
+      setDocument(payload.document);
+      setStatus("success");
+    } catch (error) {
+      const aborted = error instanceof DOMException && error.name === "AbortError";
+      showError({
+        title: aborted ? "The request timed out" : "The request could not reach the server",
+        message: aborted
+          ? "Processing took longer than 45 seconds. Try a smaller file or a shorter passage."
+          : "Check your connection and try again.",
+      });
+    } finally {
+      window.clearTimeout(timer);
+    }
+  };
+
+  const handleReset = () => {
+    setDocument(null);
+    setFormError(null);
+    setStatus("idle");
+    setText("");
+    setFile(null);
+    setTitle("");
+    setAdapt(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    window.requestAnimationFrame(() => inputHeadingRef.current?.focus());
+  };
+
+  return (
+    <div className="reader-layout">
+      <section className="reader-panel" aria-labelledby="input-title">
+        <h2 id="input-title" ref={inputHeadingRef} tabIndex={-1}>
+          Provide content
+        </h2>
+        <p className="field-hint">
+          Paste text or choose a supported file. Extraction happens on the
+          server; nothing is saved after the response.
+        </p>
+
+        {preferences.keyboardFirst ? (
+          <aside className="notice keyboard-tips" aria-labelledby="keyboard-tips-title">
+            <h3 id="keyboard-tips-title">Keyboard tips</h3>
+            <ul>
+              <li>Tab moves between controls; Shift+Tab moves backward.</li>
+              <li>Use arrow keys inside a radio group to change the selection.</li>
+              <li>Results appear below the form after extraction finishes.</li>
+            </ul>
+          </aside>
+        ) : null}
+
+        <form
+          className="reader-form"
+          onSubmit={handleSubmit}
+          aria-busy={status === "loading"}
+          noValidate
+        >
+          <fieldset className="form-group">
+            <legend>Input method</legend>
+            <div className="choice-row">
+              <label className="choice">
+                <input
+                  type="radio"
+                  name="input-mode"
+                  value="text"
+                  checked={inputMode === "text"}
+                  onChange={() => {
+                    setInputMode("text");
+                    setFormError(null);
+                  }}
+                />
+                <span>Paste text</span>
+              </label>
+              <label className="choice">
+                <input
+                  type="radio"
+                  name="input-mode"
+                  value="file"
+                  checked={inputMode === "file"}
+                  onChange={() => {
+                    setInputMode("file");
+                    setFormError(null);
+                  }}
+                />
+                <span>Upload a file</span>
+              </label>
+            </div>
+          </fieldset>
+
+          {inputMode === "text" ? (
+            <div className="form-group">
+              <label htmlFor="source-text">Source text</label>
+              <p className="field-hint" id="source-text-hint">
+                Bangla or English, up to{" "}
+                {INPUT_LIMITS.maxTextChars.toLocaleString("en-US")} characters.
+                Headings separated by blank lines are detected.
+              </p>
+              <textarea
+                id="source-text"
+                name="text"
+                rows={10}
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                aria-describedby="source-text-hint source-text-count"
+              />
+              <p
+                className={`field-hint${text.length > INPUT_LIMITS.maxTextChars ? " over-limit" : ""}`}
+                id="source-text-count"
+              >
+                {text.length.toLocaleString("en-US")} /{" "}
+                {INPUT_LIMITS.maxTextChars.toLocaleString("en-US")} characters
+              </p>
+            </div>
+          ) : (
+            <div className="form-group">
+              <label htmlFor="source-file">Source file</label>
+              <p className="field-hint" id="source-file-hint">
+                Text-layer PDF up to {INPUT_LIMITS.maxPdfPages} pages, or PNG/JPEG
+                up to {formatBytes(INPUT_LIMITS.maxFileBytes)}. Scanned PDF pages
+                are OCR&apos;d for up to {INPUT_LIMITS.maxOcrPages} pages; images
+                are read by machine OCR. Check the extracted text against the
+                original.
+              </p>
+              <input
+                id="source-file"
+                name="file"
+                ref={fileInputRef}
+                type="file"
+                accept={ACCEPTED_FILE_ATTRIBUTE}
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                aria-describedby="source-file-hint"
+              />
+              {file ? (
+                <p className="file-meta">
+                  Selected: {file.name} ({formatBytes(file.size)})
+                </p>
+              ) : null}
+            </div>
+          )}
+
+          <div className="form-row">
+            <div className="form-group">
+              <label htmlFor="content-language">Content language</label>
+              <select
+                id="content-language"
+                name="language"
+                value={language}
+                onChange={(event) => {
+                  languageTouched.current = true;
+                  setLanguage(event.target.value as ContentLanguage);
+                }}
+              >
+                <option value="bn">বাংলা (Bangla)</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label htmlFor="document-title">Title (optional)</label>
+              <input
+                id="document-title"
+                name="title"
+                type="text"
+                value={title}
+                maxLength={INPUT_LIMITS.maxTitleChars}
+                autoComplete="off"
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            </div>
+          </div>
+
+          <label className="choice choice-block">
+            <input
+              type="checkbox"
+              checked={adapt}
+              onChange={(event) => setAdapt(event.target.checked)}
+            />
+            <span>
+              <strong>Generate AI adaptations</strong>
+              <span className="choice-description">
+                If an AI provider is configured, extracted text is sent to that
+                server-side provider to create simplified text, key points, and
+                definitions. Leave this off for source-only views.
+              </span>
+            </span>
+          </label>
+
+          <p className="privacy-note">
+            Privacy: extraction happens in memory for this request and is not
+            stored by Shobai. If you enable AI adaptations, the extracted text is
+            sent to the configured provider, whose retention and processing terms
+            apply. Do not upload sensitive documents. No account is required.
+          </p>
+
+          <div className="form-actions">
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={status === "loading"}
+            >
+              {status === "loading" ? "Extracting…" : "Extract source text"}
+            </button>
+          </div>
+          <p className="field-hint">
+            You will see the extracted source, its references, and any warnings.
+            AI-generated adaptations are optional and only run when a provider is
+            configured and you enable them.
+          </p>
+        </form>
+
+        <div className="status-region" role="status" aria-live="polite">
+          {status === "loading"
+            ? "Extracting source text. This can take a few seconds for a file, and longer if AI adaptation is enabled."
+            : status === "success"
+              ? "Extraction complete. The extracted source is shown below."
+              : ""}
+        </div>
+
+        {formError ? (
+          <div
+            className="error-summary"
+            role="alert"
+            tabIndex={-1}
+            ref={errorRef}
+          >
+            <strong>{formError.title}</strong>
+            <p>{formError.message}</p>
+            {formError.requestId ? (
+              <p className="field-hint">Request ID: {formError.requestId}</p>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+
+      {document && status === "success" ? (
+        <ExtractionResult document={document} onReset={handleReset} />
+      ) : null}
+    </div>
+  );
+}

@@ -1,0 +1,501 @@
+"use client";
+
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
+import { AudioReader } from "@/components/reader/audio-reader";
+import { LANGUAGE_LABELS } from "@/lib/config";
+import {
+  excerpt,
+  extractKeySentences,
+  splitSentences,
+} from "@/lib/processing/readability";
+import type {
+  AdaptationInfo,
+  ContentSection,
+  ProcessedDocument,
+  SourceReference,
+} from "@/types/content";
+
+const MODES = [
+  { id: "source", label: "Source" },
+  { id: "reading", label: "Reading" },
+  { id: "cards", label: "Cards" },
+  { id: "audio", label: "Audio-first" },
+] as const;
+
+const KIND_LABELS = {
+  text: "Pasted text",
+  pdf: "PDF document",
+  image: "Image (machine OCR)",
+} as const;
+
+type Mode = (typeof MODES)[number]["id"];
+
+function formatSourceRef(reference: SourceReference): string {
+  const [base, part] = reference.split("/part:");
+  const [kind, number] = base.split(":");
+  const label =
+    kind === "page"
+      ? "Page"
+      : kind === "image"
+        ? "Image"
+        : kind === "text"
+          ? "Text block"
+          : "Source";
+  const primary = number ? `${label} ${number}` : label;
+  return part ? `${primary}, part ${part}` : primary;
+}
+
+function formatBytes(bytes: number | undefined): string | null {
+  if (bytes === undefined) return null;
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function SourceRefs({ references }: { references: SourceReference[] }) {
+  return (
+    <ul className="ref-list" aria-label="Source references">
+      {references.map((reference) => (
+        <li key={reference}>
+          <span className="ref-badge">{formatSourceRef(reference)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Uncertainties({ notes }: { notes: string[] }) {
+  if (notes.length === 0) return null;
+  return (
+    <div className="uncertainty">
+      <strong>Uncertainty</strong>
+      <ul>
+        {notes.map((note) => (
+          <li key={note}>{note}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const ADAPTATION_COPY: Record<
+  Exclude<AdaptationInfo["status"], "disabled">,
+  { title: string; body: string }
+> = {
+  not_configured: {
+    title: "AI adaptation not configured",
+    body: "AI adaptation was requested, but this server has no AI provider configured. Reading and Cards remain source-derived.",
+  },
+  complete: {
+    title: "AI adaptation complete",
+    body: "Generated text is labelled separately below. The extracted source remains available and authoritative in the Source tab.",
+  },
+  partial: {
+    title: "AI adaptation is partial",
+    body: "Only part of the source was adapted, or some generated items were omitted. Review the warnings and the source before relying on generated text.",
+  },
+  failed: {
+    title: "AI adaptation failed",
+    body: "The configured AI provider could not complete a valid adaptation. Source-only views remain available.",
+  },
+};
+
+function AdaptationNotice({
+  adaptation,
+  generatedOutputs,
+}: {
+  adaptation: AdaptationInfo | undefined;
+  generatedOutputs: string[];
+}) {
+  if (!adaptation || adaptation.status === "disabled") return null;
+  const copy = ADAPTATION_COPY[adaptation.status];
+
+  return (
+    <section
+      className={`adaptation-panel adaptation-${adaptation.status}`}
+      aria-labelledby="adaptation-title"
+    >
+      <h3 id="adaptation-title">{copy.title}</h3>
+      <p>{copy.body}</p>
+      {generatedOutputs.length > 0 ? (
+        <p className="field-hint">
+          Generated outputs: {generatedOutputs.join(", ")}.
+        </p>
+      ) : null}
+      {adaptation.provider || adaptation.model ? (
+        <p className="field-hint">
+          Provider: {adaptation.provider ?? "configured provider"}
+          {adaptation.model ? ` · Model: ${adaptation.model}` : ""}
+        </p>
+      ) : null}
+      {adaptation.warnings.length > 0 ? (
+        <div className="uncertainty">
+          <strong>Adaptation notes</strong>
+          <ul>
+            {adaptation.warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function GeneratedBlock({
+  label,
+  text,
+}: {
+  label: string;
+  text: string;
+}) {
+  return (
+    <div className="generated-block">
+      <h4>{label}</h4>
+      <div className="source-text adapted-text">{text}</div>
+    </div>
+  );
+}
+
+function SourceView({ sections }: { sections: ContentSection[] }) {
+  return (
+    <div className="section-list">
+      {sections.map((section, index) => (
+        <article className="source-section" key={section.id}>
+          <div className="section-meta">
+            <h3>{section.heading ?? `Section ${index + 1}`}</h3>
+            <SourceRefs references={section.sourceRefs} />
+          </div>
+          <div className="source-text">{section.originalText}</div>
+          <Uncertainties notes={section.uncertainties} />
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function ReadingView({ sections }: { sections: ContentSection[] }) {
+  const hasGenerated = sections.some((section) => Boolean(section.simpleText));
+
+  return (
+    <div className="reading-view">
+      <p className="notice" role="note">
+        {hasGenerated ? (
+          <>
+            <strong>AI-generated reading adaptation.</strong> The generated text
+            is not the source. Check names, numbers, warnings, and uncertainty
+            notes against the extracted source shown below.
+          </>
+        ) : (
+          <>
+            <strong>Source-preserving reading view.</strong> Wording is unchanged.
+            AI simplification is not configured; the highlighted lines are
+            extracted from the source, not generated.
+          </>
+        )}
+      </p>
+      <nav aria-label="Sections in this reading view">
+        <ol className="reading-nav">
+          {sections.map((section, index) => (
+            <li key={section.id}>
+              <a href={`#reading-${section.id}`}>
+                {section.heading ?? `Section ${index + 1}`}
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      {sections.map((section, index) => {
+        const sentences = splitSentences(section.originalText);
+        const keySentences = extractKeySentences(section.originalText, 2);
+        const showKeySentences =
+          !section.simpleText &&
+          keySentences.length > 0 &&
+          sentences.length > keySentences.length;
+        return (
+          <article
+            className="reading-section"
+            id={`reading-${section.id}`}
+            key={section.id}
+          >
+            <div className="section-meta">
+              <h3>{section.heading ?? `Section ${index + 1}`}</h3>
+              <SourceRefs references={section.sourceRefs} />
+            </div>
+            {section.simpleText ? (
+              <GeneratedBlock
+                label="Generated adaptation (AI)"
+                text={section.simpleText}
+              />
+            ) : null}
+            {section.keyPoints.length > 0 ? (
+              <div className="key-sentences">
+                <h4>Key points (AI-generated)</h4>
+                <ul>
+                  {section.keyPoints.map((point) => (
+                    <li key={point}>{point}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : showKeySentences ? (
+              <div className="key-sentences">
+                <h4>Key sentences (extracted)</h4>
+                <ul>
+                  {keySentences.map((sentence) => (
+                    <li key={sentence}>{sentence}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <div className="source-text reading-text">{section.originalText}</div>
+            <Uncertainties notes={section.uncertainties} />
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function CardsView({ sections }: { sections: ContentSection[] }) {
+  const hasGenerated = sections.some(
+    (section) =>
+      Boolean(section.simpleText) ||
+      section.keyPoints.length > 0 ||
+      section.definitions.length > 0,
+  );
+
+  return (
+    <div className="cards-view">
+      <p className="notice" role="note">
+        {hasGenerated ? (
+          <>
+            <strong>Cards with AI-generated content.</strong> Key points and
+            definitions are generated adaptations, not source facts. Each card
+            keeps its source reference and the source remains available.
+          </>
+        ) : (
+          <>
+            <strong>Source cards, not AI summaries.</strong> Each card uses
+            extracted source sentences and its original reference. AI-generated
+            key points and image descriptions are not configured.
+          </>
+        )}
+      </p>
+      <div className="learning-card-grid">
+        {sections.map((section, index) => {
+          const keySentences = extractKeySentences(section.originalText, 2);
+          const preview =
+            keySentences.length > 0
+              ? keySentences.join(" ")
+              : excerpt(section.originalText);
+          return (
+            <article className="learning-card" key={section.id}>
+              <p className="eyebrow">
+                {section.keyPoints.length > 0 ||
+                section.definitions.length > 0 ||
+                section.simpleText
+                  ? "AI-generated card"
+                  : "Source card"}{" "}
+                {index + 1}
+              </p>
+              <h3>{section.heading ?? `Section ${index + 1}`}</h3>
+              {section.simpleText ? (
+                <p className="card-preview generated-card-text">
+                  {excerpt(section.simpleText, 320)}
+                </p>
+              ) : (
+                <p className="card-preview">{preview}</p>
+              )}
+              {section.keyPoints.length > 0 ? (
+                <div className="card-key-points">
+                  <h4>Key points (AI-generated)</h4>
+                  <ul>
+                    {section.keyPoints.map((point) => (
+                      <li key={point}>{point}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {section.definitions.length > 0 ? (
+                <div className="card-definitions">
+                  <h4>Definitions (AI-generated)</h4>
+                  <dl>
+                    {section.definitions.map((definition) => (
+                      <div key={`${definition.term}-${definition.explanation}`}>
+                        <dt>{definition.term}</dt>
+                        <dd>{definition.explanation}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ) : null}
+              {section.imageDescriptions.length > 0 ? (
+                <div className="card-image-descriptions">
+                  <h4>Image descriptions (AI-generated)</h4>
+                  <ul>
+                    {section.imageDescriptions.map((description) => (
+                      <li key={description.description}>
+                        {description.description}
+                        {description.confidenceNote
+                          ? ` ${description.confidenceNote}`
+                          : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              <SourceRefs references={section.sourceRefs} />
+              <Uncertainties notes={section.uncertainties} />
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function ExtractionResult({
+  document,
+  onReset,
+}: {
+  document: ProcessedDocument;
+  onReset: () => void;
+}) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [mode, setMode] = useState<Mode>("source");
+  const byteLabel = formatBytes(document.source.byteSize);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [document.id]);
+
+  const handleTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    let nextIndex = index;
+    if (event.key === "ArrowRight") {
+      nextIndex = (index + 1) % MODES.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + MODES.length) % MODES.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = MODES.length - 1;
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    setMode(MODES[nextIndex].id);
+    tabRefs.current[nextIndex]?.focus();
+  };
+
+  return (
+    <section className="reader-panel result-panel" aria-labelledby="result-title">
+      <div className="result-header">
+        <div>
+          <p className="eyebrow">Extracted source</p>
+          <h2 id="result-title" ref={headingRef} tabIndex={-1}>
+            {document.title ?? "Untitled source"}
+          </h2>
+          <p className="file-meta">
+            <span>{KIND_LABELS[document.source.kind]}</span>
+            <span aria-hidden="true"> · </span>
+            <span>{LANGUAGE_LABELS[document.language]}</span>
+            {document.source.pageCount ? (
+              <>
+                <span aria-hidden="true"> · </span>
+                <span>{document.source.pageCount} pages</span>
+              </>
+            ) : null}
+            {byteLabel ? (
+              <>
+                <span aria-hidden="true"> · </span>
+                <span>{byteLabel}</span>
+              </>
+            ) : null}
+            {document.source.filename ? (
+              <>
+                <span aria-hidden="true"> · </span>
+                <span>{document.source.filename}</span>
+              </>
+            ) : null}
+          </p>
+        </div>
+        <p className={`badge badge-${document.report.extractionStatus}`}>
+          {document.report.extractionStatus === "complete"
+            ? "Extraction complete"
+            : document.report.extractionStatus === "partial"
+              ? "Partial extraction"
+              : "Extraction failed"}
+        </p>
+      </div>
+
+      {document.report.warnings.length > 0 ? (
+        <section className="warning-panel" aria-labelledby="warnings-title">
+          <h3 id="warnings-title">Processing warnings</h3>
+          <ul>
+            {document.report.warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <AdaptationNotice
+        adaptation={document.adaptation}
+        generatedOutputs={document.report.generatedOutputs}
+      />
+
+      <div className="mode-tabs" role="tablist" aria-label="Content views">
+        {MODES.map((item, index) => (
+          <button
+            key={item.id}
+            ref={(element) => {
+              tabRefs.current[index] = element;
+            }}
+            id={`mode-tab-${item.id}`}
+            type="button"
+            role="tab"
+            aria-selected={mode === item.id}
+            aria-controls="mode-panel"
+            tabIndex={mode === item.id ? 0 : -1}
+            className={`mode-tab${mode === item.id ? " is-active" : ""}`}
+            onClick={() => setMode(item.id)}
+            onKeyDown={(event) => handleTabKeyDown(event, index)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <div
+        id="mode-panel"
+        role="tabpanel"
+        aria-labelledby={`mode-tab-${mode}`}
+        tabIndex={0}
+        className="mode-panel"
+      >
+        {mode === "source" ? <SourceView sections={document.sections} /> : null}
+        {mode === "reading" ? (
+          <ReadingView sections={document.sections} />
+        ) : null}
+        {mode === "cards" ? <CardsView sections={document.sections} /> : null}
+        {mode === "audio" ? <AudioReader document={document} /> : null}
+      </div>
+
+      <div className="form-actions">
+        <button type="button" className="button button-secondary" onClick={onReset}>
+          Process different content
+        </button>
+      </div>
+    </section>
+  );
+}

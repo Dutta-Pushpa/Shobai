@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Shobai">
+  <rect width="64" height="64" rx="14" fill="#2447a8" />
+  <path
+    d="M18 40c0-10 8-18 18-18h10v10H36a8 8 0 0 0 0 16h10v10H36c-10 0-18-8-18-18Z"
+    fill="#ffffff"
+  />
+  <circle cx="46" cy="22" r="6" fill="#087e78" />
+</svg>

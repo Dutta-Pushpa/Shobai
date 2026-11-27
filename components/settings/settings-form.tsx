@@ -1,0 +1,220 @@
+"use client";
+
+import { useState } from "react";
+import { usePreferences } from "@/components/preferences-provider";
+import type { AccessPreferences } from "@/types/preferences";
+
+const modes = [
+  {
+    value: "simplified-reading",
+    label: "Simplified Reading",
+    description:
+      "Reading view with generated simplification when an AI provider is configured and enabled.",
+  },
+  {
+    value: "audio-first",
+    label: "Audio-first",
+    description:
+      "Transcript with browser speech. Voice availability varies by device.",
+  },
+  {
+    value: "visual-cards",
+    label: "Visual Learning Cards",
+    description:
+      "Learning cards with generated key points and definitions when AI is enabled.",
+  },
+] as const;
+
+const presentationOptions: Array<{
+  key: keyof AccessPreferences;
+  label: string;
+  description: string;
+}> = [
+  {
+    key: "largerText",
+    label: "Larger text",
+    description: "Increases the base text size across the app.",
+  },
+  {
+    key: "increasedSpacing",
+    label: "Increased spacing",
+    description: "Adds line, word, and letter spacing for easier reading.",
+  },
+  {
+    key: "highContrast",
+    label: "High contrast",
+    description: "Uses black text, white surfaces, and stronger borders.",
+  },
+  {
+    key: "reducedClutter",
+    label: "Reduced clutter",
+    description: "Hides decorative panels while keeping required information.",
+  },
+  {
+    key: "keyboardFirst",
+    label: "Keyboard-first hints",
+    description: "Shows keyboard tips on the reader and strengthens focus rings.",
+  },
+];
+
+export function SettingsForm() {
+  const { preferences, hydrated, setPreference, resetPreferences } =
+    usePreferences();
+  const [announcement, setAnnouncement] = useState("");
+
+  const update = <Key extends keyof AccessPreferences>(
+    key: Key,
+    value: AccessPreferences[Key],
+    label: string,
+  ) => {
+    setPreference(key, value);
+    setAnnouncement(`${label} preference updated.`);
+  };
+
+  return (
+    <div className="settings-layout">
+      <p className="notice" role="note">
+        Preferences are optional, combinable, and stored only in this browser.
+        They are not a disability profile, and you can reset them at any time.
+      </p>
+
+      <form
+        className="settings-form"
+        onSubmit={(event) => event.preventDefault()}
+        aria-describedby="settings-storage-note"
+      >
+        <fieldset className="form-group">
+          <legend>Content language</legend>
+          <p className="field-hint" id="language-hint">
+            Used for extraction warnings and, in later phases, generated text.
+          </p>
+          <div className="choice-row" aria-describedby="language-hint">
+            {(
+              [
+                { value: "bn", label: "বাংলা (Bangla)" },
+                { value: "en", label: "English" },
+              ] as const
+            ).map((option) => (
+              <label className="choice" key={option.value}>
+                <input
+                  type="radio"
+                  name="language"
+                  value={option.value}
+                  checked={preferences.language === option.value}
+                  onChange={() =>
+                    update("language", option.value, "Content language")
+                  }
+                />
+                <span>{option.label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="form-group">
+          <legend>Presentation</legend>
+          <p className="field-hint">
+            These options apply immediately and are saved on this device.
+          </p>
+          <div className="stack">
+            {presentationOptions.map((option) => (
+              <label className="choice choice-block" key={option.key}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(preferences[option.key])}
+                  onChange={(event) =>
+                    update(option.key, event.target.checked, option.label)
+                  }
+                />
+                <span>
+                  <strong>{option.label}</strong>
+                  <span className="choice-description">{option.description}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="form-group">
+          <legend>Default reading mode</legend>
+          <p className="field-hint">
+            Saved as a default for the reader. AI-generated content appears only
+            when a server provider is configured and you enable AI adaptation on
+            the reader.
+          </p>
+          <div className="stack">
+            {modes.map((mode) => (
+              <label className="choice choice-block" key={mode.value}>
+                <input
+                  type="radio"
+                  name="defaultMode"
+                  value={mode.value}
+                  checked={preferences.defaultMode === mode.value}
+                  onChange={() =>
+                    update("defaultMode", mode.value, "Default reading mode")
+                  }
+                />
+                <span>
+                  <strong>{mode.label}</strong>
+                  <span className="choice-description">{mode.description}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="form-group" aria-describedby="later-features-note">
+          <legend>Available in later phases</legend>
+          <p className="field-hint" id="later-features-note">
+            These controls are disabled because AI image descriptions and
+            server-side Bangla audio are not implemented. Browser speech is
+            available in the reader when the device has a matching voice.
+          </p>
+          <div className="stack">
+            <label className="choice choice-block choice-disabled">
+              <input type="checkbox" defaultChecked disabled />
+              <span>
+                <strong>Image descriptions</strong>
+                <span className="choice-description">
+                  Requires the AI description phase. Not available.
+                </span>
+              </span>
+            </label>
+            <label className="choice choice-block choice-disabled">
+              <input type="checkbox" defaultChecked disabled />
+              <span>
+                <strong>Captions</strong>
+                <span className="choice-description">
+                  Editable captions and synchronized highlighting are not
+                  implemented. The transcript is available now.
+                </span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div className="form-actions">
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => {
+              resetPreferences();
+              setAnnouncement("Preferences reset to defaults.");
+            }}
+          >
+            Reset preferences
+          </button>
+        </div>
+      </form>
+
+      <p className="field-hint" id="settings-storage-note">
+        {hydrated
+          ? "Preferences are stored in this browser only. Clearing site data removes them."
+          : "Loading saved preferences…"}
+      </p>
+      <p className="visually-hidden" role="status" aria-live="polite">
+        {announcement}
+      </p>
+    </div>
+  );
+}

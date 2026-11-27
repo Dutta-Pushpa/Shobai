@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PreferencesProvider } from "@/components/preferences-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Shobai — One world. Different ways to access it.",
   description:
-    "Shobai is an adaptive accessibility project in its initial development scaffold.",
+    "Shobai extracts supported text, PDF, and image content into an accessible source-first reader.",
 };
 
 export default function RootLayout({
@@ -26,9 +27,16 @@ export default function RootLayout({
             <Link href="/settings">Preferences</Link>
           </nav>
         </header>
-        <main id="main-content">{children}</main>
+        <PreferencesProvider>
+          <main id="main-content" tabIndex={-1}>
+            {children}
+          </main>
+        </PreferencesProvider>
         <footer className="site-footer">
           <p>Shobai adapts information to people—not the other way around.</p>
+          <p className="footer-note">
+            No accounts. Reader content is processed in memory and is not stored.
+          </p>
         </footer>
       </body>
     </html>

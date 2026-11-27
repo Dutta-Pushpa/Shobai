@@ -1,22 +1,17 @@
+import { ReaderClient } from "./reader-client";
+
 export default function ReaderPage() {
   return (
     <section className="page-shell" aria-labelledby="reader-title">
       <p className="eyebrow">Reader</p>
       <h1 id="reader-title">Adaptive reader</h1>
-      <div className="notice">
-        <strong>Not implemented yet</strong>
-        <p>
-          Text submission, supported-file upload, extraction, AI transformations,
-          audio playback, learning cards, and the quality report are planned work.
-          No content is uploaded or processed on this page.
-        </p>
-      </div>
-      <h2>Planned flow</h2>
-      <ol>
-        <li>Provide supported content and choose access preferences.</li>
-        <li>Review extracted source information and processing warnings.</li>
-        <li>Switch between genuinely different accessible presentations.</li>
-      </ol>
+      <p className="lede">
+        Provide pasted text, a text-layer PDF, or a PNG/JPEG image. This build
+        extracts the source, keeps page and section references, and reports what
+        it could not read. It does not generate simplified text, image
+        descriptions, cards, or audio yet.
+      </p>
+      <ReaderClient />
     </section>
   );
 }

@@ -1,10 +1,4 @@
-const preferenceGroups = [
-  { title: "Reading", options: "Simplified language, larger text, increased spacing" },
-  { title: "Vision", options: "High contrast, image descriptions, screen-reader structure" },
-  { title: "Hearing", options: "Captions, transcripts, visual alerts" },
-  { title: "Interaction", options: "Voice input, keyboard-first navigation, larger controls" },
-  { title: "Language and format", options: "Bangla, English, audio-first, simplified reading, visual cards" },
-];
+import { SettingsForm } from "@/components/settings/settings-form";
 
 export default function SettingsPage() {
   return (
@@ -12,17 +6,10 @@ export default function SettingsPage() {
       <p className="eyebrow">Preferences</p>
       <h1 id="preferences-title">Choose what works for you</h1>
       <p className="lede">
-        Preferences are planned to be optional, combinable, and editable—not a
-        disability profile. This scaffold does not save selections yet.
+        Preferences are optional, combinable, and editable. They describe how you
+        want information presented, not who you are.
       </p>
-      <div className="card-grid">
-        {preferenceGroups.map((group) => (
-          <article className="card" key={group.title}>
-            <h2>{group.title}</h2>
-            <p>{group.options}</p>
-          </article>
-        ))}
-      </div>
+      <SettingsForm />
     </section>
   );
 }

@@ -12,28 +12,47 @@ export default function HomePage() {
           each person.
         </p>
         <div className="notice" role="status">
-          <strong>Project scaffold</strong>
+          <strong>Extraction and source views are implemented</strong>
           <p>
-            The reader, file processing, AI transformations, and audio features
-            are not implemented yet. This page is an honest starting point, not a
-            live processing demo.
+            Paste text, upload a text-layer or scanned PDF (up to 10 OCR&apos;d
+            pages), or upload a PNG/JPEG image. Inspect the extracted source and
+            references, use the source-preserving Reading and Cards views, and try
+            browser speech where a voice is installed. AI simplification, AI image
+            descriptions, and validated Bangla server speech are not configured.
           </p>
         </div>
-        <div className="card-grid" aria-label="Product direction">
+        <div className="hero-actions">
+          <Link className="button button-primary" href="/reader">
+            Extract source text
+          </Link>
+          <Link className="button button-secondary" href="/settings">
+            Choose preferences
+          </Link>
+        </div>
+        <div className="card-grid" aria-label="What this build does">
           <article className="card">
             <h2>Keep the source visible</h2>
-            <p>Generated explanations should stay distinct from source content.</p>
+            <p>
+              Extracted text stays separate from any future generated adaptation.
+              Page and section references are retained where the format allows.
+            </p>
           </article>
           <article className="card">
-            <h2>Choose how to access it</h2>
-            <p>Planned modes: simplified reading, audio-first, and learning cards.</p>
+            <h2>Report the limits</h2>
+            <p>
+              Empty PDF pages, low-confidence image OCR, language mismatches, and
+              size limits are stated instead of hidden.
+            </p>
           </article>
-          <article className="card">
-            <h2>Show uncertainty</h2>
-            <p>Processing limits and unclear content should never be hidden.</p>
+          <article className="card decorative">
+            <h2>Show what is missing</h2>
+            <p>
+              AI simplification, AI image descriptions, and validated Bangla
+              server speech are not configured. Browser speech depends on the
+              voices installed on the device. No control pretends otherwise.
+            </p>
           </article>
         </div>
-        <p><Link href="/reader">View the reader development status</Link></p>
       </section>
     </div>
   );
