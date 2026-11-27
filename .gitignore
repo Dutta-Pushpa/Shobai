@@ -19,6 +19,8 @@ npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
 .next-build.log
+# Tesseract cache if a script runs without cachePath
+/*.traineddata
 
 # OS/editor files
 .DS_Store
@@ -31,3 +33,4 @@ pnpm-debug.log*
 /coverage/
 /playwright-report/
 /test-results/
+/tests/artifacts/

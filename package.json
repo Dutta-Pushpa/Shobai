@@ -2,25 +2,40 @@
   "name": "shobai",
   "version": "0.1.0",
   "private": true,
-  "description": "Adaptive accessibility application — initial scaffold",
+  "description": "Adaptive accessibility application — source extraction foundation",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:ui": "node scripts/smoke-ui.mjs",
+    "test:api": "node scripts/smoke-api.mjs",
+    "fixtures:generate": "node scripts/generate-fixtures.mjs"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@tesseract.js-data/ben": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
+    "unpdf": "^2.2.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.7",
+    "axe-core": "^4.14.1",
     "eslint": "^9.30.1",
     "eslint-config-next": "^16.4.6",
-    "typescript": "^5.8.3"
+    "pdf-lib": "^1.17.1",
+    "playwright-core": "^1.65.1",
+    "typescript": "^5.8.3",
+    "vitest": "^5.1.2"
   }
 }
