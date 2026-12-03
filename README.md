@@ -7,15 +7,19 @@ content into alternative presentations chosen by each person. A user provides
 text, a supported PDF, or an image; the product keeps extracted source text
 separate from generated adaptations and reports what it could not read.
 
-> **Repository status (27 Nov 2026):** Phase 0 scope decisions and Phases 1–2
-> are implemented for source extraction. A provider desk review is documented,
-> but empirical quality/terms validation and team confirmation remain open. The app
-> extracts pasted text, text-layer PDFs, scanned PDF pages, and PNG/JPEG images
-> (English and Bangla OCR), preserves page/section references, validates output at
-> runtime, and reports warnings. Source-preserving Reading, source-derived Cards,
-> and browser-speech Audio-first views are implemented. AI simplification, AI key
-> points/definitions, AI image descriptions, and validated server-side Bangla
-> speech are **not** implemented. No control pretends otherwise.
+> **Repository status (3 Dec 2026):** Phase 0 scope decisions, Phases 1–4, and the
+> Phase 5 server-speech code path are implemented. The app extracts pasted text,
+> text-layer PDFs, scanned PDF pages, and PNG/JPEG images (English and Bangla
+> OCR), preserves page/section references, validates output at runtime, and
+> reports warnings.
+> Reading, Cards, and Audio-first views are implemented. When the user explicitly
+> opts in **and** a server-side OpenAI-compatible provider is configured, the app
+> can generate simplified text, key points, and definitions; otherwise it keeps
+> source-preserving/source-derived views. Audio-first uses an optional Azure
+> server voice when `TTS_*` variables are configured, and otherwise falls back to
+> browser speech. No live AI or TTS provider is configured or quality-validated
+> here, so AI image descriptions remain **not** implemented and Bangla voice
+> quality remains unverified. No control pretends otherwise.
 
 ## What works
 
@@ -30,15 +34,38 @@ Failure paths are explicit: unsupported types, extension/MIME mismatch, empty or
 oversized input, corrupt PDFs, password-protected PDFs, too many pages, scans with
 no readable text, OCR failure, timeouts, and rate limits.
 
-**Source views:** The result can be inspected as Source, Reading (source wording
-unchanged), Cards (source-derived), and Audio-first (browser speech plus a
-transcript). Reading and Cards do not call AI. Browser speech uses a voice
-installed on the device; it does not autoplay and is not a validated Bangla TTS
-provider.
+**Content views:** The result can be inspected as Source, Reading, Cards, and
+Audio-first. Reading and Cards use validated AI-generated fields when adaptation
+succeeds and fall back to source-preserving/source-derived content otherwise. The
+original text and source references stay visible, and generated fields are labelled
+separately. AI adaptation is off by default and requires both an explicit user
+opt-in and server-side provider configuration. Audio-first sends one section
+chunk at a time to the optional server speech endpoint after a user action, with a
+visible transcript. If server speech is not configured or fails, browser speech
+remains available where the device has a matching voice. Nothing autoplays.
 
-**Not implemented:** AI simplification, AI-generated key points and definitions,
-AI image descriptions, server-side Bangla TTS, speech input, accounts, storage,
-and history.
+**Optional AI text adaptation:** With `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL`
+set on the server, the reader offers an off-by-default “Generate AI adaptations”
+checkbox. The endpoint returns `not_configured` without those values and keeps the
+source safe on provider failure. Generated fields are runtime-validated, labelled,
+and merged only into matching sections; the provider cannot overwrite source text,
+headings, references, or extraction warnings. A numeric-token check adds an
+uncertainty note when generated text drops a source number. See [API.md](API.md)
+and [AI_SPEC.md](AI_SPEC.md).
+
+**Optional server speech:** With `TTS_PROVIDER=azure`, `TTS_API_KEY`, and
+`TTS_REGION` set on the server, the reader fetches a configured Azure voice one
+4,000-character section chunk at a time. `TTS_VOICE_BN` defaults to
+`bn-BD-NabanitaNeural`, and `TTS_VOICE_EN` defaults to `en-US-JennyNeural`. The
+adapter builds escaped SSML, never accepts client SSML, returns audio directly,
+and does not store it. Without configuration, the API reports speech as not
+configured and the reader labels browser speech as the fallback. No live Azure call, Bangla
+listening test, latency/cost measurement, or retention-term review has been
+completed in this repository.
+
+**Not implemented:** AI image descriptions, speech input, accounts, storage, and
+history. AI text adaptation and server speech are implemented but not
+quality-validated against live providers in this repository.
 
 ## Product principle
 
@@ -58,7 +85,10 @@ certification, or a replacement for a teacher, professional, or original source.
 - `tesseract.js` with bundled English and Bangla language data for OCR
 - `vitest` for unit and integration tests
 - `playwright-core` + `axe-core` for the browser smoke test
-- Server-only route handler at `POST /api/extract`; no AI provider keys are needed
+- Server-only route handlers at `POST /api/extract` and `/api/speech`; extraction
+  works without AI or speech keys
+- Optional server-only OpenAI-compatible provider for AI text adaptation
+- Optional Azure Speech text-to-speech adapter for server-generated section audio
 - Optional Upstash Redis REST for shared rate limiting across instances
 
 ## Getting started
@@ -71,16 +101,21 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open <http://localhost:3000>. No AI or speech key is required for the implemented
-features. Do not put real credentials in `.env.example`, source control, client
-components, or browser-visible variables.
+Open <http://localhost:3000>. No AI or speech key is required for extraction,
+source-preserving views, or browser speech. To enable optional AI adaptation, set
+`AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` in `.env.local`; the reader checkbox
+still defaults to off. To enable optional server speech, set
+`TTS_PROVIDER=azure`, `TTS_API_KEY`, and `TTS_REGION`; optional `TTS_VOICE_BN`,
+`TTS_VOICE_EN`, and `TTS_ENDPOINT` override the defaults. Do not put real
+credentials in `.env.example`, source control, client components, or
+browser-visible variables.
 
 ### Checks
 
 ```bash
 npm run lint       # ESLint
 npm run typecheck  # next typegen + tsc
-npm test           # 68 unit/integration tests
+npm test           # 101 unit/integration tests
 npm run build      # production build
 ```
 
@@ -89,8 +124,8 @@ Browser and API smoke tests require a running build:
 ```bash
 npm run build
 npm run start
-npm run test:api   # 19 live endpoint checks
-npm run test:ui    # 34 keyboard, mobile, upload, mode, audio, zoom, forced-colors, reduced-motion, and axe checks
+npm run test:api   # 25 live endpoint checks
+npm run test:ui    # 44 keyboard, mobile, upload, mode, audio, zoom, forced-colors, reduced-motion, AI/server-speech UI, and axe checks
 ```
 
 `npm run fixtures:generate` rebuilds the test fixtures (requires the
@@ -102,24 +137,27 @@ are committed so the tests do not depend on installed fonts.
 ```text
 app/
   api/extract/route.ts     POST /api/extract (Node runtime)
+  api/speech/route.ts      GET status / POST section speech (Node runtime)
   reader/                  input form, extraction result, reader page
   settings/                preference page
   communication/           future-module disclosure page
   layout.tsx, page.tsx     shell, navigation, landing page
 components/
   preferences-provider.tsx localStorage-backed preference context
-  reader/                  result presentation, source views, browser speech
+  reader/                  result presentation, source views, server/browser speech
   settings/                preference controls
 lib/
-  api/                     request parsing and response mapping
-  processing/              text, PDF, OCR, language, readability, orchestration
+  ai/                      optional server-only adaptation provider and merge logic
+  api/                     request parsing, speech/extract handlers, response mapping
+  processing/              text, PDF, OCR, language, readability, speech chunking
   security/                upload sniffing, limits, rate limiting
-  validation/              zod input, output, and preference schemas
+  tts/                     optional server-only Azure speech adapter
+  validation/              zod input, output, adaptation, speech, and preference schemas
   config.ts, errors.ts     shared limits and safe error mapping
-types/                     domain and API types
+types/                     domain, speech, and API types
 tests/
-  unit/                    validators, extraction helpers, rate limits
-  integration/             PDF, OCR, and route-handler tests
+  unit/                    validators, extraction helpers, rate limits, AI/TTS adapters
+  integration/             PDF, OCR, speech, and route-handler tests
   fixtures/                test PDF/PNG/JPEG files, including one real scan
 scripts/
   generate-fixtures.mjs    fixture generator
@@ -129,7 +167,7 @@ scripts/
 
 ## Documentation
 
-- [API.md](API.md) — extraction contract, limits, errors, and privacy behavior.
+- [API.md](API.md) — extraction/adaptation/speech contract, limits, errors, and privacy behavior.
 - [PRD.md](PRD.md) — users, requirements, non-goals, and acceptance criteria.
 - [PLAN.md](PLAN.md) — sequenced work and verified progress.
 - [ARCHITECTURE.md](ARCHITECTURE.md) — system boundaries and data flow.
@@ -144,9 +182,16 @@ scripts/
 
 ## Current limitations
 
-- AI simplification, AI-generated key points/definitions, AI image descriptions,
-  and server-side Bangla TTS are not implemented. Reading and Cards are
-  source-preserving/source-derived, and Audio-first uses browser speech.
+- AI text adaptation is implemented only for an OpenAI-compatible provider and is
+  off unless the user opts in and the server is configured. No live provider was
+  available for quality, latency, cost, or retention-term validation. AI image
+  descriptions are not implemented. Reading and Cards fall back to
+  source-preserving/source-derived content when adaptation is unavailable.
+- Server speech is implemented for Azure but has not been exercised against a
+  live account or a Bangla listening panel. Voice names come from Microsoft's
+  published list; pronunciation, latency, cost, regional availability, and
+  retention terms remain unverified. Without configuration or on provider failure,
+  Audio-first falls back to browser speech and keeps the transcript.
 - Scanned PDF OCR is capped at 10 pages per request; longer scans return a partial
   result with a warning. Each rendered scan page is capped at 8 MP to bound
   memory, and the 25-second timeout still applies.
@@ -162,15 +207,17 @@ scripts/
   Client identity is read from `x-forwarded-for`/`x-real-ip`, so a trusted proxy
   must set those headers.
 - Browser speech depends on voices installed on the device. Bangla voice
-  availability and pronunciation have not been validated, playback is not
-  server-side, and some browser voices may use a network service.
+  availability and pronunciation have not been validated, and some browser voices
+  may use a network service. Server speech avoids that dependency only when a
+  provider is configured, and its quality is still unverified.
 - No accounts, persistence, history, or downloads exist. Content is processed in
-  memory and is not stored.
+  memory and is not stored by Shobai. Optional AI adaptation sends extracted text
+  to the configured provider; its retention terms must be reviewed separately.
 - Automated axe checks found no serious or critical WCAG violations on the tested
-  pages, including the source views. A 200% text-size check, a forced-colors
-  emulation check, and a reduced-motion emulation check passed. No manual
-  screen-reader, manual forced-colors/zoom, physical-device, or formal WCAG audit
-  has been completed.
+  pages, including source views and a mocked complete-AI result. A 200% text-size
+  check, a forced-colors emulation check, and a reduced-motion emulation check
+  passed. No manual screen-reader, manual forced-colors/zoom, physical-device, or
+  formal WCAG audit has been completed.
 - Bangla OCR quality has not been established beyond the synthetic fixture; only
   one public-domain real English scan has been tested.
 

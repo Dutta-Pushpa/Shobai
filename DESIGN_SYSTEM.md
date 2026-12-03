@@ -49,10 +49,17 @@ Typography must support Bangla and Latin scripts. Use a readable system sans-ser
 
 Use three explicitly named modes: **Simplified Reading**, **Audio-first**, and **Visual Learning Cards**. Implement as accessible tabs or a labelled radio group, following the selected pattern's keyboard behavior. Announce changed mode and preserve logical focus. Mode changes must change content organization, not just color or font. If audio is not available, show a truthful unavailable state and keep transcript accessible.
 
-The current build labels its source-derived panels **Reading** and **Cards**, not
-Simplified Reading or AI-generated Learning Cards, because AI adaptation is not
-configured. Keep those distinctions visible until the AI phase is implemented and
-validated.
+Audio-first should keep the transcript visible next to the controls. Server speech
+and browser speech must be labelled distinctly; do not imply that a configured
+server voice has been quality-validated. The active source section is highlighted,
+but sentence-level audio synchronization is not implemented. Never autoplay.
+
+The current build uses the shorter labels **Reading** and **Cards** and labels
+generated blocks separately. When no adapted fields are present, panels say they
+are source-preserving/source-derived; when AI adaptation is enabled and succeeds,
+generated text, key points, definitions, and adaptation status are explicitly
+marked. Do not rename the modes to imply AI output when the source-only fallback is
+showing.
 
 ## Interaction states
 

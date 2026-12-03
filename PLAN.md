@@ -2,14 +2,18 @@
 
 **Status:** Initial sequence, not a progress report. Checkboxes remain open until work is completed and verified.
 
-**Progress (27 Nov 2026):** Phase 0 scope decisions and Phases 1–2 are implemented
-for source extraction, including OCR for scanned PDF pages. Source-preserving
-Reading, source-derived Cards, and browser-speech Audio-first views are also
-implemented. A provider desk review is documented, but empirical quality/terms
-validation, team roles, and theme/category confirmation remain open. AI
-adaptation and validated server-side Bangla speech are not implemented. See
-[TESTING.md](TESTING.md), [API.md](API.md), [PROVIDER_REVIEW.md](PROVIDER_REVIEW.md),
-and [README.md](README.md).
+**Progress (3 Dec 2026):** Phase 0 scope decisions, Phases 1–4, and the Phase 5
+server-speech code path are implemented. Live provider/voice quality validation
+remains open. Extraction, OCR, source references, optional AI text
+adaptation, and the Reading, Cards, and Audio-first views are present. AI
+adaptation requires an explicit user opt-in and a server-side OpenAI-compatible
+provider; without either, the source-preserving/source-derived views remain
+available. Audio-first uses an optional Azure server voice when `TTS_*` variables
+are configured and otherwise falls back to browser speech. A provider desk review
+is documented, but empirical quality/terms validation, team roles, and
+theme/category confirmation remain open. AI image descriptions remain
+unimplemented. See [TESTING.md](TESTING.md), [API.md](API.md),
+[PROVIDER_REVIEW.md](PROVIDER_REVIEW.md), and [README.md](README.md).
 
 ## Delivery rule
 
@@ -24,7 +28,7 @@ Ship one complete, reliable upload-to-adaptive-output flow before secondary modu
 - [x] Test PDF extraction on text and scanned samples; use permitted/public test documents.
   - Synthetic text, partial, scanned, blank-scan, encrypted, corrupt, and 51-page fixtures tested, plus one public-domain real English scan. Scanned PDF pages are rendered and OCR'd up to 10 pages; a blank scan returns `NO_TEXT`. Image OCR is tested separately.
 - [ ] Compare multimodal/simplification providers and Bangla TTS using representative samples; record quality, cost, limits, privacy terms, and fallback.
-  - Desk review completed in [PROVIDER_REVIEW.md](PROVIDER_REVIEW.md). Empirical quality, latency, retention-term, and cost validation is blocked: no provider credentials, budget, or terms are available. No AI/speech feature is exposed.
+  - Desk review completed in [PROVIDER_REVIEW.md](PROVIDER_REVIEW.md). Empirical quality, latency, retention-term, and cost validation is blocked: no provider credentials, budget, or terms are available. Optional AI text adaptation now exists behind a server-side provider and explicit opt-in; no provider is selected or validated.
 - [x] Define content IR, threat model, and initial accessibility journeys.
   - `ProcessedDocument` types and runtime schema exist; the threat model is in [SECURITY_PRIVACY_ETHICS.md](SECURITY_PRIVACY_ETHICS.md); journeys are in [PRD.md](PRD.md).
 
@@ -53,41 +57,77 @@ Ship one complete, reliable upload-to-adaptive-output flow before secondary modu
 - [x] Handle unsupported, malformed, empty, oversized, encrypted, and timeout cases.
   - Automated tests cover the listed cases; a stalled extraction is mapped to `TIMEOUT`, though a live OCR timeout was not run.
 - [x] Add extraction fixtures and tests.
-  - Synthetic fixtures and 68 unit/integration tests. See [tests/fixtures/README.md](tests/fixtures/README.md).
+  - Synthetic fixtures and 101 unit/integration tests. See [tests/fixtures/README.md](tests/fixtures/README.md).
 
 **Exit:** test inputs yield usable extraction or actionable safe errors.
 **Verified (27 Nov 2026):** 19 live API checks and 34 browser checks passed; scanned PDF pages are OCR'd with explicit partial/uncertainty labels; blank scans return an actionable error.
 
 ## Phase 3 — Adaptive Content Engine (29 Nov)
 
-- [ ] Define and validate typed content IR.
-- [ ] Create server-only provider interfaces and validated transformations.
-- [ ] Generate simplified language, key points, definitions, and image descriptions as supported.
-- [ ] Preserve names, quantities, formulas, warnings, source references, and uncertainty.
+- [x] Define and validate typed content IR.
+  - `ProcessedDocument`, section types, and response schemas are runtime-validated.
+- [x] Create server-only provider interfaces and validated transformations.
+  - `lib/ai/` contains a provider-neutral interface, an OpenAI-compatible adapter,
+    a strict adaptation schema, and merge logic. Missing configuration returns
+    `not_configured`; provider failure returns `failed` without failing extraction.
+- [x] Generate simplified language, key points, and definitions when a provider is
+  configured and the user opts in.
+  - AI image descriptions require a vision-capable transport and remain
+    unsupported.
+- [x] Preserve names, quantities, formulas, warnings, source references, and uncertainty.
+  - The model cannot overwrite `originalText`, headings, source references, or
+    extraction warnings. A numeric-token check adds an uncertainty note when
+    generated text drops a source number.
 - [ ] Compare outputs manually with source examples; add invalid-response fallback.
+  - Invalid-response and partial-response fallbacks are implemented and tested.
+    Manual provider-output comparison is blocked: no credentials, budget, or
+    provider terms are available.
 
-**Exit:** one validated result supplies every presentation mode.
+**Exit:** one validated result supplies every presentation mode when a provider is
+available; source-only modes remain when it is not.
+**Status (3 Dec 2026):** Implementation and deterministic tests complete. Live AI
+quality and provider-term validation remain open.
 
 ## Phase 4 — Adaptive Switch (30 Nov)
 
-- [ ] Build Simplified Reading and Visual Learning Cards.
-  - Partial: source-preserving Reading and source-derived Cards views are implemented. AI simplification and AI-generated key points/definitions remain open (Phase 3).
-- [ ] Build Audio-first transcript view; connect playback only after voice validation.
-  - Partial: transcript and no-autoplay browser speech are implemented. Browser voice availability varies, and server-side/validated Bangla TTS remains open (Phase 5).
+- [x] Build Simplified Reading and Visual Learning Cards.
+  - Reading and Cards show validated AI-generated fields when present, labelled
+    separately, and fall back to source-preserving/source-derived content when AI
+    is disabled, not configured, partial, or failed.
+- [x] Build the Audio-first transcript view and speech controls without autoplay.
+  - Browser speech is the fallback; the Phase 5 server-speech path is implemented
+    separately and remains live-validation open.
 - [x] Add section navigation, source inspection, text/spacing controls, and partial states.
 - [x] Verify mode changes are semantic/structural, not just styling.
-  - Source, Reading, Cards, and Audio-first are separate tabbed panels; Reading and Cards use different structures, not just CSS.
+  - Source, Reading, Cards, and Audio-first are separate tabbed panels; Reading and Cards use different structures, not just CSS. The saved presentation preference selects the initial mode after hydration.
 
 **Exit:** three modes use the same processed content without re-upload.
-**Status:** source-derived modes use the same content; AI-generated adaptations are not implemented.
+**Verified (3 Dec 2026):** Source and mocked complete-AI results render in all
+modes; 25 live API checks, 44 browser checks, and 101 unit/integration tests pass.
 
 ## Phase 5 — Bangla audio (1 Dec)
 
 - [ ] Validate provider and voice quality with Bangla speakers/samples.
-- [ ] Implement server-side synthesis, transcript, and keyboard-accessible controls.
-- [ ] Test error, latency, pronunciation, section alignment, and no-autoplay behavior.
+  - Blocked: no provider account, budget, or Bangla listening review. Azure
+    `bn-BD` voices are documented as desk candidates only.
+- [x] Implement server-side synthesis, transcript, and keyboard-accessible controls.
+  - Azure adapter behind `GET/POST /api/speech`; server-selected voices, escaped
+    SSML, 4,000-character chunks, 20-second provider timeout, no storage. Browser
+    speech remains the labelled fallback.
+- [x] Test error handling, bounded timeouts, section selection, and no-autoplay behavior.
+  - Deterministic provider/API tests cover configuration, invalid/oversized
+    requests, provider failure, response headers, and voice selection. Browser
+    smoke tests cover section highlighting, controls, server-mode status, and no
+    autoplay.
+- [ ] Measure live latency, pronunciation, and sentence-level audio alignment
+      with a real Bangla voice.
+  - Blocked with the provider/voice validation above. The current UI highlights
+    the active section and discloses that sentence-level alignment is unavailable.
 
 **Exit:** playback is reliable and matches visible text, or the limitation is explicitly disclosed.
+**Status (3 Dec 2026):** Server synthesis and transcript-aligned section selection
+are implemented with explicit limitations. Live provider/voice quality validation
+remains open, so no Bangla TTS quality claim is made.
 
 ## Phase 6 — Quality and accessibility review (2 Dec)
 

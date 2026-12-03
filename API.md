@@ -1,12 +1,18 @@
-# API Contract — Source Extraction (v1)
+# API Contract — Extraction, Adaptation, and Speech (v1)
 
-**Status:** Implemented extraction contract (Phase 2). AI transformation,
-server-side speech, and image-description endpoints do not exist yet.
+**Status:** Implemented extraction contract (Phase 2), optional AI text adaptation
+(Phase 3), and optional per-section server speech (Phase 5). AI image descriptions
+are not implemented. The speech adapter is implemented but has not been tested
+with a live provider, Bangla voice, or human listening review.
 
-The only processing endpoint is `POST /api/extract`. It validates input, extracts
-source text (including OCR for image-only PDF pages), preserves page/section
-references, and returns a runtime-validated `ProcessedDocument`. It does not call
-an AI provider, generate adaptations, synthesize audio, or store the request.
+`POST /api/extract` validates input, extracts source text (including OCR for
+image-only PDF pages), preserves page/section references, and returns a
+runtime-validated `ProcessedDocument`. When the client sets `adapt: true` and a
+server-side AI provider is configured, it also generates simplified text, key
+points, and definitions. Extraction still succeeds when the provider is absent or
+fails; the response reports the adaptation status. `GET /api/speech` reports
+whether optional server speech is configured, and `POST /api/speech` synthesizes
+one bounded section chunk. No request or audio is stored.
 
 ## Request
 
@@ -17,7 +23,8 @@ an AI provider, generate adaptations, synthesize audio, or store the request.
   "kind": "text",
   "text": "Introduction\n\nShobai keeps numbers like 42.",
   "language": "en",
-  "title": "Optional title"
+  "title": "Optional title",
+  "adapt": false
 }
 ```
 
@@ -25,16 +32,18 @@ an AI provider, generate adaptations, synthesize audio, or store the request.
 |---|---|---|---|
 | `kind` | `"text"` | Yes | Literal discriminator |
 | `text` | string | Yes | 1–60,000 characters; at most 2 MB UTF-8 |
-| `language` | `"bn"` \| `"en"` | Yes | Used for warnings and OCR |
+| `language` | `"bn"` \| `"en"` | Yes | Used for warnings, OCR, and generated language |
 | `title` | string | No | At most 200 characters |
+| `adapt` | boolean | No | Default `false`; sends extracted text to the configured AI provider when `true` |
 
 ### File — `multipart/form-data`
 
 | Field | Type | Required | Rules |
 |---|---|---|---|
 | `file` | file | Yes | Exactly one file |
-| `language` | `"bn"` \| `"en"` | Yes | Used for warnings and OCR |
+| `language` | `"bn"` \| `"en"` | Yes | Used for warnings, OCR, and generated language |
 | `title` | string | No | At most 200 characters |
+| `adapt` | `"true"` \| `"false"` | No | Default `false`; sends extracted text to the configured AI provider when `true` |
 
 Supported formats are decided by **content sniffing**, not by the declared MIME
 type:
@@ -51,6 +60,118 @@ no text layer are rendered in-process and OCR'd with Tesseract (`eng` for Englis
 `ben+eng` for Bangla). OCR is limited to the first 10 image-only pages; longer
 scans return a partial result with a warning. Images are OCR'd the same way.
 Machine OCR text is always marked `partial` with an OCR warning.
+
+### AI adaptation — opt-in
+
+`adapt: true` asks the server to generate a simplified reading, key points, and
+definitions. It is off by default because it can send extracted text outside the
+Shobai server. When enabled, only extracted text is sent; uploaded files and OCR
+images are not sent. The source text and source references are never overwritten.
+
+The server uses an OpenAI-compatible chat-completions endpoint configured with
+server-only variables:
+
+| Variable | Purpose |
+|---|---|
+| `AI_API_URL` | Full chat-completions URL, for example `https://provider.example/v1/chat/completions` |
+| `AI_API_KEY` | Server-only bearer token |
+| `AI_MODEL` | Provider model identifier |
+| `AI_JSON_MODE` | Optional; set to `off` if the endpoint does not support JSON mode |
+
+If any required variable is missing, extraction still succeeds and
+`adaptation.status` is `not_configured`. Provider errors, timeouts, malformed
+responses, and invalid fields also leave the source intact and set a non-success
+adaptation status. AI image descriptions require a vision-capable pipeline and are
+not implemented.
+
+Adaptation limits are separate from extraction limits:
+
+| Limit | Value |
+|---|---|
+| Source characters sent | 40,000 |
+| Sections sent | 100 |
+| Provider timeout | 18 seconds |
+| Provider response characters | 400,000 |
+| Key points per section | 8 |
+| Definitions per section | 8 |
+
+### Server speech — `GET /api/speech`
+
+Returns non-secret capability information for the optional speech provider:
+
+```json
+{
+  "ok": true,
+  "requestId": "…",
+  "speech": {
+    "configured": true,
+    "provider": "azure",
+    "voices": {
+      "bn": "bn-BD-NabanitaNeural",
+      "en": "en-US-JennyNeural"
+    }
+  }
+}
+```
+
+Without a complete speech configuration, `speech` is `{ "configured": false }`.
+No key, endpoint credential, or provider error body is returned.
+
+### Server speech — `POST /api/speech`
+
+Synthesizes one section chunk after a user action. The client sends only the text
+of that chunk; source documents are not persisted or re-uploaded.
+
+```json
+{
+  "language": "bn",
+  "text": "একটি সংক্ষিপ্ত অনুচ্ছেদ।",
+  "sectionId": "section-1"
+}
+```
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `language` | `"bn"` \| `"en"` | Yes | Selects the configured voice |
+| `text` | string | Yes | Non-empty; at most 4,000 characters |
+| `sectionId` | string | No | At most 120 characters; used only for client traceability |
+
+A successful response is `200` with `audio/mpeg`, `cache-control: no-store`,
+`x-content-type-options: nosniff`, `x-request-id`, `x-speech-provider`, and
+`x-speech-voice` headers. The client creates a temporary object URL and revokes it
+when playback moves on or stops; the server does not store the audio.
+
+The server uses Azure Speech when all of these server-only variables are set:
+
+| Variable | Purpose |
+|---|---|
+| `TTS_PROVIDER` | Must be `azure` |
+| `TTS_API_KEY` | Server-only Azure Speech key |
+| `TTS_REGION` | Azure region used to build the endpoint |
+| `TTS_VOICE_BN` | Optional; defaults to `bn-BD-NabanitaNeural` |
+| `TTS_VOICE_EN` | Optional; defaults to `en-US-JennyNeural` |
+| `TTS_ENDPOINT` | Optional HTTPS override for the synthesis endpoint |
+
+The adapter builds escaped SSML from the supplied text. Text and voice values are
+bounded and validated; arbitrary SSML is not accepted from the client. Without a
+provider, the audio view falls back to browser speech and the transcript remains
+available. A provider failure never removes the transcript.
+
+Speech limits:
+
+| Limit | Value |
+|---|---|
+| Characters per request | 4,000 |
+| JSON request body | 64 KB |
+| Provider timeout | 20 seconds |
+| Client request timeout | 30 seconds |
+| Returned audio | 8 MB |
+| Rate limit | Shared 30 requests per 10 minutes per client |
+
+The speech endpoint returns JSON errors, not partial audio. The reader splits a
+long section at sentence or word boundaries below the 4,000-character limit. A
+failed request is shown as an error with a browser-speech fallback when available.
+No audio starts automatically.
 
 ### Limits
 
@@ -108,6 +229,10 @@ before the body is read.
         "uncertainties": []
       }
     ],
+    "adaptation": {
+      "status": "disabled",
+      "warnings": []
+    },
     "report": {
       "extractionStatus": "complete",
       "generatedOutputs": [],
@@ -117,10 +242,41 @@ before the body is read.
 }
 ```
 
-`generatedOutputs` stays empty until the AI phase. `extractionStatus` is
-`complete`, `partial`, or `failed`; warnings explain missing pages, OCR, language
-mismatch, or truncation. Source references use `page:N`, `text:N`, or `image:N`,
-with `/part:N` for split sections.
+`adaptation.status` is `disabled` (not requested), `not_configured` (requested but
+no provider), `complete`, `partial`, or `failed`. `generatedOutputs` lists the AI
+fields present, such as `AI simplified text`, `AI key points`, and `AI
+definitions`. `extractionStatus` is `complete`, `partial`, or `failed`; warnings
+explain missing pages, OCR, language mismatch, or truncation. Source references
+use `page:N`, `text:N`, or `image:N`, with `/part:N` for split sections.
+
+When adaptation succeeds, each matching section can include generated fields, and
+the document-level `adaptation` reports the result:
+
+```json
+{
+  "sections": [
+    {
+      "id": "section-1",
+      "originalText": "The dose is 42 mg. Do not exceed 42 mg.",
+      "simpleText": "Take 42 mg as directed. Do not take more than 42 mg.",
+      "keyPoints": ["The dose is 42 mg.", "Do not exceed 42 mg."],
+      "definitions": [{ "term": "mg", "explanation": "milligram" }],
+      "sourceRefs": ["text:1"],
+      "uncertainties": []
+    }
+  ],
+  "adaptation": {
+    "status": "complete",
+    "provider": "openai-compatible",
+    "model": "provider-model",
+    "warnings": []
+  }
+}
+```
+
+Generated fields are labelled in the UI. They are not source facts; the original
+text and source references remain available. If generated simple text drops a
+number found in the source, a section uncertainty note is added.
 
 Responses carry `cache-control: no-store`, `x-content-type-options: nosniff`, and
 an `x-request-id` header.
@@ -153,9 +309,18 @@ an `x-request-id` header.
 | 422 | `TOO_MANY_PAGES` | PDF over 50 pages |
 | 422 | `NO_TEXT` | No readable text after text extraction and OCR |
 | 429 | `RATE_LIMITED` | Request limit reached; see `retry-after` |
+| 413 | `SPEECH_TOO_LARGE` | Speech text or request body over the limit |
+| 502 | `SPEECH_FAILED` | Speech provider failed or returned invalid audio |
 | 503 | `OCR_UNAVAILABLE` | OCR worker or language data unavailable |
+| 503 | `SPEECH_NOT_CONFIGURED` | Speech requested without a complete provider configuration |
 | 504 | `TIMEOUT` | Extraction exceeded 25 seconds |
+| 504 | `SPEECH_TIMEOUT` | Speech provider exceeded 20 seconds |
 | 500 | `INTERNAL` | Unexpected failure or invalid internal output |
+
+AI provider failure is not returned as an HTTP error when extraction succeeded.
+The request returns `200` with `adaptation.status` set to `failed`,
+`not_configured`, or `partial`, an empty or partial set of generated fields, and
+the source intact.
 
 ## Security and privacy behavior
 
@@ -169,8 +334,21 @@ an `x-request-id` header.
 - PDF JavaScript is not executed. The page count is checked before extraction.
   Image-only pages are rendered in-process for OCR; no external URL is fetched.
 - Document text, prompts, and file bytes are not logged.
-- Content is held in memory for the request only. Tesseract caches language data
-  (not document content) under the operating system's temporary directory.
+- AI adaptation is opt-in. When `adapt: true`, extracted text is sent to the
+  configured server-side provider; uploaded files and OCR images are not sent.
+  Provider retention and processing terms apply and must be reviewed before
+  enabling a provider.
+- AI output is runtime-validated. The model cannot overwrite `originalText`,
+  source references, headings, or extraction warnings. Unknown fields and
+  oversized arrays are rejected.
+- AI output is treated as untrusted. Numeric omissions are surfaced as
+  uncertainty notes, and provider error bodies are not returned to the client.
+- Server speech is user-initiated and bounded per section chunk. The client cannot
+  choose an arbitrary voice or SSML. Speech provider credentials remain
+  server-side, and provider error bodies are not returned.
+- Content and synthesized audio are held in memory for the request only. Tesseract
+  caches language data (not document content) under the operating system's
+  temporary directory.
 - OCR workers are reused and requests are serialized per language. Scanned PDF
   pages are rendered and OCR'd sequentially, up to the 10-page OCR cap.
 - The 25-second timeout stops waiting, but an underlying parser or OCR worker may
@@ -178,6 +356,8 @@ an `x-request-id` header.
 
 ## Versioning
 
-This is contract v1. Unknown response fields are rejected by the runtime schema.
-Changing fields, limits, or error codes requires updating this file, the shared
-types, validation schemas, and tests in the same change.
+This is contract v1. The optional `adapt` request field and `adaptation` response
+object, plus the separate `/api/speech` endpoints, are additive; without them,
+extraction behavior is unchanged. Unknown response fields are rejected by the
+runtime schema. Changing fields, limits, or error codes requires updating this
+file, the shared types, validation schemas, and tests in the same change.

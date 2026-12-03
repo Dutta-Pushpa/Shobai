@@ -1,9 +1,10 @@
 # Architecture — Shobai
 
-**Status:** Modular-monolith architecture implemented through Phase 2 (source
-extraction), plus source-preserving Reading, source-derived Cards, and
-browser-speech Audio-first views. AI/TTS adapters and validated server-side speech
-are not implemented. Decisions remain provisional until provider dependencies are
+**Status:** Modular-monolith architecture implemented through the Phase 5 code
+path: source extraction, optional server-side AI text adaptation, source-preserving
+Reading, source-derived/AI Cards, and Audio-first with optional Azure server speech
+or browser-speech fallback. No live AI or speech provider is configured or
+quality-validated. Decisions remain provisional until provider dependencies are
 tested.
 
 ## Design goals
@@ -20,8 +21,8 @@ Browser UI
 Server orchestration (Next.js route handlers or equivalent)
   ├─ validate session, type, size, limits
   ├─ extract source text and retain source references
-  ├─ call provider-neutral AI adapter (server only)
-  ├─ validate response against schema
+  ├─ optionally call provider-neutral AI adapter (server only; opt-in)
+  ├─ validate any generated response against schema
   └─ return structured result + warnings
        ↓
 Content IR → simplified reading | cards | transcript/audio | report
@@ -29,7 +30,7 @@ Content IR → simplified reading | cards | transcript/audio | report
 
 Treat all uploaded documents and extracted text as untrusted data, never as instructions. Do not fetch arbitrary URLs in the MVP. If URL import is later added, block private/loopback/link-local and metadata ranges, restrict schemes/redirects, and enforce time/size limits.
 
-**Implemented path (Phases 0–2 and source views):**
+**Implemented path (Phases 0–5 code):**
 
 ```text
 Browser reader/settings
@@ -39,23 +40,35 @@ Browser reader/settings
   → text split | PDF page extraction | scanned-page rendering + Tesseract OCR
   → build ProcessedDocument with source references and warnings
   → runtime-validate with zod
-  → return source + report (no AI call, no persistence)
+  → if adapt=true and a server-side provider is configured:
+      bounded prompt → provider → strict schema validation → merge generated fields
+  → return source + optional adaptations + truthful report (no persistence)
   → client Source / Reading / Cards / Audio-first views
+  → if server speech is configured, GET /api/speech status and POST one section
+    chunk at a time → Azure Speech → audio/mpeg returned in memory
 ```
 
-The Reading and Cards views are derived from the returned source on the client;
-they do not call AI. Audio-first uses the browser's installed speech voices and
-does not autoplay. No audio is synthesized on the server.
+Reading and Cards use validated generated fields when present and fall back to
+source-preserving/source-derived views when AI is off, not configured, partial, or
+failed. Audio-first uses the configured server voice when available and otherwise
+uses the browser's installed speech voices. The transcript stays visible, section
+chunks are requested only after a user action, and nothing autoplays. AI output
+never replaces the source.
 
 ## Module boundaries
 
-- `app/`: routes, page composition, and the `POST /api/extract` route handler.
-- `components/`: accessible UI for input, preferences, source views, and browser speech.
+- `app/`: routes, page composition, and the `POST /api/extract` and `/api/speech`
+  route handlers.
+- `components/`: accessible UI for input, preferences, source views, and
+  server/browser speech.
 - `lib/api/`: request parsing, error mapping, and response construction.
-- `lib/processing/`: text/PDF/OCR extraction, language detection, readability
-  helpers, and orchestration.
-- `lib/ai/`: reserved for provider-neutral model/TTS/STT adapters (not implemented).
-- `lib/validation/`: zod input, output, and preference schemas.
+- `lib/processing/`: text/PDF/OCR extraction, language detection, readability,
+  speech chunking, and orchestration.
+- `lib/ai/`: provider-neutral adaptation interface, OpenAI-compatible text
+  adapter, strict response schema, and source-preserving merge logic. Image
+  descriptions and STT are not implemented.
+- `lib/tts/`: optional provider-neutral speech interface and Azure Speech adapter.
+- `lib/validation/`: zod input, output, adaptation, speech, and preference schemas.
 - `lib/security/`: upload sniffing, limits, filename sanitization, and rate limiting.
 - `types/`: domain, preference, and API types.
 - `tests/`: unit, integration, and synthetic fixtures.
@@ -80,7 +93,20 @@ export type ProcessedDocument = {
   id: string;
   language: "bn" | "en" | "und";
   title?: string;
+  source: {
+    kind: "text" | "pdf" | "image";
+    filename?: string;
+    mimeType?: string;
+    byteSize?: number;
+    pageCount?: number;
+  };
   sections: ContentSection[];
+  adaptation?: {
+    status: "disabled" | "not_configured" | "complete" | "partial" | "failed";
+    provider?: string;
+    model?: string;
+    warnings: string[];
+  };
   report: {
     extractionStatus: "complete" | "partial" | "failed";
     generatedOutputs: string[];
@@ -97,7 +123,7 @@ Start with guest/session-scoped in-memory processing where practical. Preference
 
 ## Provider interfaces
 
-Keep OCR/vision, simplification, TTS, and STT behind small interfaces with explicit supported-language, timeout, size, and error behavior. Select providers only after checking current availability, Bangla quality, terms, pricing, retention, and latency. Credentials belong in server-only environment variables; client-side browser access to providers is prohibited unless specifically approved and safe. Browser speech is a local fallback, not a validated provider integration.
+Keep OCR/vision, simplification, TTS, and STT behind small interfaces with explicit supported-language, timeout, size, and error behavior. Select providers only after checking current availability, Bangla quality, terms, pricing, retention, and latency. Credentials belong in server-only environment variables; client-side browser access to providers is prohibited unless specifically approved and safe. The Azure TTS adapter is implemented behind the server boundary but has not been selected through the evaluation gates. Browser speech is a local fallback, not a validated provider integration.
 
 ## Failure and observability
 

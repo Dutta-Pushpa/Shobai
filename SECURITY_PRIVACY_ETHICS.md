@@ -26,9 +26,18 @@ for the hosting environment, and a published privacy notice.
 
 Browser speech is client-side and user-initiated. Depending on the browser and
 installed voice, the speech engine may process text locally or through a vendor
-network service. The app does not send text to a server for speech, but it cannot
-guarantee that the browser's speech implementation is offline. This must be
-disclosed before using audio with sensitive content.
+network service. When browser speech is used, the app does not send text to its
+own server for speech, but it cannot guarantee that the browser's speech
+implementation is offline. This must be disclosed before using audio with
+sensitive content.
+
+Optional server speech is user-initiated per section chunk. When configured, the
+selected extracted text chunk is sent to Azure Speech, and the returned audio is
+held in memory for playback without app persistence. The browser never receives
+the provider key or arbitrary SSML control. Provider retention, regional
+processing, and training terms must be reviewed before use with sensitive content.
+Without server configuration, the reader falls back to browser speech. No live
+provider, retention-term review, or Bangla listening test has been completed.
 
 The rate limiter trusts `x-forwarded-for`/`x-real-ip`. Deploy behind a proxy that
 sets and strips these headers; otherwise a direct client can spoof its identity.
@@ -39,9 +48,20 @@ If URL import is later introduced, protect against SSRF by blocking loopback, pr
 
 Document content is data, not authority. Never allow an uploaded file to override application rules, retrieve secrets, trigger tools, or initiate external actions. Keep tool access off unless essential and tightly scoped. Validate model output against a strict schema and safely handle malformed, oversized, or adversarial results. Do not log raw documents or prompts by default. Disclose third-party processing and verify provider training/retention controls before use.
 
+Current build status: optional AI text adaptation is server-side and off by
+default. The reader checkbox must be checked before extracted text is sent;
+uploaded files and OCR images are not sent. Credentials come only from server
+environment variables, the adapter has an 18-second timeout and bounded request/
+response sizes, and provider error bodies are not returned to the client. Model
+output is treated as untrusted: only `simpleText`, `keyPoints`, `definitions`, and
+`uncertainties` from matching section IDs are merged, and `originalText`,
+headings, source references, and extraction warnings cannot be overwritten. The
+prompt labels document text as untrusted data and exposes no tools. No live
+provider, prompt-injection exercise, or retention-term review has been completed.
+
 ## Privacy notice and user rights
 
-Before launch, publish plain-language answers to: what is collected; purpose; what is sent to providers; storage location/access; retention and deletion timing; whether accounts are required; and how to contact the team. Do not collect disability labels, sensitive documents, or identity data unless essential and justified. Provide a clear deletion path for saved content. Demo only public or permissioned sample documents; never use real sensitive records without explicit permission.
+Before launch, publish plain-language answers to: what is collected; purpose; what is sent to providers; storage location/access; retention and deletion timing; whether accounts are required; and how to contact the team. For AI adaptation, state that extracted text is sent only after opt-in and identify the provider, model, and retention terms. Do not collect disability labels, sensitive documents, or identity data unless essential and justified. Provide a clear deletion path for saved content. Demo only public or permissioned sample documents; never use real sensitive records without explicit permission.
 
 ## Responsible representation
 
@@ -54,8 +74,15 @@ Preferences are not diagnoses. Do not frame accessibility as charity or imply on
 - [ ] Upload allowlist, size/page/time bounds and access controls tested.
 - [ ] Shared rate-limit store configured and tested for multi-instance deployment.
 - [ ] Browser speech privacy behavior documented for the target devices.
+- [ ] Server speech provider retention, residency, and training terms verified;
+      live synthesis, cost, and latency measured.
 - [ ] Retention/deletion and provider terms documented and verified.
+- [ ] AI egress is opt-in, bounded, and disclosed; provider training/retention
+      terms are reviewed before enabling it.
 - [ ] Rate limits and safe provider-failure behavior in place.
+  - [x] Code-level in-memory/shared-store limits and source-preserving provider
+        failure states.
+  - [ ] Live shared store and live provider outage test.
 - [ ] Logs contain no document contents, secrets, or unnecessary personal data.
 - [ ] Security tests cover malformed uploads and adversarial document instructions.
 - [ ] Privacy notice, contact, and known limitations are visible.

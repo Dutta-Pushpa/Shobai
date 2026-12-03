@@ -1,6 +1,8 @@
 # Research & Validation Log — Shobai
 
-**Status:** Proposal-derived assumptions; no user research or provider tests are claimed here.
+**Status:** Proposal-derived assumptions; no user research or live provider tests
+are claimed here. The optional AI and speech adapters have deterministic tests
+only.
 
 ## Research questions
 
@@ -51,8 +53,10 @@ choices, not validated user research.
 | Output contract | Runtime-validated `ProcessedDocument` with `zod` | Schema tests |
 | Retention | No document persistence; in-memory per request | Code review |
 | Rate limiting | 30 requests / 10 minutes per client; in-memory by default, optional Upstash Redis REST | Unit, mocked-store, and API tests |
-| Source views | Reading, Cards, and browser-speech Audio-first use the same returned document | Browser smoke test |
-| AI/speech providers | Not selected or tested | No credentials; see below |
+| Source views | Reading, Cards, and Audio-first use the same returned document; generated fields and server speech are optional | Browser smoke test, including mocked AI and server-speech results |
+| AI adaptation | Optional OpenAI-compatible text adapter; off by default; source-preserving fallback | Unit/integration tests with a mocked provider; no live model call |
+| Server speech | Optional Azure TTS adapter behind `GET/POST /api/speech`; per-section chunks; browser fallback; no storage | Unit/API tests with a mocked provider; no live synthesis or Bangla listening review |
+| AI/speech providers | Not selected or live-tested | No credentials or terms; see below |
 
 ### Open provider evaluation
 
@@ -63,9 +67,12 @@ voices, Google exposes `bn-IN`, ElevenLabs lists Bengali, and Amazon Polly has n
 Bengali voice. Empirical quality, latency, cost, and retention-term validation has
 **not** been done because no provider credentials, budget, or terms were available.
 Record quality, cost, latency, limits, retention/training terms, and fallback
-before enabling any provider. Until then, no AI or server-side speech feature is
-exposed. Browser speech is a local fallback and has not been evaluated for Bangla
-quality.
+before enabling any provider. An optional text adapter is implemented but remains
+off without server configuration and explicit opt-in; it has not been evaluated
+with a live model. An optional Azure speech adapter is implemented behind a
+server-side endpoint with fixed voices, escaped SSML, and a per-section chunk
+limit; it has not been evaluated with a live account or Bangla listening review.
+Browser speech is a local fallback and has not been evaluated for Bangla quality.
 
 ## Evidence log
 
@@ -77,7 +84,9 @@ quality.
 | 2026-11-27 | Do keyboard, mobile reflow, source views, audio controls, forced colors, reduced motion, and automated accessibility checks work? | Headless Chrome at 1280×900 and 375×812; axe WCAG 2.0/2.1 A/AA; forced-colors and reduced-motion emulation | 34 browser checks passed; no serious or critical axe violations; no horizontal overflow; 44 px primary controls; 200% text size, forced-colors, and reduced-motion checks passed; no speech autoplay | No manual screen reader, manual forced-colors/zoom check, or physical-device test | Keep Phase 6 manual accessibility audit open |
 | 2026-11-27 | Does the optional shared rate-limit store issue the expected commands and fail safely? | Mocked Upstash REST response and failure | Command shape and hashed key checked; failure fell back to the in-memory bucket | No live Redis/Upstash instance | Configure and test a real store before public multi-instance launch |
 | 2026-11-27 | Which providers plausibly support Bangla speech? | Official Azure, Google, ElevenLabs, and Amazon Polly documentation, checked 27 Nov 2026 | Azure lists `bn-BD` and `bn-IN`; Google lists `bn-IN`; ElevenLabs lists Bengali; Polly lists no Bengali voice | Desk review only; no API calls, audio samples, human listening, cost quotes, or retention-term review | Azure is the first Bangla candidate to test; Google/ElevenLabs are alternatives; Polly is excluded for Bangla |
-| — | Compare multimodal/simplification and Bangla TTS providers | — | Desk review only; no provider quality test | No credentials, budget, or terms | Evaluate before Phase 3/5; do not expose AI/speech features yet |
+| 2026-12-03 | Does the optional AI adapter preserve source and handle disabled, missing, partial, malformed, and failed provider states? | Deterministic mocked provider responses; mocked complete-AI browser result | Source fields stayed unchanged; invalid/unknown fields were rejected; partial, not-configured, failed, and numeric-omission warnings appeared; generated labels rendered; 101 unit/integration and 44 browser checks passed | No live model, Bangla human review, prompt-injection exercise, latency, cost, or retention-term test | Keep AI opt-in and source fallback; evaluate a chosen provider before any quality claim |
+| 2026-12-03 | Does the optional speech adapter preserve source, bound requests, and fail safely without a provider? | Deterministic mocked Azure responses; 4,000-character chunk splitter tests; mocked server-speech browser view | Missing configuration returned `SPEECH_NOT_CONFIGURED`; client SSML is not accepted; text/voice values were escaped/validated; provider failures mapped to safe errors without leaking the body; audio headers and bytes were correct in tests; browser did not request synthesis before Play | No live account, Bangla listening test, latency/cost measurement, audio/section synchronization measurement, or retention-term review | Keep server speech optional and browser fallback labelled; evaluate before claiming Bangla voice quality |
+| — | Compare multimodal/simplification and Bangla TTS providers | — | Desk review plus mocked text/speech adapter tests; no live provider quality test | No credentials, budget, or terms | Evaluate before claiming AI/speech quality; do not present mocked output as live |
 
 ## Sources and provenance
 
