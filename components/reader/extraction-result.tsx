@@ -6,6 +6,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import { usePreferences } from "@/components/preferences-provider";
 import { AudioReader } from "@/components/reader/audio-reader";
 import { LANGUAGE_LABELS } from "@/lib/config";
 import {
@@ -19,6 +20,7 @@ import type {
   ProcessedDocument,
   SourceReference,
 } from "@/types/content";
+import type { ReadingMode } from "@/types/preferences";
 
 const MODES = [
   { id: "source", label: "Source" },
@@ -34,6 +36,12 @@ const KIND_LABELS = {
 } as const;
 
 type Mode = (typeof MODES)[number]["id"];
+
+const MODE_BY_PREFERENCE: Record<ReadingMode, Mode> = {
+  "simplified-reading": "reading",
+  "audio-first": "audio",
+  "visual-cards": "cards",
+};
 
 function formatSourceRef(reference: SourceReference): string {
   const [base, part] = reference.split("/part:");
@@ -180,7 +188,10 @@ function SourceView({ sections }: { sections: ContentSection[] }) {
 }
 
 function ReadingView({ sections }: { sections: ContentSection[] }) {
-  const hasGenerated = sections.some((section) => Boolean(section.simpleText));
+  const hasGenerated = sections.some(
+    (section) =>
+      Boolean(section.simpleText) || section.keyPoints.length > 0,
+  );
 
   return (
     <div className="reading-view">
@@ -194,8 +205,8 @@ function ReadingView({ sections }: { sections: ContentSection[] }) {
         ) : (
           <>
             <strong>Source-preserving reading view.</strong> Wording is unchanged.
-            AI simplification is not configured; the highlighted lines are
-            extracted from the source, not generated.
+            AI-generated reading text is not available; the highlighted lines
+            are extracted from the source, not generated.
           </>
         )}
       </p>
@@ -282,7 +293,7 @@ function CardsView({ sections }: { sections: ContentSection[] }) {
           <>
             <strong>Source cards, not AI summaries.</strong> Each card uses
             extracted source sentences and its original reference. AI-generated
-            key points and image descriptions are not configured.
+            key points and image descriptions are not available.
           </>
         )}
       </p>
@@ -366,14 +377,22 @@ export function ExtractionResult({
   document: ProcessedDocument;
   onReset: () => void;
 }) {
+  const { preferences, hydrated } = usePreferences();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const appliedDefaultFor = useRef<string | null>(null);
   const [mode, setMode] = useState<Mode>("source");
   const byteLabel = formatBytes(document.source.byteSize);
 
   useEffect(() => {
     headingRef.current?.focus();
   }, [document.id]);
+
+  useEffect(() => {
+    if (!hydrated || appliedDefaultFor.current === document.id) return;
+    appliedDefaultFor.current = document.id;
+    setMode(MODE_BY_PREFERENCE[preferences.defaultMode]);
+  }, [document.id, hydrated, preferences.defaultMode]);
 
   const handleTabKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,

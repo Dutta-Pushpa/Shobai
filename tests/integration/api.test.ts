@@ -50,6 +50,40 @@ describe("POST /api/extract", () => {
     expect(payload.ok).toBe(true);
     expect(payload.document.title).toBe("Example");
     expect(payload.document.sections).toHaveLength(1);
+    expect(payload.document.adaptation?.status).toBe("disabled");
+  });
+
+  it("keeps source-only output when AI adaptation has no provider", async () => {
+    const previousUrl = process.env.AI_API_URL;
+    const previousKey = process.env.AI_API_KEY;
+    const previousModel = process.env.AI_MODEL;
+    delete process.env.AI_API_URL;
+    delete process.env.AI_API_KEY;
+    delete process.env.AI_MODEL;
+
+    try {
+      const response = await postJson({
+        kind: "text",
+        text: "The source stays visible even when adaptation is unavailable.",
+        language: "en",
+        adapt: true,
+      });
+      const payload = await readPayload<ExtractSuccess>(response);
+
+      expect(response.status).toBe(200);
+      expect(payload.document.adaptation?.status).toBe("not_configured");
+      expect(payload.document.sections[0].originalText).toContain(
+        "source stays visible",
+      );
+      expect(payload.document.sections[0].simpleText).toBeUndefined();
+    } finally {
+      if (previousUrl === undefined) delete process.env.AI_API_URL;
+      else process.env.AI_API_URL = previousUrl;
+      if (previousKey === undefined) delete process.env.AI_API_KEY;
+      else process.env.AI_API_KEY = previousKey;
+      if (previousModel === undefined) delete process.env.AI_MODEL;
+      else process.env.AI_MODEL = previousModel;
+    }
   });
 
   it("rejects empty text", async () => {
@@ -196,6 +230,66 @@ describe("POST /api/extract", () => {
     expect(response.status).toBe(422);
     expect(payload.error.code).toBe("NO_TEXT");
     expect(payload.error.nextStep).toContain("clearer");
+  });
+
+  it("keeps multipart source-only output when adaptation has no provider", async () => {
+    const previousUrl = process.env.AI_API_URL;
+    const previousKey = process.env.AI_API_KEY;
+    const previousModel = process.env.AI_MODEL;
+    delete process.env.AI_API_URL;
+    delete process.env.AI_API_KEY;
+    delete process.env.AI_MODEL;
+
+    try {
+      const form = new FormData();
+      form.set(
+        "file",
+        new File([fixturePart("text.pdf")], "text.pdf", {
+          type: "application/pdf",
+        }),
+      );
+      form.set("language", "en");
+      form.set("adapt", "true");
+
+      const response = await handleExtract(
+        new Request(ENDPOINT, { method: "POST", body: form }),
+      );
+      const payload = await readPayload<ExtractSuccess>(response);
+
+      expect(response.status).toBe(200);
+      expect(payload.document.adaptation?.status).toBe("not_configured");
+      expect(payload.document.sections[0].originalText).toContain(
+        "Shobai extraction test page one.",
+      );
+      expect(payload.document.sections[0].simpleText).toBeUndefined();
+    } finally {
+      if (previousUrl === undefined) delete process.env.AI_API_URL;
+      else process.env.AI_API_URL = previousUrl;
+      if (previousKey === undefined) delete process.env.AI_API_KEY;
+      else process.env.AI_API_KEY = previousKey;
+      if (previousModel === undefined) delete process.env.AI_MODEL;
+      else process.env.AI_MODEL = previousModel;
+    }
+  });
+
+  it("rejects an invalid multipart adapt flag", async () => {
+    const form = new FormData();
+    form.set(
+      "file",
+      new File([fixturePart("text.pdf")], "text.pdf", {
+        type: "application/pdf",
+      }),
+    );
+    form.set("language", "en");
+    form.set("adapt", "yes");
+
+    const response = await handleExtract(
+      new Request(ENDPOINT, { method: "POST", body: form }),
+    );
+    const payload = await readPayload<ExtractFailure>(response);
+
+    expect(response.status).toBe(400);
+    expect(payload.error.code).toBe("INVALID_REQUEST");
   });
 
   it("rejects unsupported file extensions", async () => {
