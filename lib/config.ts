@@ -71,6 +71,23 @@ export const AI_LIMITS = {
   maxUncertainties: 10,
 } as const;
 
+/**
+ * Bounds for the optional server-side speech call. Audio is synthesized one
+ * section chunk at a time and returned directly; it is never stored.
+ */
+export const TTS_LIMITS = {
+  /** Server-side provider timeout. */
+  timeoutMs: 20_000,
+  /** Client-side request timeout, including network transfer. */
+  clientTimeoutMs: 30_000,
+  /** Maximum characters accepted per speech request. */
+  maxChars: 4_000,
+  /** Maximum JSON request body in bytes. */
+  maxBodyBytes: 64 * 1024,
+  /** Maximum synthesized audio returned in one response (8 MB). */
+  maxAudioBytes: 8 * 1024 * 1024,
+} as const;
+
 export const REQUEST_ID_HEADER = "x-request-id";
 
 export const LANGUAGE_LABELS = {

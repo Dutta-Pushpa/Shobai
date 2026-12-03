@@ -3,6 +3,7 @@ import path from "node:path";
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
 const ENDPOINT = `${BASE_URL}/api/extract`;
+const SPEECH_ENDPOINT = `${BASE_URL}/api/speech`;
 const fixtures = path.join(process.cwd(), "tests", "fixtures");
 
 async function waitForServer() {
@@ -56,6 +57,53 @@ async function main() {
   check("pasted text returns 200", text.response.status === 200);
   check("pasted text has source references", text.payload.document.sections[0].sourceRefs[0] === "text:2");
   check("response carries a request id", Boolean(text.response.headers.get("x-request-id")));
+  check(
+    "adaptation is disabled by default",
+    text.payload.document.adaptation?.status === "disabled",
+  );
+
+  const adapted = await postJson({
+    kind: "text",
+    text: "Introduction\n\nShobai keeps 42 and 3.14.",
+    language: "en",
+    adapt: true,
+  });
+  check(
+    "AI opt-in returns a truthful adaptation status",
+    adapted.response.status === 200 &&
+      ["not_configured", "complete", "partial", "failed"].includes(
+        adapted.payload.document.adaptation?.status,
+      ),
+  );
+  check(
+    "AI opt-in preserves the extracted source",
+    adapted.payload.document.sections[0].originalText.includes("42 and 3.14") &&
+      adapted.payload.document.sections[0].sourceRefs[0] === "text:2",
+  );
+
+  const speechStatusResponse = await fetch(SPEECH_ENDPOINT);
+  const speechStatus = await speechStatusResponse.json();
+  check("speech status returns 200", speechStatusResponse.status === 200);
+  check(
+    "speech status reports configuration truthfully",
+    typeof speechStatus.speech?.configured === "boolean",
+  );
+  if (!speechStatus.speech.configured) {
+    const speech = await fetch(SPEECH_ENDPOINT, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        language: "bn",
+        text: "সবাই একসাথে শিখতে পারে।",
+      }),
+    });
+    const speechPayload = await speech.json();
+    check(
+      "unconfigured speech returns 503 SPEECH_NOT_CONFIGURED",
+      speech.status === 503 &&
+        speechPayload.error.code === "SPEECH_NOT_CONFIGURED",
+    );
+  }
 
   const empty = await postJson({ kind: "text", text: "  ", language: "en" });
   check("empty text returns 400 EMPTY_INPUT", empty.response.status === 400 && empty.payload.error.code === "EMPTY_INPUT");

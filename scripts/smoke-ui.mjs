@@ -145,7 +145,7 @@ async function main() {
   check(
     "reading view keeps source wording and labels extraction",
     (await page.getByText("Source-preserving reading view.").isVisible()) &&
-      (await page.getByText("AI simplification is not configured").isVisible()),
+      (await page.getByText("AI-generated reading text is not available").isVisible()),
   );
   await runAxe(page, "reading view");
 
@@ -153,13 +153,21 @@ async function main() {
   await page.getByText("Source cards, not AI summaries.").waitFor();
   check(
     "cards view labels source-derived cards",
-    (await page.getByText("AI-generated key points and image descriptions are not configured.").isVisible()) &&
+    (await page.getByText("AI-generated key points and image descriptions are not available.").isVisible()) &&
       (await page.locator(".learning-card").count()) > 0,
   );
   await runAxe(page, "cards view");
 
   await page.getByRole("tab", { name: "Audio-first" }).click();
   await page.getByRole("heading", { name: "Transcript" }).waitFor();
+  await page.waitForFunction(() => {
+    const panel = document.querySelector("#mode-panel");
+    const text = panel?.textContent ?? "";
+    return Boolean(panel?.querySelector('[aria-label="Speech controls"]')) ||
+      Boolean(panel?.querySelector('[aria-label="Server speech controls"]')) ||
+      text.includes("speech voice is installed") ||
+      text.includes("does not support speech synthesis");
+  });
   const audioState = await page.evaluate(() => ({
     supported: "speechSynthesis" in window,
     speaking: "speechSynthesis" in window ? window.speechSynthesis.speaking : false,
@@ -173,7 +181,8 @@ async function main() {
     "audio controls are hidden when no voice is installed",
     !audioState.supported ||
       (await page.getByRole("button", { name: "Play" }).count()) > 0 ||
-      (await page.getByText("speech voice is installed").isVisible()),
+      (await page.getByText("speech voice is installed").isVisible()) ||
+      (await page.getByText("Server-generated speech.").isVisible()),
   );
   await runAxe(page, "audio view");
 
@@ -314,6 +323,208 @@ async function main() {
 
   await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
   await runAxe(page, "home");
+
+  const adaptedContext = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+  });
+  const adaptedPage = await adaptedContext.newPage();
+  adaptedPage.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  adaptedPage.on("pageerror", (error) => consoleErrors.push(error.message));
+  let sentAdapt = null;
+  const adaptedDocument = {
+    ok: true,
+    requestId: "request-adapted",
+    document: {
+      id: "doc-adapted",
+      language: "en",
+      title: "Adapted example",
+      source: { kind: "text" },
+      sections: [
+        {
+          id: "section-1",
+          heading: "Introduction",
+          originalText:
+            "The dose is 42 mg. Do not exceed 42 mg without medical advice.",
+          simpleText:
+            "Take 42 mg as directed. Do not take more than 42 mg without medical advice.",
+          keyPoints: ["The dose is 42 mg.", "Do not exceed 42 mg."],
+          definitions: [{ term: "mg", explanation: "milligram" }],
+          imageDescriptions: [],
+          sourceRefs: ["text:1"],
+          uncertainties: [],
+        },
+      ],
+      adaptation: {
+        status: "complete",
+        provider: "test-provider",
+        model: "test-model",
+        warnings: [],
+      },
+      report: {
+        extractionStatus: "complete",
+        generatedOutputs: [
+          "AI simplified text",
+          "AI key points",
+          "AI definitions",
+        ],
+        warnings: [],
+      },
+    },
+  };
+  await adaptedPage.route("**/api/extract", async (route) => {
+    const request = route.request();
+    sentAdapt = request.postDataJSON()?.adapt ?? null;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(adaptedDocument),
+    });
+  });
+  await adaptedPage.goto(`${BASE_URL}/reader`, { waitUntil: "networkidle" });
+  await adaptedPage.getByRole("checkbox", { name: /Generate AI adaptations/ }).check();
+  await adaptedPage.locator("#source-text").focus();
+  await adaptedPage.keyboard.insertText(
+    "The dose is 42 mg. Do not exceed 42 mg without medical advice.",
+  );
+  await adaptedPage.locator('button[type="submit"]').click();
+  await adaptedPage.getByRole("heading", { name: "Introduction" }).waitFor();
+  await adaptedPage.waitForFunction(
+    () =>
+      document
+        .querySelector("#mode-tab-reading")
+        ?.getAttribute("aria-selected") === "true",
+  );
+  check(
+    "saved default reading mode selects the initial view",
+    (await adaptedPage
+      .getByRole("tab", { name: "Reading" })
+      .getAttribute("aria-selected")) === "true",
+  );
+  check("reader sends an explicit AI opt-in", sentAdapt === true, String(sentAdapt));
+  check(
+    "complete AI adaptation status is shown with the source preserved",
+    (await adaptedPage.getByRole("heading", { name: "AI adaptation complete" }).isVisible()) &&
+      (await adaptedPage.locator(".source-text").filter({
+        hasText: "The dose is 42 mg. Do not exceed 42 mg",
+      }).first().isVisible()),
+  );
+  await adaptedPage.getByRole("tab", { name: "Reading" }).click();
+  check(
+    "reading view labels and displays generated text",
+    (await adaptedPage.getByText("AI-generated reading adaptation.").isVisible()) &&
+      (await adaptedPage.getByText("Generated adaptation (AI)").isVisible()) &&
+      (await adaptedPage.getByText("Take 42 mg as directed.").isVisible()),
+  );
+  await runAxe(adaptedPage, "adapted reading view");
+  await adaptedPage.getByRole("tab", { name: "Cards" }).click();
+  check(
+    "cards view shows generated key points and definitions",
+    (await adaptedPage.getByText("Cards with AI-generated content.").isVisible()) &&
+      (await adaptedPage.getByText("AI-generated card 1").isVisible()) &&
+      (await adaptedPage.getByText("milligram").isVisible()),
+  );
+  await runAxe(adaptedPage, "adapted cards view");
+  await adaptedPage.screenshot({
+    path: path.join(ARTIFACT_DIRECTORY, "reader-adapted.png"),
+    fullPage: true,
+  });
+  await adaptedContext.close();
+
+  const serverSpeechContext = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+  });
+  const serverSpeechPage = await serverSpeechContext.newPage();
+  serverSpeechPage.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  serverSpeechPage.on("pageerror", (error) => consoleErrors.push(error.message));
+  let serverSpeechPosts = 0;
+  const serverSpeechDocument = {
+    ok: true,
+    requestId: "request-server-speech",
+    document: {
+      id: "doc-server-speech",
+      language: "en",
+      title: "Server speech example",
+      source: { kind: "text" },
+      sections: [
+        {
+          id: "section-1",
+          heading: "Introduction",
+          originalText: "The dose is 42 mg. Do not exceed 42 mg.",
+          keyPoints: [],
+          definitions: [],
+          imageDescriptions: [],
+          sourceRefs: ["text:1"],
+          uncertainties: [],
+        },
+      ],
+      adaptation: { status: "disabled", warnings: [] },
+      report: {
+        extractionStatus: "complete",
+        generatedOutputs: [],
+        warnings: [],
+      },
+    },
+  };
+  await serverSpeechPage.route("**/api/extract", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(serverSpeechDocument),
+    });
+  });
+  await serverSpeechPage.route("**/api/speech", async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          requestId: "request-speech-status",
+          speech: {
+            configured: true,
+            provider: "test-tts",
+            voices: { en: "en-US-TestNeural", bn: "bn-BD-TestNeural" },
+          },
+        }),
+      });
+      return;
+    }
+    serverSpeechPosts += 1;
+    await route.fulfill({
+      status: 200,
+      contentType: "audio/mpeg",
+      body: Buffer.from([0]),
+    });
+  });
+  await serverSpeechPage.goto(`${BASE_URL}/reader`, { waitUntil: "networkidle" });
+  await serverSpeechPage.locator("#source-text").focus();
+  await serverSpeechPage.keyboard.insertText(
+    "The dose is 42 mg. Do not exceed 42 mg.",
+  );
+  await serverSpeechPage.locator('button[type="submit"]').click();
+  await serverSpeechPage.getByRole("heading", { name: "Introduction" }).waitFor();
+  await serverSpeechPage.getByRole("tab", { name: "Audio-first" }).click();
+  await serverSpeechPage.getByText("Server-generated speech.").waitFor();
+  check(
+    "configured server speech shows a labelled voice and transcript",
+    (await serverSpeechPage.getByText("en-US-TestNeural").first().isVisible()) &&
+      (await serverSpeechPage
+        .locator(".source-text")
+        .filter({ hasText: "The dose is 42 mg." })
+        .first()
+        .isVisible()),
+  );
+  check(
+    "server audio does not synthesize before the user chooses Play",
+    serverSpeechPosts === 0,
+    String(serverSpeechPosts),
+  );
+  await runAxe(serverSpeechPage, "server audio view");
+  await serverSpeechContext.close();
 
   const mobileContext = await browser.newContext({
     viewport: { width: 375, height: 812 },

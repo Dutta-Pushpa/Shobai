@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { adaptDocument } from "@/lib/ai/adapt";
 import { getConfiguredAiProvider } from "@/lib/ai/openai-compatible";
+import {
+  declaredContentLength,
+  readBodyWithLimit,
+} from "@/lib/api/read-body";
 import { INPUT_LIMITS, REQUEST_ID_HEADER } from "@/lib/config";
 import { AppError, toErrorResult } from "@/lib/errors";
 import { extractFromFile, extractFromText } from "@/lib/processing";
@@ -25,58 +29,6 @@ function successResponse(document: ProcessedDocument, requestId: string): Respon
       headers: { ...SECURITY_HEADERS, [REQUEST_ID_HEADER]: requestId },
     },
   );
-}
-
-function declaredContentLength(request: Request): number {
-  const raw = request.headers.get("content-length");
-  if (!raw) return 0;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-}
-
-/**
- * Reads the request stream with a hard cap. This runs before multipart/JSON
- * parsing so a client that omits content-length cannot force unbounded buffering.
- */
-async function readBodyWithLimit(
-  request: Request,
-  maxBytes: number,
-  tooLargeCode: "FILE_TOO_LARGE" | "TEXT_TOO_LARGE",
-): Promise<Uint8Array> {
-  const body = request.body;
-  if (!body) return new Uint8Array();
-
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        throw new AppError(tooLargeCode);
-      }
-      chunks.push(value);
-    }
-  } finally {
-    try {
-      reader.releaseLock();
-    } catch {
-      // The stream may already be released after cancellation.
-    }
-  }
-
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
 }
 
 async function handleJsonRequest(

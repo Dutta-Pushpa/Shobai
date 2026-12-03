@@ -13,6 +13,10 @@ export type ErrorCode =
   | "TIMEOUT"
   | "RATE_LIMITED"
   | "OCR_UNAVAILABLE"
+  | "SPEECH_TOO_LARGE"
+  | "SPEECH_NOT_CONFIGURED"
+  | "SPEECH_TIMEOUT"
+  | "SPEECH_FAILED"
   | "INTERNAL";
 
 type ErrorDefinition = {
@@ -91,6 +95,27 @@ const DEFINITIONS: Record<ErrorCode, ErrorDefinition> = {
     status: 503,
     message: "Image text extraction is temporarily unavailable.",
     nextStep: "Paste the text instead, or try again later.",
+  },
+  SPEECH_TOO_LARGE: {
+    status: 413,
+    message: "This passage is too long for one speech request.",
+    nextStep: "Try a shorter passage, or use browser speech instead.",
+  },
+  SPEECH_NOT_CONFIGURED: {
+    status: 503,
+    message: "Server-side speech is not configured.",
+    nextStep: "Use the transcript or browser speech instead.",
+  },
+  SPEECH_TIMEOUT: {
+    status: 504,
+    message: "Server-side speech took too long and was stopped.",
+    nextStep: "Try a shorter passage, or use browser speech instead.",
+  },
+  SPEECH_FAILED: {
+    status: 502,
+    message: "Server-side speech could not be generated.",
+    nextStep:
+      "The transcript is still available. Try again, or use browser speech instead.",
   },
   INTERNAL: {
     status: 500,

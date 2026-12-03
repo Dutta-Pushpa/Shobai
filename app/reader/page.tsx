@@ -8,8 +8,9 @@ export default function ReaderPage() {
       <p className="lede">
         Provide pasted text, a text-layer PDF, or a PNG/JPEG image. This build
         extracts the source, keeps page and section references, and reports what
-        it could not read. It does not generate simplified text, image
-        descriptions, cards, or audio yet.
+        it could not read. Reading and Cards can use an opt-in AI adaptation when
+        configured; audio uses a configured server voice or the browser. AI image
+        descriptions are not implemented.
       </p>
       <ReaderClient />
     </section>

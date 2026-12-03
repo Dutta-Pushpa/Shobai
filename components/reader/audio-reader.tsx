@@ -1,10 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { LANGUAGE_LABELS } from "@/lib/config";
-import type { ProcessedDocument } from "@/types/content";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { LANGUAGE_LABELS, TTS_LIMITS } from "@/lib/config";
+import { splitSpeechText } from "@/lib/processing/speech";
+import type { ContentSection, ProcessedDocument } from "@/types/content";
+import type {
+  SpeechCapability,
+  SpeechLanguage,
+  SpeechStatusSuccess,
+} from "@/types/speech";
 
-type PlaybackState = "idle" | "playing" | "paused" | "ended" | "error";
+type PlaybackState = "idle" | "loading" | "playing" | "paused" | "ended" | "error";
 
 function subscribeToSpeechSupport() {
   return () => undefined;
@@ -18,7 +30,71 @@ function languagePrefix(language: ProcessedDocument["language"]): string {
   return language === "bn" ? "bn" : language === "en" ? "en" : "";
 }
 
-export function AudioReader({ document: processed }: { document: ProcessedDocument }) {
+function speechLanguage(language: ProcessedDocument["language"]): SpeechLanguage {
+  return language === "bn" ? "bn" : "en";
+}
+
+function Transcript({
+  sections,
+  activeSection,
+  onRead,
+}: {
+  sections: ContentSection[];
+  activeSection: number;
+  onRead?: (index: number) => void;
+}) {
+  return (
+    <section aria-labelledby="audio-transcript-title">
+      <h3 id="audio-transcript-title">Transcript</h3>
+      <div className="section-list">
+        {sections.map((section, index) => (
+          <article
+            className={`source-section${index === activeSection ? " is-current" : ""}`}
+            key={section.id}
+          >
+            <div className="section-meta">
+              <h4>{section.heading ?? `Section ${index + 1}`}</h4>
+              {onRead ? (
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  onClick={() => onRead(index)}
+                  disabled={!section.originalText.trim()}
+                >
+                  Read from here
+                </button>
+              ) : null}
+            </div>
+            <div className="source-text">{section.originalText}</div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function CheckingSpeech({ processed }: { processed: ProcessedDocument }) {
+  return (
+    <div className="audio-reader">
+      <p className="notice" role="note">
+        <strong>Checking speech options.</strong> No audio starts automatically.
+        The transcript below is the extracted source.
+      </p>
+      <p className="status-region" role="status" aria-live="polite">
+        Checking for a configured server voice…
+      </p>
+      <Transcript sections={processed.sections} activeSection={0} />
+    </div>
+  );
+}
+
+function BrowserAudioReader({
+  processed,
+  serverAvailable,
+}: {
+  processed: ProcessedDocument;
+  serverAvailable: boolean;
+}) {
   const supported = useSyncExternalStore<boolean | null>(
     subscribeToSpeechSupport,
     getSpeechSupport,
@@ -128,11 +204,15 @@ export function AudioReader({ document: processed }: { document: ProcessedDocume
   return (
     <div className="audio-reader">
       <p className="notice" role="note">
-        <strong>Browser speech, not a validated Bangla voice.</strong> Playback
-        uses the speech voice installed in this browser. Voice availability and
-        pronunciation vary by device, and some voices may use a network service.
-        No audio starts automatically. The transcript below is the extracted
-        source.
+        <strong>Browser speech, not a validated Bangla voice.</strong>{" "}
+        {serverAvailable
+          ? "Browser speech was selected instead of the configured server voice."
+          : "Server-side speech is unavailable or not configured."}{" "}
+        Playback uses the speech voice installed in this browser. Voice
+        availability and pronunciation vary by device, and some voices may use a
+        network service. The active section is highlighted, but sentence-level
+        audio alignment is not available. No audio starts automatically. The
+        transcript below is the extracted source.
       </p>
 
       {supported === false ? (
@@ -145,8 +225,10 @@ export function AudioReader({ document: processed }: { document: ProcessedDocume
       {supported && !voice ? (
         <p className="notice" role="status">
           No {LANGUAGE_LABELS[processed.language]} speech voice is installed in
-          this browser. The transcript is still available. Server-side Bangla
-          speech is not configured.
+          this browser. The transcript is still available.
+          {serverAvailable
+            ? " The configured server voice could not be used."
+            : " Server-side Bangla speech is not configured."}
         </p>
       ) : null}
 
@@ -197,31 +279,392 @@ export function AudioReader({ document: processed }: { document: ProcessedDocume
         {supported === null ? "Checking for speech support…" : statusText}
       </p>
 
-      <section aria-labelledby="audio-transcript-title">
-        <h3 id="audio-transcript-title">Transcript</h3>
-        <div className="section-list">
-          {processed.sections.map((section, index) => (
-            <article
-              className={`source-section${index === activeSection ? " is-current" : ""}`}
-              key={section.id}
-            >
-              <div className="section-meta">
-                <h4>{section.heading ?? `Section ${index + 1}`}</h4>
-                {supported && voice ? (
-                  <button
-                    type="button"
-                    className="button button-secondary button-small"
-                    onClick={() => speakFrom(index)}
-                  >
-                    Read from here
-                  </button>
-                ) : null}
-              </div>
-              <div className="source-text">{section.originalText}</div>
-            </article>
-          ))}
-        </div>
-      </section>
+      <Transcript
+        sections={processed.sections}
+        activeSection={activeSection}
+        onRead={supported && voice ? speakFrom : undefined}
+      />
     </div>
+  );
+}
+
+function ServerAudioReader({
+  processed,
+  capability,
+  onUseBrowser,
+}: {
+  processed: ProcessedDocument;
+  capability: SpeechCapability;
+  onUseBrowser: () => void;
+}) {
+  const browserSupported = useSyncExternalStore<boolean | null>(
+    subscribeToSpeechSupport,
+    getSpeechSupport,
+    () => null,
+  );
+  const language = speechLanguage(processed.language);
+  const voice = capability.voices?.[language];
+  const chunksBySection = useMemo(
+    () =>
+      processed.sections.map((section) =>
+        splitSpeechText(section.originalText, TTS_LIMITS.maxChars),
+      ),
+    [processed.sections],
+  );
+  const [playback, setPlayback] = useState<PlaybackState>("idle");
+  const [activeSection, setActiveSection] = useState(0);
+  const [message, setMessage] = useState("");
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const playTokenRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  const revokeUrl = () => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+  };
+
+  const clearAudio = () => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    }
+    revokeUrl();
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const audio = new Audio();
+    audio.preload = "none";
+    audioRef.current = audio;
+
+    return () => {
+      mountedRef.current = false;
+      playTokenRef.current += 1;
+      requestRef.current?.abort();
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      revokeUrl();
+    };
+  }, []);
+
+  const nextPosition = (sectionIndex: number, chunkIndex: number) => {
+    let nextSection = sectionIndex;
+    let nextChunk = chunkIndex + 1;
+    while (nextSection < chunksBySection.length) {
+      if (nextChunk < chunksBySection[nextSection].length) {
+        return { section: nextSection, chunk: nextChunk };
+      }
+      nextSection += 1;
+      nextChunk = 0;
+    }
+    return null;
+  };
+
+  const playAt = async (sectionIndex: number, chunkIndex: number) => {
+    if (!mountedRef.current) return;
+    const chunks = chunksBySection[sectionIndex] ?? [];
+    const text = chunks[chunkIndex];
+    if (!text) {
+      setPlayback("ended");
+      return;
+    }
+
+    playTokenRef.current += 1;
+    const token = playTokenRef.current;
+    requestRef.current?.abort();
+    requestRef.current = null;
+    clearAudio();
+    setActiveSection(sectionIndex);
+    setPlayback("loading");
+    setMessage("");
+
+    const controller = new AbortController();
+    requestRef.current = controller;
+    let timedOut = false;
+    const timer = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, TTS_LIMITS.clientTimeoutMs);
+
+    try {
+      const response = await fetch("/api/speech", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          language,
+          text,
+          sectionId: processed.sections[sectionIndex]?.id,
+        }),
+        signal: controller.signal,
+        cache: "no-store",
+      });
+
+      if (!response.ok) {
+        let nextStep =
+          "Server speech could not be generated. The transcript is still available.";
+        try {
+          const payload = (await response.json()) as {
+            error?: { nextStep?: string };
+          };
+          if (payload.error?.nextStep) nextStep = payload.error.nextStep;
+        } catch {
+          // Keep the safe fallback message.
+        }
+        throw new Error(nextStep);
+      }
+
+      const blob = await response.blob();
+      if (token !== playTokenRef.current || !mountedRef.current) return;
+      if (blob.size === 0) {
+        throw new Error(
+          "The server returned empty audio. The transcript is still available.",
+        );
+      }
+
+      const audio = audioRef.current;
+      if (!audio) return;
+      const url = URL.createObjectURL(blob);
+      objectUrlRef.current = url;
+      audio.src = url;
+      audio.onended = () => {
+        if (token !== playTokenRef.current) return;
+        const next = nextPosition(sectionIndex, chunkIndex);
+        if (next) {
+          void playAt(next.section, next.chunk);
+        } else {
+          revokeUrl();
+          setPlayback("ended");
+        }
+      };
+      audio.onerror = () => {
+        if (token !== playTokenRef.current) return;
+        setPlayback("error");
+        setMessage(
+          "The browser could not play the generated audio. The transcript is still available.",
+        );
+      };
+
+      try {
+        await audio.play();
+      } catch {
+        if (token !== playTokenRef.current) return;
+        setPlayback("error");
+        setMessage(
+          "The generated audio could not be played. The transcript is still available.",
+        );
+        return;
+      }
+      if (token === playTokenRef.current) setPlayback("playing");
+    } catch (error) {
+      if (token !== playTokenRef.current || !mountedRef.current) return;
+      if (error instanceof Error && error.name === "AbortError") {
+        if (timedOut) {
+          setPlayback("error");
+          setMessage(
+            "Server speech took too long. The transcript is still available.",
+          );
+        }
+        return;
+      }
+      setPlayback("error");
+      setMessage(
+        error instanceof Error && error.message
+          ? error.message
+          : "Server speech could not be generated. The transcript is still available.",
+      );
+    } finally {
+      window.clearTimeout(timer);
+      if (requestRef.current === controller) requestRef.current = null;
+    }
+  };
+
+  const stop = () => {
+    playTokenRef.current += 1;
+    requestRef.current?.abort();
+    requestRef.current = null;
+    clearAudio();
+    setPlayback("idle");
+    setActiveSection(0);
+    setMessage("");
+  };
+
+  const pause = () => {
+    audioRef.current?.pause();
+    setPlayback("paused");
+  };
+
+  const resume = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    setMessage("");
+    void audio
+      .play()
+      .then(() => setPlayback("playing"))
+      .catch(() => {
+        setPlayback("error");
+        setMessage(
+          "The generated audio could not be resumed. The transcript is still available.",
+        );
+      });
+  };
+
+  const statusText =
+    playback === "loading"
+      ? `Preparing section ${activeSection + 1} audio…`
+      : playback === "playing"
+        ? `Reading section ${activeSection + 1} aloud.`
+        : playback === "paused"
+          ? "Server audio is paused."
+          : playback === "ended"
+            ? "Server audio finished."
+            : playback === "error"
+              ? message
+              : "Server audio is ready. Playback starts only when you choose Play.";
+
+  return (
+    <div className="audio-reader">
+      <p className="notice" role="note">
+        <strong>Server-generated speech.</strong> Playback uses the configured{" "}
+        {capability.provider ?? "server"} synthesis voice
+        {voice ? ` (${voice})` : ""}. It is a generated reading of the extracted
+        source, not a recording. Voice quality and Bangla pronunciation have not
+        been validated in this build. The active section is highlighted, but
+        sentence-level audio alignment is not available. No audio starts
+        automatically. The transcript below is the extracted source.
+      </p>
+
+      <div className="audio-controls" role="group" aria-label="Server speech controls">
+        <button
+          type="button"
+          className="button button-primary"
+          onClick={() => void playAt(0, 0)}
+          disabled={
+            playback === "loading" ||
+            playback === "playing" ||
+            playback === "paused"
+          }
+        >
+          Play
+        </button>
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={pause}
+          disabled={playback !== "playing"}
+        >
+          Pause
+        </button>
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={resume}
+          disabled={playback !== "paused"}
+        >
+          Resume
+        </button>
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={stop}
+          disabled={
+            playback !== "loading" &&
+            playback !== "playing" &&
+            playback !== "paused"
+          }
+        >
+          Stop
+        </button>
+      </div>
+      <p className="field-hint">
+        Voice: {voice ?? "configured server voice"}. Playing section{" "}
+        {activeSection + 1} of {processed.sections.length}.
+      </p>
+
+      <p className="status-region" role="status" aria-live="polite">
+        {statusText}
+      </p>
+
+      {playback === "error" && browserSupported ? (
+        <p className="field-hint">
+          <button
+            type="button"
+            className="button button-secondary button-small"
+            onClick={() => {
+              stop();
+              onUseBrowser();
+            }}
+          >
+            Use browser speech instead
+          </button>
+        </p>
+      ) : null}
+
+      <Transcript
+        sections={processed.sections}
+        activeSection={activeSection}
+        onRead={(index) => void playAt(index, 0)}
+      />
+    </div>
+  );
+}
+
+export function AudioReader({ document: processed }: { document: ProcessedDocument }) {
+  const [capability, setCapability] = useState<SpeechCapability | null>(null);
+  const [preferBrowser, setPreferBrowser] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    fetch("/api/speech", {
+      signal: controller.signal,
+      cache: "no-store",
+      headers: { accept: "application/json" },
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Speech status unavailable.");
+        return (await response.json()) as SpeechStatusSuccess;
+      })
+      .then((payload) => {
+        if (active) setCapability(payload.speech ?? { configured: false });
+      })
+      .catch(() => {
+        if (active) setCapability({ configured: false });
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+
+  if (capability === null) {
+    return <CheckingSpeech processed={processed} />;
+  }
+
+  if (capability.configured && !preferBrowser) {
+    return (
+      <ServerAudioReader
+        processed={processed}
+        capability={capability}
+        onUseBrowser={() => setPreferBrowser(true)}
+      />
+    );
+  }
+
+  return (
+    <BrowserAudioReader
+      processed={processed}
+      serverAvailable={capability.configured}
+    />
   );
 }

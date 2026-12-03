@@ -16,9 +16,9 @@ export default function HomePage() {
           <p>
             Paste text, upload a text-layer or scanned PDF (up to 10 OCR&apos;d
             pages), or upload a PNG/JPEG image. Inspect the extracted source and
-            references, use the source-preserving Reading and Cards views, and try
-            browser speech where a voice is installed. AI simplification, AI image
-            descriptions, and validated Bangla server speech are not configured.
+            references, use the Reading and Cards views, and try browser speech or
+            an optional configured server voice. AI image descriptions are not
+            implemented, and live server speech quality has not been validated.
           </p>
         </div>
         <div className="hero-actions">
@@ -33,8 +33,8 @@ export default function HomePage() {
           <article className="card">
             <h2>Keep the source visible</h2>
             <p>
-              Extracted text stays separate from any future generated adaptation.
-              Page and section references are retained where the format allows.
+              Extracted text stays separate from any generated adaptation. Page
+              and section references are retained where the format allows.
             </p>
           </article>
           <article className="card">
@@ -47,9 +47,10 @@ export default function HomePage() {
           <article className="card decorative">
             <h2>Show what is missing</h2>
             <p>
-              AI simplification, AI image descriptions, and validated Bangla
-              server speech are not configured. Browser speech depends on the
-              voices installed on the device. No control pretends otherwise.
+              AI image descriptions are not implemented. Server speech is
+              optional and has not been validated with a live Bangla voice here.
+              Browser speech depends on the voices installed on the device. No
+              control pretends otherwise.
             </p>
           </article>
         </div>

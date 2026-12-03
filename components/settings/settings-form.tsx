@@ -15,7 +15,7 @@ const modes = [
     value: "audio-first",
     label: "Audio-first",
     description:
-      "Transcript with browser speech. Voice availability varies by device.",
+      "Transcript with a configured server voice, or browser speech when no server voice is available.",
   },
   {
     value: "visual-cards",
@@ -86,7 +86,8 @@ export function SettingsForm() {
         <fieldset className="form-group">
           <legend>Content language</legend>
           <p className="field-hint" id="language-hint">
-            Used for extraction warnings and, in later phases, generated text.
+            Used for extraction warnings and generated text when AI adaptation is
+            enabled.
           </p>
           <div className="choice-row" aria-describedby="language-hint">
             {(
@@ -167,8 +168,9 @@ export function SettingsForm() {
           <legend>Available in later phases</legend>
           <p className="field-hint" id="later-features-note">
             These controls are disabled because AI image descriptions and
-            server-side Bangla audio are not implemented. Browser speech is
-            available in the reader when the device has a matching voice.
+            editable synchronized captions are not implemented. Server speech is
+            optional; browser speech is available when the device has a matching
+            voice.
           </p>
           <div className="stack">
             <label className="choice choice-block choice-disabled">
