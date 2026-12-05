@@ -58,8 +58,14 @@ const presentationOptions: Array<{
 ];
 
 export function SettingsForm() {
-  const { preferences, hydrated, setPreference, resetPreferences } =
-    usePreferences();
+  const {
+    preferences,
+    uiLanguage,
+    hydrated,
+    setPreference,
+    setUiLanguage,
+    resetPreferences,
+  } = usePreferences();
   const [announcement, setAnnouncement] = useState("");
 
   const update = <Key extends keyof AccessPreferences>(
@@ -109,6 +115,41 @@ export function SettingsForm() {
                 <span>{option.label}</span>
               </label>
             ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="form-group">
+          <legend>Interface language</legend>
+          <p className="field-hint" id="ui-language-hint">
+            Changes navigation and landing page labels in this browser.
+          </p>
+          <div className="choice-row" aria-describedby="ui-language-hint">
+            <label className="choice">
+              <input
+                type="radio"
+                name="uiLanguage"
+                value="en"
+                checked={uiLanguage === "en"}
+                onChange={() => {
+                  setUiLanguage("en");
+                  setAnnouncement("Interface language set to English.");
+                }}
+              />
+              <span>EN (UI)</span>
+            </label>
+            <label className="choice">
+              <input
+                type="radio"
+                name="uiLanguage"
+                value="bn"
+                checked={uiLanguage === "bn"}
+                onChange={() => {
+                  setUiLanguage("bn");
+                  setAnnouncement("Interface language set to Bangla.");
+                }}
+              />
+              <span>বাংলা (UI)</span>
+            </label>
           </div>
         </fieldset>
 
@@ -174,18 +215,20 @@ export function SettingsForm() {
           </p>
           <div className="stack">
             <label className="choice choice-block choice-disabled">
-              <input type="checkbox" defaultChecked disabled />
+              <input type="checkbox" checked={false} readOnly disabled />
               <span>
-                <strong>Image descriptions</strong>
+                <strong>Image descriptions</strong>{" "}
+                <span className="status-chip-muted">Not implemented</span>
                 <span className="choice-description">
                   Requires the AI description phase. Not available.
                 </span>
               </span>
             </label>
             <label className="choice choice-block choice-disabled">
-              <input type="checkbox" defaultChecked disabled />
+              <input type="checkbox" checked={false} readOnly disabled />
               <span>
-                <strong>Captions</strong>
+                <strong>Captions</strong>{" "}
+                <span className="status-chip-muted">Not implemented</span>
                 <span className="choice-description">
                   Editable captions and synchronized highlighting are not
                   implemented. The transcript is available now.
@@ -208,6 +251,22 @@ export function SettingsForm() {
           </button>
         </div>
       </form>
+
+      <section className="settings-preview" aria-labelledby="settings-preview-title">
+        <h2 id="settings-preview-title">Live readability preview</h2>
+        <p className="field-hint">
+          Your typography, spacing, and contrast choices update this sample immediately.
+        </p>
+        <div className="preview-sample">
+          <p lang="en">
+            Clear reading starts with comfortable spacing, legible fonts, and
+            calm visual boundaries.
+          </p>
+          <p lang="bn">
+            সহজপাঠ্য ফন্ট, পর্যাপ্ত ফাঁকা জায়গা এবং স্পষ্ট কনট্রাস্ট পড়া অনেক সহজ করে তোলে।
+          </p>
+        </div>
+      </section>
 
       <p className="field-hint" id="settings-storage-note">
         {hydrated

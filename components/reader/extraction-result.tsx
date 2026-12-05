@@ -6,6 +6,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import { ClarityFeedback } from "@/components/feedback/clarity-feedback";
 import { usePreferences } from "@/components/preferences-provider";
 import { AudioReader } from "@/components/reader/audio-reader";
 import { LANGUAGE_LABELS } from "@/lib/config";
@@ -273,12 +274,95 @@ function ReadingView({ sections }: { sections: ContentSection[] }) {
 }
 
 function CardsView({ sections }: { sections: ContentSection[] }) {
+  const [layout, setLayout] = useState<"grid" | "stepper">("grid");
+  const [cardIndex, setCardIndex] = useState(0);
+  const [stepAnnouncement, setStepAnnouncement] = useState("");
   const hasGenerated = sections.some(
     (section) =>
       Boolean(section.simpleText) ||
       section.keyPoints.length > 0 ||
       section.definitions.length > 0,
   );
+  const safeIndex = Math.min(cardIndex, Math.max(0, sections.length - 1));
+  const activeSection = sections[safeIndex];
+
+  const moveCard = (nextIndex: number) => {
+    const clamped = Math.max(0, Math.min(sections.length - 1, nextIndex));
+    setCardIndex(clamped);
+    const target = sections[clamped];
+    const heading = target?.heading ?? `Section ${clamped + 1}`;
+    setStepAnnouncement(
+      `Showing card ${clamped + 1} of ${sections.length}: ${heading}.`,
+    );
+  };
+
+  const renderCard = (section: ContentSection, index: number) => {
+    const keySentences = extractKeySentences(section.originalText, 2);
+    const preview =
+      keySentences.length > 0
+        ? keySentences.join(" ")
+        : excerpt(section.originalText);
+    return (
+      <article className="learning-card" key={section.id}>
+        <p className="eyebrow">
+          {section.keyPoints.length > 0 ||
+          section.definitions.length > 0 ||
+          section.simpleText
+            ? "AI-generated card"
+            : "Source card"}{" "}
+          {index + 1}
+        </p>
+        <h3>{section.heading ?? `Section ${index + 1}`}</h3>
+        {section.simpleText ? (
+          <p className="card-preview generated-card-text">
+            {excerpt(section.simpleText, 320)}
+          </p>
+        ) : (
+          <p className="card-preview">{preview}</p>
+        )}
+        {section.keyPoints.length > 0 ? (
+          <div className="card-key-points">
+            <h4>Key points (AI-generated)</h4>
+            <ul>
+              {section.keyPoints.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {section.definitions.length > 0 ? (
+          <div className="card-definitions">
+            <h4>Definitions (AI-generated)</h4>
+            <dl>
+              {section.definitions.map((definition) => (
+                <div key={`${definition.term}-${definition.explanation}`}>
+                  <dt>{definition.term}</dt>
+                  <dd>{definition.explanation}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ) : null}
+        {section.imageDescriptions.length > 0 ? (
+          <div className="card-image-descriptions">
+            <h4>Image descriptions (AI-generated)</h4>
+            <ul>
+              {section.imageDescriptions.map((description) => (
+                <li key={description.description}>
+                  {description.description}
+                  {description.confidenceNote
+                    ? ` ${description.confidenceNote}`
+                    : ""}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <SourceRefs references={section.sourceRefs} />
+        <Uncertainties notes={section.uncertainties} />
+      </article>
+    );
+  };
 
   return (
     <div className="cards-view">
@@ -297,75 +381,65 @@ function CardsView({ sections }: { sections: ContentSection[] }) {
           </>
         )}
       </p>
-      <div className="learning-card-grid">
-        {sections.map((section, index) => {
-          const keySentences = extractKeySentences(section.originalText, 2);
-          const preview =
-            keySentences.length > 0
-              ? keySentences.join(" ")
-              : excerpt(section.originalText);
-          return (
-            <article className="learning-card" key={section.id}>
-              <p className="eyebrow">
-                {section.keyPoints.length > 0 ||
-                section.definitions.length > 0 ||
-                section.simpleText
-                  ? "AI-generated card"
-                  : "Source card"}{" "}
-                {index + 1}
-              </p>
-              <h3>{section.heading ?? `Section ${index + 1}`}</h3>
-              {section.simpleText ? (
-                <p className="card-preview generated-card-text">
-                  {excerpt(section.simpleText, 320)}
-                </p>
-              ) : (
-                <p className="card-preview">{preview}</p>
-              )}
-              {section.keyPoints.length > 0 ? (
-                <div className="card-key-points">
-                  <h4>Key points (AI-generated)</h4>
-                  <ul>
-                    {section.keyPoints.map((point) => (
-                      <li key={point}>{point}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              {section.definitions.length > 0 ? (
-                <div className="card-definitions">
-                  <h4>Definitions (AI-generated)</h4>
-                  <dl>
-                    {section.definitions.map((definition) => (
-                      <div key={`${definition.term}-${definition.explanation}`}>
-                        <dt>{definition.term}</dt>
-                        <dd>{definition.explanation}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              ) : null}
-              {section.imageDescriptions.length > 0 ? (
-                <div className="card-image-descriptions">
-                  <h4>Image descriptions (AI-generated)</h4>
-                  <ul>
-                    {section.imageDescriptions.map((description) => (
-                      <li key={description.description}>
-                        {description.description}
-                        {description.confidenceNote
-                          ? ` ${description.confidenceNote}`
-                          : ""}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              <SourceRefs references={section.sourceRefs} />
-              <Uncertainties notes={section.uncertainties} />
-            </article>
-          );
-        })}
-      </div>
+
+      {sections.length > 1 ? (
+        <div
+          className="cards-toolbar"
+          role="group"
+          aria-label="Cards layout"
+        >
+          <button
+            type="button"
+            className={`button button-secondary button-small${layout === "grid" ? " is-selected" : ""}`}
+            aria-pressed={layout === "grid"}
+            onClick={() => setLayout("grid")}
+          >
+            All cards ({sections.length})
+          </button>
+          <button
+            type="button"
+            className={`button button-secondary button-small${layout === "stepper" ? " is-selected" : ""}`}
+            aria-pressed={layout === "stepper"}
+            onClick={() => setLayout("stepper")}
+          >
+            Card-by-card
+          </button>
+        </div>
+      ) : null}
+
+      {layout === "stepper" && activeSection ? (
+        <div className="card-stepper">
+          <div className="card-stepper-controls">
+            <button
+              type="button"
+              className="button button-secondary button-small"
+              disabled={safeIndex <= 0}
+              onClick={() => moveCard(safeIndex - 1)}
+            >
+              Previous card
+            </button>
+            <p className="field-hint card-counter">
+              Card {safeIndex + 1} of {sections.length}
+            </p>
+            <button
+              type="button"
+              className="button button-secondary button-small"
+              disabled={safeIndex >= sections.length - 1}
+              onClick={() => moveCard(safeIndex + 1)}
+            >
+              Next card
+            </button>
+          </div>
+          <p className="visually-hidden" role="status" aria-live="polite">
+            {stepAnnouncement}
+          </p>
+          {renderCard(activeSection, safeIndex)}
+        </div>
+      ) : (
+        <div className="learning-card-grid">
+          {sections.map((section, index) => renderCard(section, index))}
+        </div>
+      )}
     </div>
   );
 }
@@ -377,12 +451,29 @@ export function ExtractionResult({
   document: ProcessedDocument;
   onReset: () => void;
 }) {
-  const { preferences, hydrated } = usePreferences();
+  const { preferences, hydrated, setPreference } = usePreferences();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const appliedDefaultFor = useRef<string | null>(null);
   const [mode, setMode] = useState<Mode>("source");
+  const [copyStatus, setCopyStatus] = useState("");
   const byteLabel = formatBytes(document.source.byteSize);
+
+  const handleCopySource = async () => {
+    const plainText = document.sections
+      .map((section) =>
+        section.heading
+          ? `${section.heading}\n\n${section.originalText}`
+          : section.originalText,
+      )
+      .join("\n\n");
+    try {
+      await navigator.clipboard.writeText(plainText);
+      setCopyStatus("Extracted source text copied.");
+    } catch {
+      setCopyStatus("Could not access clipboard. Select text in the Source tab.");
+    }
+  };
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -473,6 +564,60 @@ export function ExtractionResult({
         generatedOutputs={document.report.generatedOutputs}
       />
 
+      <div
+        className="quick-adjust-bar"
+        role="toolbar"
+        aria-label="Quick reading adjustments"
+      >
+        <button
+          type="button"
+          className={`button button-secondary button-small${preferences.largerText ? " is-selected" : ""}`}
+          aria-pressed={preferences.largerText}
+          onClick={() => setPreference("largerText", !preferences.largerText)}
+        >
+          Larger text
+        </button>
+        <button
+          type="button"
+          className={`button button-secondary button-small${preferences.increasedSpacing ? " is-selected" : ""}`}
+          aria-pressed={preferences.increasedSpacing}
+          onClick={() =>
+            setPreference("increasedSpacing", !preferences.increasedSpacing)
+          }
+        >
+          Extra spacing
+        </button>
+        <button
+          type="button"
+          className={`button button-secondary button-small${preferences.highContrast ? " is-selected" : ""}`}
+          aria-pressed={preferences.highContrast}
+          onClick={() =>
+            setPreference("highContrast", !preferences.highContrast)
+          }
+        >
+          High contrast
+        </button>
+        <button
+          type="button"
+          className="button button-secondary button-small"
+          onClick={() => void handleCopySource()}
+        >
+          Copy source
+        </button>
+        <button
+          type="button"
+          className="button button-secondary button-small"
+          onClick={() => window.print()}
+        >
+          Print view
+        </button>
+      </div>
+      {copyStatus ? (
+        <p className="field-hint" role="status" aria-live="polite">
+          {copyStatus}
+        </p>
+      ) : null}
+
       <div className="mode-tabs" role="tablist" aria-label="Content views">
         {MODES.map((item, index) => (
           <button
@@ -509,6 +654,17 @@ export function ExtractionResult({
         {mode === "cards" ? <CardsView sections={document.sections} /> : null}
         {mode === "audio" ? <AudioReader document={document} /> : null}
       </div>
+
+      <ClarityFeedback
+        context={{
+          surface: "reader",
+          mode,
+          language: document.language,
+          sourceKind: document.source.kind,
+          extractionStatus: document.report.extractionStatus,
+          adaptationStatus: document.adaptation?.status ?? "disabled",
+        }}
+      />
 
       <div className="form-actions">
         <button type="button" className="button button-secondary" onClick={onReset}>

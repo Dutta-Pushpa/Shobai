@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { ExtractionResult } from "@/components/reader/extraction-result";
 import { usePreferences } from "@/components/preferences-provider";
 import {
@@ -14,6 +14,22 @@ import type { ContentLanguage } from "@/types/preferences";
 
 type Status = "idle" | "loading" | "success" | "error";
 type InputMode = "text" | "file";
+
+const SAMPLE_PASSAGES: Record<
+  ContentLanguage,
+  { label: string; title: string; text: string }
+> = {
+  en: {
+    label: "Try English sample",
+    title: "Prescription & Clinic Note",
+    text: "Clinic Instructions\n\nTake 1 tablet (500 mg) after breakfast and 1 tablet after dinner for 5 days. Drink at least 8 glasses of water daily.\n\nWhen to return\n\nContact the clinic within 48 hours if fever rises above 101°F or rash appears.",
+  },
+  bn: {
+    label: "Try Bangla sample",
+    title: "স্বাস্থ্য ও সেবা নির্দেশিকা",
+    text: "সাধারণ নির্দেশনা\n\nপ্রতিদিন সকালে ও রাতে খাবারের পর ১টি করে ট্যাবলেট ৫ দিন সেবন করুন। দিনে অন্তত ৮ গ্লাস পরিষ্কার পানি পান করুন।\n\nজরুরি সতর্কতা\n\nজ্বর ১০১ ডিগ্রির বেশি হলে বা অস্বস্তি বাড়লে ৪৮ ঘণ্টার মধ্যে নিকটস্থ স্বাস্থ্যকেন্দ্রে যোগাযোগ করুন।",
+  },
+};
 
 type FormError = {
   title: string;
@@ -37,6 +53,7 @@ export function ReaderClient() {
   );
   const [title, setTitle] = useState("");
   const [adapt, setAdapt] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
   const [document, setDocument] = useState<ProcessedDocument | null>(null);
   const [formError, setFormError] = useState<FormError | null>(null);
@@ -196,8 +213,33 @@ export function ReaderClient() {
     setFile(null);
     setTitle("");
     setAdapt(false);
+    setDragOver(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
     window.requestAnimationFrame(() => inputHeadingRef.current?.focus());
+  };
+
+  const applySample = (sampleLang: ContentLanguage) => {
+    const sample = SAMPLE_PASSAGES[sampleLang];
+    languageTouched.current = true;
+    setLanguage(sampleLang);
+    setInputMode("text");
+    setText(sample.text);
+    setTitle(sample.title);
+    setFormError(null);
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragOver(false);
+    const dropped = event.dataTransfer.files?.[0];
+    if (!dropped) return;
+    setFile(dropped);
+    setFormError(null);
+    if (fileInputRef.current) {
+      const transfer = new DataTransfer();
+      transfer.items.add(dropped);
+      fileInputRef.current.files = transfer.files;
+    }
   };
 
   return (
@@ -262,7 +304,21 @@ export function ReaderClient() {
 
           {inputMode === "text" ? (
             <div className="form-group">
-              <label htmlFor="source-text">Source text</label>
+              <div className="label-row">
+                <label htmlFor="source-text">Source text</label>
+                <div className="sample-chips" role="group" aria-label="Sample texts">
+                  {(["en", "bn"] as const).map((sampleLang) => (
+                    <button
+                      key={sampleLang}
+                      type="button"
+                      className="button button-secondary button-small sample-chip"
+                      onClick={() => applySample(sampleLang)}
+                    >
+                      {SAMPLE_PASSAGES[sampleLang].label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <p className="field-hint" id="source-text-hint">
                 Bangla or English, up to{" "}
                 {INPUT_LIMITS.maxTextChars.toLocaleString("en-US")} characters.
@@ -294,20 +350,45 @@ export function ReaderClient() {
                 are read by machine OCR. Check the extracted text against the
                 original.
               </p>
-              <input
-                id="source-file"
-                name="file"
-                ref={fileInputRef}
-                type="file"
-                accept={ACCEPTED_FILE_ATTRIBUTE}
-                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                aria-describedby="source-file-hint"
-              />
-              {file ? (
-                <p className="file-meta">
-                  Selected: {file.name} ({formatBytes(file.size)})
+              <div
+                className={`file-dropzone${dragOver ? " is-dragover" : ""}`}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={handleDrop}
+              >
+                <p className="dropzone-title">
+                  Drag and drop a PDF, PNG, or JPEG here, or browse from your device
                 </p>
-              ) : null}
+                <input
+                  id="source-file"
+                  name="file"
+                  ref={fileInputRef}
+                  type="file"
+                  accept={ACCEPTED_FILE_ATTRIBUTE}
+                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                  aria-describedby="source-file-hint"
+                />
+                {file ? (
+                  <div className="selected-file-bar">
+                    <p className="file-meta">
+                      Selected: {file.name} ({formatBytes(file.size)})
+                    </p>
+                    <button
+                      type="button"
+                      className="button button-secondary button-small"
+                      onClick={() => {
+                        setFile(null);
+                        if (fileInputRef.current) fileInputRef.current.value = "";
+                      }}
+                    >
+                      Remove file
+                    </button>
+                  </div>
+                ) : null}
+              </div>
             </div>
           )}
 
@@ -381,11 +462,19 @@ export function ReaderClient() {
         </form>
 
         <div className="status-region" role="status" aria-live="polite">
-          {status === "loading"
-            ? "Extracting source text. This can take a few seconds for a file, and longer if AI adaptation is enabled."
-            : status === "success"
-              ? "Extraction complete. The extracted source is shown below."
-              : ""}
+          {status === "loading" ? (
+            <div className="loading-banner">
+              <span className="loading-dot" aria-hidden="true" />
+              <span>
+                Extracting source text. This can take a few seconds for a file,
+                and longer if AI adaptation is enabled.
+              </span>
+            </div>
+          ) : status === "success" ? (
+            "Extraction complete. The extracted source is shown below."
+          ) : (
+            ""
+          )}
         </div>
 
         {formError ? (

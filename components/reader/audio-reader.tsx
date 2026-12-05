@@ -18,6 +18,8 @@ import type {
 
 type PlaybackState = "idle" | "loading" | "playing" | "paused" | "ended" | "error";
 
+const SPEED_OPTIONS = [0.85, 1, 1.15, 1.3] as const;
+
 function subscribeToSpeechSupport() {
   return () => undefined;
 }
@@ -91,9 +93,11 @@ function CheckingSpeech({ processed }: { processed: ProcessedDocument }) {
 function BrowserAudioReader({
   processed,
   serverAvailable,
+  onUseServer,
 }: {
   processed: ProcessedDocument;
   serverAvailable: boolean;
+  onUseServer?: () => void;
 }) {
   const supported = useSyncExternalStore<boolean | null>(
     subscribeToSpeechSupport,
@@ -103,6 +107,7 @@ function BrowserAudioReader({
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [playback, setPlayback] = useState<PlaybackState>("idle");
   const [activeSection, setActiveSection] = useState(0);
+  const [speed, setSpeed] = useState<number>(1);
   const [message, setMessage] = useState("");
   const stoppedRef = useRef(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
@@ -150,7 +155,7 @@ function BrowserAudioReader({
     );
     utterance.voice = voice;
     utterance.lang = voice.lang;
-    utterance.rate = 0.95;
+    utterance.rate = speed;
     utterance.onend = () => {
       if (stoppedRef.current || utteranceRef.current !== utterance) return;
       const next = index + 1;
@@ -236,57 +241,115 @@ function BrowserAudioReader({
       ) : null}
 
       {supported && voice ? (
-        <>
-          <div className="audio-controls" role="group" aria-label="Speech controls">
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => speakFrom(0)}
-              disabled={playback === "playing" || playback === "paused"}
-            >
-              Play
-            </button>
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={pause}
-              disabled={playback !== "playing"}
-            >
-              Pause
-            </button>
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={resume}
-              disabled={playback !== "paused"}
-            >
-              Resume
-            </button>
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={stop}
-              disabled={playback !== "playing" && playback !== "paused"}
-            >
-              Stop
-            </button>
+        <div className="audio-workspace">
+          <div className="audio-controls-panel">
+            <div className="audio-controls" role="group" aria-label="Speech controls">
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => speakFrom(activeSection)}
+                disabled={playback === "playing" || playback === "paused"}
+              >
+                Play
+              </button>
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={pause}
+                disabled={playback !== "playing"}
+              >
+                Pause
+              </button>
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={resume}
+                disabled={playback !== "paused"}
+              >
+                Resume
+              </button>
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={stop}
+                disabled={playback !== "playing" && playback !== "paused"}
+              >
+                Stop
+              </button>
+            </div>
+            <div className="audio-secondary-controls">
+              {processed.sections.length > 1 ? (
+                <div className="audio-section-nav">
+                  <button
+                    type="button"
+                    className="button button-secondary button-small"
+                    disabled={activeSection <= 0}
+                    onClick={() => speakFrom(activeSection - 1)}
+                  >
+                    Previous section
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-secondary button-small"
+                    disabled={activeSection >= processed.sections.length - 1}
+                    onClick={() => speakFrom(activeSection + 1)}
+                  >
+                    Next section
+                  </button>
+                </div>
+              ) : null}
+              <label className="speed-control">
+                <span>Speed</span>
+                <select
+                  aria-label="Playback speed"
+                  value={speed}
+                  onChange={(event) => setSpeed(Number(event.target.value))}
+                >
+                  {SPEED_OPTIONS.map((rate) => (
+                    <option key={rate} value={rate}>
+                      {rate}x
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {serverAvailable && onUseServer ? (
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  onClick={() => {
+                    stop();
+                    onUseServer();
+                  }}
+                >
+                  Use server speech
+                </button>
+              ) : null}
+            </div>
+            <p className="field-hint">
+              Voice: {voice.name} ({voice.lang}). Section {activeSection + 1} of{" "}
+              {processed.sections.length}.
+            </p>
+            <p className="status-region" role="status" aria-live="polite">
+              {supported === null ? "Checking for speech support…" : statusText}
+            </p>
           </div>
-          <p className="field-hint">
-            Voice: {voice.name} ({voice.lang}). Playing section{" "}
-            {activeSection + 1} of {processed.sections.length}.
+          <Transcript
+            sections={processed.sections}
+            activeSection={activeSection}
+            onRead={speakFrom}
+          />
+        </div>
+      ) : (
+        <>
+          <p className="status-region" role="status" aria-live="polite">
+            {supported === null ? "Checking for speech support…" : statusText}
           </p>
+          <Transcript
+            sections={processed.sections}
+            activeSection={activeSection}
+          />
         </>
-      ) : null}
-
-      <p className="status-region" role="status" aria-live="polite">
-        {supported === null ? "Checking for speech support…" : statusText}
-      </p>
-
-      <Transcript
-        sections={processed.sections}
-        activeSection={activeSection}
-        onRead={supported && voice ? speakFrom : undefined}
-      />
+      )}
     </div>
   );
 }
@@ -316,6 +379,7 @@ function ServerAudioReader({
   );
   const [playback, setPlayback] = useState<PlaybackState>("idle");
   const [activeSection, setActiveSection] = useState(0);
+  const [speed, setSpeed] = useState<number>(1);
   const [message, setMessage] = useState("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
@@ -438,6 +502,7 @@ function ServerAudioReader({
       const url = URL.createObjectURL(blob);
       objectUrlRef.current = url;
       audio.src = url;
+      audio.playbackRate = speed;
       audio.onended = () => {
         if (token !== playTokenRef.current) return;
         const next = nextPosition(sectionIndex, chunkIndex);
@@ -545,77 +610,121 @@ function ServerAudioReader({
         automatically. The transcript below is the extracted source.
       </p>
 
-      <div className="audio-controls" role="group" aria-label="Server speech controls">
-        <button
-          type="button"
-          className="button button-primary"
-          onClick={() => void playAt(0, 0)}
-          disabled={
-            playback === "loading" ||
-            playback === "playing" ||
-            playback === "paused"
-          }
-        >
-          Play
-        </button>
-        <button
-          type="button"
-          className="button button-secondary"
-          onClick={pause}
-          disabled={playback !== "playing"}
-        >
-          Pause
-        </button>
-        <button
-          type="button"
-          className="button button-secondary"
-          onClick={resume}
-          disabled={playback !== "paused"}
-        >
-          Resume
-        </button>
-        <button
-          type="button"
-          className="button button-secondary"
-          onClick={stop}
-          disabled={
-            playback !== "loading" &&
-            playback !== "playing" &&
-            playback !== "paused"
-          }
-        >
-          Stop
-        </button>
+      <div className="audio-workspace">
+        <div className="audio-controls-panel">
+          <div className="audio-controls" role="group" aria-label="Server speech controls">
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => void playAt(activeSection, 0)}
+              disabled={
+                playback === "loading" ||
+                playback === "playing" ||
+                playback === "paused"
+              }
+            >
+              Play
+            </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={pause}
+              disabled={playback !== "playing"}
+            >
+              Pause
+            </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={resume}
+              disabled={playback !== "paused"}
+            >
+              Resume
+            </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={stop}
+              disabled={
+                playback !== "loading" &&
+                playback !== "playing" &&
+                playback !== "paused"
+              }
+            >
+              Stop
+            </button>
+          </div>
+          <div className="audio-secondary-controls">
+            {processed.sections.length > 1 ? (
+              <div className="audio-section-nav">
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  disabled={activeSection <= 0 || playback === "loading"}
+                  onClick={() => void playAt(activeSection - 1, 0)}
+                >
+                  Previous section
+                </button>
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  disabled={
+                    activeSection >= processed.sections.length - 1 ||
+                    playback === "loading"
+                  }
+                  onClick={() => void playAt(activeSection + 1, 0)}
+                >
+                  Next section
+                </button>
+              </div>
+            ) : null}
+            <label className="speed-control">
+              <span>Speed</span>
+              <select
+                aria-label="Server playback speed"
+                value={speed}
+                onChange={(event) => {
+                  const nextSpeed = Number(event.target.value);
+                  setSpeed(nextSpeed);
+                  if (audioRef.current) audioRef.current.playbackRate = nextSpeed;
+                }}
+              >
+                {SPEED_OPTIONS.map((rate) => (
+                  <option key={rate} value={rate}>
+                    {rate}x
+                  </option>
+                ))}
+              </select>
+            </label>
+            {browserSupported ? (
+              <button
+                type="button"
+                className="button button-secondary button-small"
+                onClick={() => {
+                  stop();
+                  onUseBrowser();
+                }}
+              >
+                Use browser speech
+              </button>
+            ) : null}
+          </div>
+          <p className="field-hint">
+            Voice: {voice ?? "configured server voice"}. Section{" "}
+            {activeSection + 1} of {processed.sections.length}.
+          </p>
+
+          <p className="status-region" role="status" aria-live="polite">
+            {statusText}
+          </p>
+        </div>
+
+        <Transcript
+          sections={processed.sections}
+          activeSection={activeSection}
+          onRead={(index) => void playAt(index, 0)}
+        />
       </div>
-      <p className="field-hint">
-        Voice: {voice ?? "configured server voice"}. Playing section{" "}
-        {activeSection + 1} of {processed.sections.length}.
-      </p>
-
-      <p className="status-region" role="status" aria-live="polite">
-        {statusText}
-      </p>
-
-      {playback === "error" && browserSupported ? (
-        <p className="field-hint">
-          <button
-            type="button"
-            className="button button-secondary button-small"
-            onClick={() => {
-              stop();
-              onUseBrowser();
-            }}
-          >
-            Use browser speech instead
-          </button>
-        </p>
-      ) : null}
-
-      <Transcript
-        sections={processed.sections}
-        activeSection={activeSection}
-        onRead={(index) => void playAt(index, 0)}
-      />
     </div>
   );
 }
@@ -668,6 +777,9 @@ export function AudioReader({ document: processed }: { document: ProcessedDocume
     <BrowserAudioReader
       processed={processed}
       serverAvailable={capability.configured}
+      onUseServer={
+        capability.configured ? () => setPreferBrowser(false) : undefined
+      }
     />
   );
 }

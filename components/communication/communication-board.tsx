@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from "react";
+import { ClarityFeedback } from "@/components/feedback/clarity-feedback";
 import { usePreferences } from "@/components/preferences-provider";
 import {
   COMMUNICATION_STORAGE_KEY,
@@ -50,12 +51,16 @@ export function CommunicationBoard() {
     preferences.language,
   );
   const [announcement, setAnnouncement] = useState("");
+  const [query, setQuery] = useState("");
+  const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const filterTouched = useRef(false);
   const draftLanguageTouched = useRef(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const closeDialogRef = useRef<HTMLButtonElement | null>(null);
+  const returnFocusRef = useRef<HTMLButtonElement | null>(null);
   const supported = useSyncExternalStore<boolean | null>(
     subscribeToSpeechSupport,
     getSpeechSupport,
@@ -133,10 +138,32 @@ export function CommunicationBoard() {
     () => [...DEFAULT_CARDS, ...customCards],
     [customCards],
   );
-  const visibleCards = useMemo(
-    () => filterCards(allCards, filter),
-    [allCards, filter],
+  const visibleCards = useMemo(() => {
+    const byLanguage = filterCards(allCards, filter);
+    const trimmed = query.trim().toLowerCase();
+    if (!trimmed) return byLanguage;
+    return byLanguage.filter((card) =>
+      card.text.toLowerCase().includes(trimmed),
+    );
+  }, [allCards, filter, query]);
+
+  const expandedCard = useMemo(
+    () => allCards.find((card) => card.id === expandedCardId) ?? null,
+    [allCards, expandedCardId],
   );
+
+  useEffect(() => {
+    if (!expandedCardId) return;
+    closeDialogRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setExpandedCardId(null);
+        returnFocusRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [expandedCardId]);
 
   const stopSpeaking = () => {
     utteranceRef.current = null;
@@ -257,6 +284,19 @@ export function CommunicationBoard() {
             </button>
           ))}
         </div>
+        <div className="communication-search">
+          <label htmlFor="communication-search" className="visually-hidden">
+            Search cards
+          </label>
+          <input
+            id="communication-search"
+            type="text"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search phrases…"
+            autoComplete="off"
+          />
+        </div>
         {speakingId ? (
           <button
             type="button"
@@ -312,6 +352,17 @@ export function CommunicationBoard() {
                     onClick={() => speak(card)}
                   >
                     {isSpeaking ? "Reading…" : "Read aloud"}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-secondary button-small"
+                    aria-label={`Show large: ${card.text}`}
+                    onClick={(event) => {
+                      returnFocusRef.current = event.currentTarget;
+                      setExpandedCardId(card.id);
+                    }}
+                  >
+                    Show large
                   </button>
                   {card.custom ? (
                     pendingDelete === card.id ? (
@@ -399,6 +450,60 @@ export function CommunicationBoard() {
         </form>
         <p className="field-hint">{announcement}</p>
       </section>
+
+      <ClarityFeedback
+        context={{
+          surface: "communication",
+          language: filter === "all" ? preferences.language : filter,
+        }}
+      />
+
+      {expandedCard ? (
+        <div
+          className="card-focus-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="expanded-card-text"
+        >
+          <div className="card-focus-dialog">
+            <p className="communication-card-meta">
+              {LANGUAGE_LABELS[expandedCard.language]}
+            </p>
+            <p
+              id="expanded-card-text"
+              className="card-focus-text"
+              lang={expandedCard.language}
+            >
+              {expandedCard.text}
+            </p>
+            <div className="card-focus-actions">
+              <button
+                type="button"
+                className="button button-primary"
+                disabled={
+                  !supported ||
+                  !voiceByLanguage[expandedCard.language] ||
+                  speakingId === expandedCard.id
+                }
+                onClick={() => speak(expandedCard)}
+              >
+                {speakingId === expandedCard.id ? "Reading…" : "Read aloud"}
+              </button>
+              <button
+                ref={closeDialogRef}
+                type="button"
+                className="button button-secondary"
+                onClick={() => {
+                  setExpandedCardId(null);
+                  returnFocusRef.current?.focus();
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
