@@ -103,11 +103,22 @@ async function main() {
   check("reader page loads", await page.getByRole("heading", { level: 1 }).isVisible());
 
   await page.keyboard.press("Tab");
-  const firstFocus = await page.evaluate(() => ({
-    className: document.activeElement?.className ?? "",
-    text: document.activeElement?.textContent?.trim() ?? "",
-  }));
+  const firstFocus = await page.evaluate(() => {
+    const active = document.activeElement;
+    const style = active ? getComputedStyle(active) : null;
+    return {
+      className: active?.className ?? "",
+      text: active?.textContent?.trim() ?? "",
+      outlineStyle: style?.outlineStyle ?? "none",
+      outlineWidth: Number.parseFloat(style?.outlineWidth ?? "0"),
+    };
+  });
   check("first Tab reaches the skip link", firstFocus.className.includes("skip-link"), firstFocus.text);
+  check(
+    "keyboard focus has a visible outline",
+    firstFocus.outlineStyle !== "none" && firstFocus.outlineWidth >= 3,
+    `${firstFocus.outlineStyle} ${firstFocus.outlineWidth}px`,
+  );
   await page.keyboard.press("Enter");
   const skipTarget = await page.evaluate(() => document.activeElement?.id);
   check("skip link moves focus to main", skipTarget === "main-content", String(skipTarget));
@@ -210,6 +221,21 @@ async function main() {
     document.documentElement.style.fontSize = "";
   });
 
+  const textSpacingHandle = await page.addStyleTag({
+    content:
+      "body * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }",
+  });
+  const textSpacingLayout = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  check(
+    "WCAG text-spacing override does not create horizontal overflow",
+    textSpacingLayout.scrollWidth <= textSpacingLayout.innerWidth + 1,
+    `${textSpacingLayout.scrollWidth} > ${textSpacingLayout.innerWidth}`,
+  );
+  await textSpacingHandle.evaluate((node) => node.remove());
+
   await page.emulateMedia({ forcedColors: "active" });
   const forcedColors = await page.evaluate(() => ({
     matches: matchMedia("(forced-colors: active)").matches,
@@ -309,20 +335,102 @@ async function main() {
     "high contrast applies immediately",
     (await page.evaluate(() => document.documentElement.dataset.contrast)) === "high",
   );
+  await page.getByRole("checkbox", { name: "Increased spacing" }).check();
+  const spacingPreference = await page.evaluate(() => ({
+    value: document.documentElement.dataset.spacing,
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  check(
+    "increased spacing applies without horizontal overflow",
+    spacingPreference.value === "increased" &&
+      spacingPreference.scrollWidth <= spacingPreference.innerWidth + 1,
+    JSON.stringify(spacingPreference),
+  );
   check(
     "unavailable preferences are disabled",
     await page.getByRole("checkbox", { name: "Image descriptions" }).isDisabled(),
   );
   await page.getByRole("button", { name: "Reset preferences" }).click();
+  const resetState = await page.evaluate(() => ({
+    contrast: document.documentElement.dataset.contrast,
+    spacing: document.documentElement.dataset.spacing,
+  }));
   check(
     "reset returns preferences to defaults",
-    (await page.evaluate(() => document.documentElement.dataset.contrast)) === "default" &&
+    resetState.contrast === "default" &&
+      resetState.spacing === "default" &&
       !(await page.getByRole("checkbox", { name: "Larger text" }).isChecked()),
+    JSON.stringify(resetState),
   );
   await runAxe(page, "settings");
 
   await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
   await runAxe(page, "home");
+
+  await page.goto(`${BASE_URL}/communication`, { waitUntil: "networkidle" });
+  check(
+    "communication page explains its limits",
+    (await page.getByRole("heading", { name: "Communication cards" }).isVisible()) &&
+      (await page.getByText("not a medical device", { exact: false }).isVisible()),
+  );
+  check(
+    "communication cards follow the saved language preference",
+    (await page.getByRole("button", { name: "Bangla" }).getAttribute("aria-pressed")) ===
+      "true",
+  );
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await page.locator("#communication-card-text").fill("I use a communication board.");
+  await page.locator("#communication-card-language").selectOption("en");
+  await page.getByRole("button", { name: "Add card" }).click();
+  const customCard = page
+    .locator(".communication-card")
+    .filter({ hasText: "I use a communication board." });
+  check("custom communication card appears", (await customCard.count()) === 1);
+  const communicationStorage = await page.evaluate(() =>
+    window.localStorage.getItem("shobai.communication.v1"),
+  );
+  check(
+    "custom communication card is stored locally, not sent to the API",
+    Boolean(communicationStorage?.includes("I use a communication board.")),
+    communicationStorage ?? "empty",
+  );
+  check(
+    "communication cards do not start speech automatically",
+    await page.evaluate(() =>
+      "speechSynthesis" in window ? !window.speechSynthesis.speaking : true,
+    ),
+  );
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  check(
+    "custom communication card persists after reload",
+    (await page
+      .locator(".communication-card")
+      .filter({ hasText: "I use a communication board." })
+      .count()) === 1,
+  );
+  const persistedCard = page
+    .locator(".communication-card")
+    .filter({ hasText: "I use a communication board." });
+  await persistedCard.getByRole("button", { name: "Delete" }).click();
+  await persistedCard.getByRole("button", { name: "Confirm delete" }).click();
+  check(
+    "custom communication card deletes with confirmation",
+    (await page
+      .locator(".communication-card")
+      .filter({ hasText: "I use a communication board." })
+      .count()) === 0,
+  );
+  await runAxe(page, "communication cards");
+
+  await page.goto(`${BASE_URL}/privacy`, { waitUntil: "networkidle" });
+  check(
+    "privacy notice is reachable and states no document storage",
+    (await page.getByRole("heading", { name: "Privacy notice" }).isVisible()) &&
+      (await page.getByText("Documents are not stored by the app.").isVisible()),
+  );
+  await runAxe(page, "privacy notice");
 
   const adaptedContext = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -563,8 +671,56 @@ async function main() {
     .first()
     .waitFor();
   check("mobile extraction completes", await mobilePage.getByRole("heading", { name: "Section 1" }).isVisible());
+  await mobilePage.setViewportSize({ width: 320, height: 800 });
+  await mobilePage.waitForFunction(() => window.innerWidth === 320);
+  const narrowLayout = await mobilePage.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  check(
+    "320 CSS px result reflow does not overflow horizontally",
+    narrowLayout.scrollWidth <= narrowLayout.innerWidth + 1,
+    `${narrowLayout.scrollWidth} > ${narrowLayout.innerWidth}`,
+  );
+  await mobilePage.setViewportSize({ width: 375, height: 812 });
+  await mobilePage.waitForFunction(() => window.innerWidth === 375);
   await mobilePage.screenshot({
     path: path.join(ARTIFACT_DIRECTORY, "reader-mobile.png"),
+    fullPage: true,
+  });
+
+  await mobilePage.goto(`${BASE_URL}/communication`, { waitUntil: "networkidle" });
+  const communicationMobile = await mobilePage.evaluate(() => {
+    const controls = Array.from(
+      document.querySelectorAll('button, select, input[type="text"]'),
+    ).map((element) => element.getBoundingClientRect().height);
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+      smallestControl: Math.min(...controls),
+    };
+  });
+  check(
+    "mobile communication page meets touch target and overflow checks",
+    communicationMobile.scrollWidth <= communicationMobile.innerWidth + 1 &&
+      communicationMobile.smallestControl >= 44,
+    JSON.stringify(communicationMobile),
+  );
+  await mobilePage.setViewportSize({ width: 320, height: 800 });
+  await mobilePage.waitForFunction(() => window.innerWidth === 320);
+  const communicationNarrow = await mobilePage.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  check(
+    "320 CSS px communication reflow does not overflow horizontally",
+    communicationNarrow.scrollWidth <= communicationNarrow.innerWidth + 1,
+    `${communicationNarrow.scrollWidth} > ${communicationNarrow.innerWidth}`,
+  );
+  await mobilePage.setViewportSize({ width: 375, height: 812 });
+  await mobilePage.waitForFunction(() => window.innerWidth === 375);
+  await mobilePage.screenshot({
+    path: path.join(ARTIFACT_DIRECTORY, "communication-mobile.png"),
     fullPage: true,
   });
 

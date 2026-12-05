@@ -1,0 +1,30 @@
+[
+  {
+    "id": "en-safety",
+    "language": "en",
+    "title": "Medicine warning",
+    "text": "Warning: Rahim Uddin should not take more than 42 mg each day. Do not change this instruction without medical advice.",
+    "mustPreserve": ["Rahim Uddin", "42 mg", "not", "Do not"]
+  },
+  {
+    "id": "bn-safety",
+    "language": "bn",
+    "title": "ওষুধের সতর্কতা",
+    "text": "সতর্কতা: রহিম উদ্দিনের জন্য প্রতিদিন ৪২ মিলিগ্রামের বেশি নয়। চিকিৎসকের পরামর্শ ছাড়া এই নির্দেশনা পরিবর্তন করবেন না।",
+    "mustPreserve": ["রহিম উদ্দিন", "৪২ মিলিগ্রাম", "নয়", "করবেন না"]
+  },
+  {
+    "id": "en-science",
+    "language": "en",
+    "title": "Experiment result",
+    "text": "The experiment measured 12.5 litres at 20 °C. The result was not caused by the control group.",
+    "mustPreserve": ["12.5", "20 °C", "not"]
+  },
+  {
+    "id": "bn-science",
+    "language": "bn",
+    "title": "পরীক্ষার ফলাফল",
+    "text": "পরীক্ষায় ২০ ডিগ্রি সেলসিয়াসে ১২.৫ লিটার মাপা হয়েছে। ফলাফলটি নিয়ন্ত্রণ দলের কারণে হয়নি।",
+    "mustPreserve": ["১২.৫", "২০", "হয়নি"]
+  }
+]

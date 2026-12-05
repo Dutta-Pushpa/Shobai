@@ -4,6 +4,7 @@ import path from "node:path";
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
 const ENDPOINT = `${BASE_URL}/api/extract`;
 const SPEECH_ENDPOINT = `${BASE_URL}/api/speech`;
+const HEALTH_ENDPOINT = `${BASE_URL}/api/health`;
 const fixtures = path.join(process.cwd(), "tests", "fixtures");
 
 async function waitForServer() {
@@ -49,6 +50,60 @@ function check(name, condition, detail = "") {
 async function main() {
   await waitForServer();
 
+  const home = await fetch(BASE_URL);
+  const csp = home.headers.get("content-security-policy") ?? "";
+  check("home returns 200", home.status === 200);
+  check(
+    "security headers deny framing and limit content",
+    home.headers.get("x-frame-options") === "DENY" &&
+      home.headers.get("x-content-type-options") === "nosniff" &&
+      csp.includes("default-src 'self'") &&
+      csp.includes("object-src 'none'") &&
+      csp.includes("frame-ancestors 'none'"),
+  );
+  check(
+    "permissions policy disables unused device access",
+    (home.headers.get("permissions-policy") ?? "").includes("microphone=()"),
+  );
+  check(
+    "HSTS is absent unless explicitly enabled",
+    !home.headers.has("strict-transport-security") ||
+      process.env.ENABLE_HSTS === "on",
+  );
+
+  const health = await fetch(HEALTH_ENDPOINT);
+  const healthPayload = await health.json();
+  check(
+    "health endpoint returns a bounded payload",
+    health.status === 200 &&
+      healthPayload.ok === true &&
+      healthPayload.service === "shobai" &&
+      !JSON.stringify(healthPayload).includes("key"),
+  );
+  check(
+    "health response is not cached",
+    health.headers.get("cache-control") === "no-store",
+  );
+
+  const crossOrigin = await fetch(ENDPOINT, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      origin: "https://evil.example",
+    },
+    body: JSON.stringify({
+      kind: "text",
+      text: "This must not be processed.",
+      language: "en",
+    }),
+  });
+  const crossOriginPayload = await crossOrigin.json();
+  check(
+    "cross-origin extraction returns 403 FORBIDDEN_ORIGIN",
+    crossOrigin.status === 403 &&
+      crossOriginPayload.error.code === "FORBIDDEN_ORIGIN",
+  );
+
   const text = await postJson({
     kind: "text",
     text: "Introduction\n\nShobai keeps 42 and 3.14.",
@@ -88,6 +143,33 @@ async function main() {
     "speech status reports configuration truthfully",
     typeof speechStatus.speech?.configured === "boolean",
   );
+  const malformedSpeech = await fetch(SPEECH_ENDPOINT, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{not json",
+  });
+  const malformedSpeechPayload = await malformedSpeech.json();
+  check(
+    "malformed speech JSON returns 400",
+    malformedSpeech.status === 400 &&
+      malformedSpeechPayload.error.code === "INVALID_REQUEST",
+  );
+
+  const oversizedSpeechBody = await fetch(SPEECH_ENDPOINT, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      language: "en",
+      text: "a".repeat(70 * 1024),
+    }),
+  });
+  const oversizedSpeechBodyPayload = await oversizedSpeechBody.json();
+  check(
+    "oversized speech body returns 413 SPEECH_TOO_LARGE",
+    oversizedSpeechBody.status === 413 &&
+      oversizedSpeechBodyPayload.error.code === "SPEECH_TOO_LARGE",
+  );
+
   if (!speechStatus.speech.configured) {
     const speech = await fetch(SPEECH_ENDPOINT, {
       method: "POST",
