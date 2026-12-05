@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ClarityFeedback } from "@/components/feedback/clarity-feedback";
 
 export const metadata: Metadata = {
   title: "Privacy notice — Shobai",
@@ -72,6 +73,14 @@ export default function PrivacyPage() {
               address and request path. Retention depends on that operator and is
               not controlled by the application code.
             </li>
+            <li>
+              <strong>Optional clarity feedback is non-identifying.</strong> If
+              you choose to submit the optional clarity rating form, only your
+              1–5 rating, category, optional short note (up to 500 characters),
+              and view metadata (such as mode, language, and status) are sent.
+              Submitted document text, filenames, and identity fields are never
+              included.
+            </li>
           </ul>
         </section>
 
@@ -138,6 +147,8 @@ export default function PrivacyPage() {
             documentation for the current verified status.
           </p>
         </section>
+
+        <ClarityFeedback context={{ surface: "privacy" }} />
       </div>
     </section>
   );
