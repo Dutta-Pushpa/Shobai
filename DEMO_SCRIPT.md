@@ -6,9 +6,13 @@ including scanned-PDF OCR, optional AI text adaptation, Reading/Cards, and
 Audio-first with optional Azure server speech or browser fallback. AI adaptation
 requires a server-side provider and an explicit checkbox opt-in; server speech
 requires `TTS_*` configuration. Without them, the app uses source-preserving/
-source-derived views and browser speech. AI image descriptions are not
-implemented, and no live AI or speech provider has been quality-validated. Do not
-record a simulated feature as live. Mark prerecorded or mocked output clearly.
+source-derived views and browser speech. A local communication-card board, a
+privacy notice, origin checks, and optional deployment access controls are also
+implemented. AI image descriptions, speech-to-text, voice navigation, editable
+captions, reviewed BdSL resources, and history/download are not. No live AI or
+speech provider has been quality-validated, and no public deployment has been
+verified. Do not record a simulated feature as live. Mark prerecorded or mocked
+output clearly.
 
 ## Current build status
 
@@ -21,6 +25,8 @@ record a simulated feature as live. Mark prerecorded or mocked output clearly.
 | Empty-page / unreadable-scan warnings | Working | Yes |
 | Unsupported, corrupt, encrypted, oversized errors | Working | Yes, briefly |
 | Keyboard focus, mobile reflow, preferences | Working (automated smoke test) | Yes |
+| Communication cards | Local preset/custom phrases; browser read-aloud only; no server send | Yes, with the non-AAC caveat |
+| Privacy notice | Plain-language `/privacy` page; not a legal review | Yes, briefly |
 | Reading view | AI-generated when configured/opted in; otherwise source-preserving | Yes, with caveat |
 | Cards view | AI-generated key points/definitions when available; otherwise source-derived | Yes, with caveat |
 | Audio-first | Optional Azure server speech + transcript, or browser fallback; no autoplay | Yes, only with a configured server voice or installed browser voice |
@@ -44,6 +50,9 @@ record a simulated feature as live. Mark prerecorded or mocked output clearly.
       showing audio playback; otherwise show the transcript and no-voice message.
       If it is configured, state that voice quality is not yet reviewed.
 - [ ] Prepare a backup recording and disclose any simulated section.
+- [ ] Rehearse the communication-card add/delete flow and confirm whether the
+      demo browser has a Bangla voice. If it does not, show the card and the
+      missing-voice message instead of pretending audio works.
 - [ ] Keep the demo under the rate limit (30 requests per 10 minutes).
 
 ## Storyboard and narration
@@ -91,16 +100,26 @@ persistence. On the reader, use Tab to reach the skip link, the form, and the
 submit button. Mention the 375 px mobile, 200% text-size, forced-colors, and
 reduced-motion smoke checks. Do not claim a screen-reader or WCAG audit.
 
-**3:05–3:20 — What is missing**
-“Optional AI text adaptation and server speech are implemented behind
-server-side providers and explicit user actions, but we have not validated a live
-model’s quality or a Bangla voice. AI image descriptions are still missing. No
-control pretends they work.”
+**3:05–3:25 — Communication cards**
+Open Communication. Show one Bangla and one English card, add a custom card, and
+reload to show that it stays in this browser. Delete it with the confirmation step.
+Say: “Cards are stored locally, never sent to the server, and never autoplay. They
+are not a medical device, a complete AAC system, speech-to-text, or sign-language
+translation. Read-aloud uses a browser voice if one is installed.” Stop the demo
+rather than claiming a Bangla voice review.
 
-**3:20–3:35 — Close**
+**3:25–3:40 — What is missing**
+“Optional AI text adaptation and server speech are implemented behind server-side
+providers and explicit user actions, but we have not validated a live model’s
+quality or a Bangla voice. AI image descriptions, speech-to-text, voice navigation,
+editable captions, reviewed BdSL resources, and history/download are still missing.
+The privacy notice and security controls are implemented, but this is not a public
+deployment or a WCAG certification. No control pretends otherwise.”
+
+**3:40–3:55 — Close**
 “Shobai makes digital information adapt to people—not the other way around. We
-built the safe extraction flow and honest source views first, and we are clear
-about what remains unverified.”
+built the safe extraction flow, honest source views, and local communication cards
+first, and we are clear about what remains unverified.”
 
 ## Honesty checklist
 
@@ -116,5 +135,7 @@ about what remains unverified.”
       live-quality-validated; keep the source visible.
 - [ ] If server speech is shown, say it is provider-generated, user-initiated, and
       not voice-quality-validated; keep the transcript visible.
+- [ ] If communication cards are shown, say they are local-only quick phrases, not
+      a medical device/AAC system, and that no Bangla browser voice was validated.
 - [ ] Include live URL, repository, and AI-tool disclosures only after
       verification.

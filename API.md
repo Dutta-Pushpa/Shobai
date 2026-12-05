@@ -1,9 +1,10 @@
 # API Contract — Extraction, Adaptation, and Speech (v1)
 
 **Status:** Implemented extraction contract (Phase 2), optional AI text adaptation
-(Phase 3), and optional per-section server speech (Phase 5). AI image descriptions
-are not implemented. The speech adapter is implemented but has not been tested
-with a live provider, Bangla voice, or human listening review.
+(Phase 3), optional per-section server speech (Phase 5), and Phase 8 code-level
+request controls/health. AI image descriptions are not implemented. The speech
+adapter is implemented but has not been tested with a live provider, Bangla voice,
+or human listening review. No public deployment is verified.
 
 `POST /api/extract` validates input, extracts source text (including OCR for
 image-only PDF pages), preserves page/section references, and returns a
@@ -173,6 +174,37 @@ long section at sentence or word boundaries below the 4,000-character limit. A
 failed request is shown as an error with a browser-speech fallback when available.
 No audio starts automatically.
 
+### Health — `GET /api/health`
+
+Returns a bounded liveness payload. It reports no provider configuration, secrets,
+document data, or rate-limit state. It remains available without credentials when
+optional HTTP Basic authentication is enabled so a hosting platform can probe it.
+
+```json
+{
+  "ok": true,
+  "service": "shobai",
+  "status": "healthy",
+  "requestId": "7f0c2f6e-2f1b-4d7b-8e3a-2f6c1a9b4d21"
+}
+```
+
+The response uses `cache-control: no-store` and `x-content-type-options: nosniff`.
+
+### Origin and access control
+
+`POST /api/extract` and `POST /api/speech` reject a supplied browser `Origin` when
+it is neither the request's public origin nor an entry in `ALLOWED_ORIGINS`. A
+rejected request returns `403 FORBIDDEN_ORIGIN` before rate limiting or provider
+use. Requests without an `Origin` header are accepted, so command-line clients
+and same-origin server calls continue to work.
+
+The deployment may also enable optional whole-app HTTP Basic authentication with
+`SHOBAI_BASIC_AUTH_USER` and `SHOBAI_BASIC_AUTH_PASSWORD`. If only one is set, the
+proxy fails closed with a `503` configuration error. The health endpoint is
+excluded from this gate. Basic auth is a deployment control, not part of the JSON
+API contract.
+
 ### Limits
 
 | Limit | Value |
@@ -308,6 +340,7 @@ an `x-request-id` header.
 | 422 | `ENCRYPTED_PDF` | Password-protected PDF |
 | 422 | `TOO_MANY_PAGES` | PDF over 50 pages |
 | 422 | `NO_TEXT` | No readable text after text extraction and OCR |
+| 403 | `FORBIDDEN_ORIGIN` | Browser origin is not allowed to call the processing APIs |
 | 429 | `RATE_LIMITED` | Request limit reached; see `retry-after` |
 | 413 | `SPEECH_TOO_LARGE` | Speech text or request body over the limit |
 | 502 | `SPEECH_FAILED` | Speech provider failed or returned invalid audio |
@@ -334,6 +367,11 @@ the source intact.
 - PDF JavaScript is not executed. The page count is checked before extraction.
   Image-only pages are rendered in-process for OCR; no external URL is fetched.
 - Document text, prompts, and file bytes are not logged.
+- Cross-site browser origins are rejected on the POST endpoints unless explicitly
+  allowlisted; optional deployment basic auth can gate the whole app.
+- Responses carry CSP, frame-denial, MIME-sniffing, referrer, permissions, and
+  cross-origin policies from `next.config.ts`. The CSP allows inline Next.js
+  scripts and styles; it is not a nonce-based strict policy.
 - AI adaptation is opt-in. When `adapt: true`, extracted text is sent to the
   configured server-side provider; uploaded files and OCR images are not sent.
   Provider retention and processing terms apply and must be reviewed before

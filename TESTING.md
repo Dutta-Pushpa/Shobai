@@ -1,8 +1,10 @@
 # Testing Strategy — Shobai
 
-**Status:** Test approach plus recorded local verification from 3 Dec 2026.
-Automated checks do not establish WCAG conformance, provider quality, or
-real-world extraction accuracy. No live AI or speech provider was called.
+**Status:** Test approach plus recorded local verification from 5 Dec 2026.
+Automated checks do not establish WCAG conformance, provider quality, public
+deployment readiness, or real-world extraction accuracy. No live AI or speech
+provider was called. The opt-in live harness was exercised only through its
+skipped/unconfigured path.
 
 ## Test layers
 
@@ -18,8 +20,9 @@ real-world extraction accuracy. No live AI or speech provider was called.
 - **Accessibility:** automated semantic/contrast checks plus manual keyboard,
   zoom/reflow, and screen-reader workflow tests.
 - **Security/privacy:** malformed and oversized input, type spoofing,
+  cross-origin rejection, optional basic-auth behavior, security headers,
   prompt-injection fixtures, secret exposure checks, retention/deletion, rate
-  limits, and log review.
+  limits, dependency audit, and log review.
 
 ## Functional matrix
 
@@ -33,6 +36,10 @@ real-world extraction accuracy. No live AI or speech provider was called.
 | Optional AI adaptation | Validated generated fields appear only when requested and configured; source remains intact | Unit/integration tests pass; no live provider quality run |
 | Audio mode | Transcript is available; controls work by keyboard; no autoplay | Optional Azure server speech and browser fallback implemented; deterministic API/provider tests and browser no-autoplay/server-status checks pass; no live voice-quality or latency validation |
 | Change preferences | Presentation updates without requiring disability labels | Browser smoke test passes |
+| Communication cards | Preset/custom local cards, language filter, confirmation delete, no autoplay, no server send | Automated card/browser tests pass; screen-reader review open |
+| Privacy notice | Plain-language processing/storage/provider/contact disclosure is reachable | Browser and axe checks pass; not a legal review |
+| Cross-site API request | Rejected before processing with `FORBIDDEN_ORIGIN` | Unit, integration, and live API smoke tests pass |
+| Optional private deployment | Basic auth gates app; health stays public; misconfiguration fails closed | Local production check passes; no public deployment |
 | Unsupported/corrupt/empty/oversized file | Rejected safely with a clear next step | Automated tests pass |
 | Provider timeout/rate limit/unavailable | Actionable failure or partial result; no crash or false success | Rate limit, adapter timeout path, invalid output, and no-provider states tested; live provider outage not tested |
 | Invalid model JSON/schema | Output is rejected; safe fallback and status appear | Strict AI schema tests reject unknown fields and preserve source |
@@ -57,7 +64,7 @@ Automated scans do not establish WCAG conformance. Record browser, assistive
 technology, method, sample size, findings, and unresolved issues. Do not state
 conformance without a qualified audit.
 
-## Recorded local verification — 3 Dec 2026
+## Recorded local verification - 5 Dec 2026
 
 **Environment:** Windows, Node.js 24.13.0, npm 11.6.2, Next.js 16.4.6,
 production build served with `next start`. Browser checks used headless Chrome
@@ -67,10 +74,13 @@ through `playwright-core` 1.65.1; accessibility scans used `axe-core` 4.14.1.
 |---|---|---|
 | `npm run lint` | Pass | ESLint, all source and test files |
 | `npm run typecheck` | Pass | `next typegen` + `tsc --noEmit` |
-| `npm test` | Pass | 17 files, 101 tests |
-| `npm run build` | Pass | Production build, all routes |
-| `npm run test:api` | Pass | 25 live endpoint checks against `next start` (speech was unconfigured) |
-| `npm run test:ui` | Pass | 44 browser checks: keyboard, focus, upload, modes, server/browser audio, preferences, mobile reflow, 200% text, forced colors, reduced motion, mocked AI/server-speech UI, axe |
+| `npm test` | Pass | 20 files, 119 tests |
+| `npm run build` | Pass | Production build, all routes including `/communication`, `/privacy`, `/api/health`, and Proxy |
+| `npm run test:api` | Pass | 34 live endpoint checks against `next start`, including health, headers, origin rejection, malformed/oversized speech (speech was unconfigured) |
+| `npm run test:ui` | Pass | 60 browser checks: keyboard, focus outline, upload, modes, server/browser audio, preferences, communication cards, privacy, 320 px reflow, 200% text, WCAG text spacing, forced colors, reduced motion, mocked AI/server-speech UI, axe |
+| `npm run eval:live` | Pass (skipped) | Harness ran against `next start`; AI and speech were unconfigured, so no provider call or audio was produced |
+| `npm audit` | Pass | 0 vulnerabilities after updating transitive `cross-spawn` to 7.1.2 and `minimatch` to 11.0.10 |
+| Basic-auth local production check | Pass | `/api/health` 200 without credentials; `/reader` 401 without and 200 with valid credentials; one-variable misconfiguration 503 |
 
 ### What the automated checks covered
 
@@ -107,22 +117,40 @@ through `playwright-core` 1.65.1; accessibility scans used `axe-core` 4.14.1.
   HTTPS-only custom endpoint, provider failure without leaking the provider body,
   Bangla/English chunk splitting at sentence and word boundaries, and no synthesis
   before a user action in the browser.
-- Browser behavior: skip link and focus transfer, keyboard submission, result
-  focus, alert focus, PDF upload with page references, Source/Reading/Cards/
-  Audio-first view switching, arrow-key tab movement, no speech autoplay,
-  preference persistence and reset, 375 px reflow without horizontal overflow,
-  44 px primary controls, 200% text size without horizontal overflow, forced-colors
-  emulation without horizontal overflow, reduced-motion emulation with shortened
-  transitions/animations, explicit AI opt-in, mocked complete-AI status and
-  generated labels, mocked server-speech status and voice label, no synthesis
-  before Play, and no console errors.
+- Communication cards: preset Bangla/English bounds, custom card trimming and
+  length limits, invalid/duplicate stored-card filtering, language/query filtering,
+  local persistence and reload, confirmation delete, no autoplay, and no server
+  request for card text.
+- Origin and access control: same-origin and no-Origin requests accepted; a
+  different origin and `Origin: null` rejected; `ALLOWED_ORIGINS` and forwarded
+  proxy origins accepted; `FORBIDDEN_ORIGIN` mapped to 403; optional basic-auth
+  disabled/enabled/misconfigured states, malformed headers, constant-time compare,
+  health bypass, and local production 401/200/503 behavior.
+- Security headers: CSP, `X-Frame-Options: DENY`, `nosniff`, referrer/permissions
+  policies, and absence of HSTS unless explicitly enabled checked through the live
+  API smoke test.
+- Browser behavior: skip link, visible keyboard focus outline, keyboard
+  submission, result focus, alert focus, PDF upload with page references,
+  Source/Reading/Cards/Audio-first view switching, arrow-key tab movement, no
+  speech autoplay, preference persistence and reset, increased spacing without
+  overflow, 375 px and 320 CSS-pixel reflow without horizontal overflow, 44 px
+  primary controls, 200% text size without horizontal overflow, a WCAG text-spacing
+  override without horizontal overflow, forced-colors emulation without horizontal
+  overflow, reduced-motion emulation with shortened transitions/animations,
+  communication card add/persist/delete and mobile reflow, privacy navigation,
+  explicit AI opt-in, mocked complete-AI status and generated labels, mocked
+  server-speech status and voice label, no synthesis before Play, and no console
+  errors.
 - Automated axe scans of the home, reader result, Reading view, Cards view,
-  Audio-first view, server-speech view, forced-colors result, and settings pages
-  found no serious or critical WCAG 2.0/2.1 A/AA violations.
+  Audio-first view, server-speech view, forced-colors result, settings,
+  communication-card, and privacy pages found no serious or critical WCAG 2.0/2.1
+  A/AA violations.
 
 ### Not verified
 
-- No manual screen-reader run (NVDA/JAWS/TalkBack/VoiceOver) has been recorded.
+- No manual screen-reader run (NVDA/JAWS/TalkBack/VoiceOver) or formal WCAG audit
+  has been recorded. Automated evidence and the remaining manual script are in
+  [ACCESSIBILITY_AUDIT.md](ACCESSIBILITY_AUDIT.md).
 - Only one public-domain real English scan has been tested. No Bangla real scans,
   handwriting, tables, formulas, low-quality photos, or adversarial documents have
   been tested. Most fixtures are synthetic.
@@ -136,7 +164,28 @@ through `playwright-core` 1.65.1; accessibility scans used `axe-core` 4.14.1.
   dialect variation, and human listening review remain unverified.
 - The shared rate-limit store was tested with a mocked HTTP response, not a live
   Upstash/Redis instance.
-- No malware scan, private storage, or production deployment has been tested.
+- No malware scan, WAF/abuse review, or public production deployment has been
+  tested. Optional basic auth and security headers were checked only against a
+  local production server.
+- Communication-card behavior was checked in headless Chromium only; no physical
+  mobile device, dedicated AAC assessment, or screen-reader review of the card
+  board has been recorded.
+- The Git-history secret scan was a pattern search, not a complete credential
+  audit or history rewrite. No production environment configuration was audited.
+
+## Live provider comparison harness
+
+`npm run eval:live` sends a small English/Bangla corpus through the real
+`/api/extract` adaptation path and, when configured, `/api/speech`. It records
+latency, status, required-token presence in source and generated text, generated
+test text, audio bytes, and voice headers. Audio and JSON reports go to the ignored
+`tests/artifacts/live-evaluation/` directory.
+
+This harness measures transport and source preservation only. It does not score
+meaning, pronunciation, usability, or section alignment; those require the human
+rubrics in [PROVIDER_EVALUATION.md](PROVIDER_EVALUATION.md). The unconfigured run
+on 5 Dec 2026 made no provider call and produced no audio, so it is not quality
+evidence.
 
 ## Test corpus and evaluation
 
@@ -146,10 +195,12 @@ headings, and adversarial embedded instructions. Record test fixture provenance
 and expected extraction/uncertainty. Avoid personal or confidential source
 material.
 
-The current corpus is documented in
+The extraction corpus is documented in
 [tests/fixtures/README.md](tests/fixtures/README.md). Most fixtures are synthetic;
 one public-domain real English scan is included with provenance. Do not treat one
-scan as representative of real-world OCR quality.
+scan as representative of real-world OCR quality. The live provider corpus is
+`tests/fixtures/evaluation/cases.json`; its rubric is in
+[PROVIDER_EVALUATION.md](PROVIDER_EVALUATION.md).
 
 ## Commands and reporting
 
@@ -160,7 +211,12 @@ npm test           # unit and integration tests
 npm run build      # production build
 npm run test:api   # live API smoke test (server must be running)
 npm run test:ui    # headless browser smoke test (server must be running)
+npm run eval:live  # opt-in live AI/speech corpus (server and providers required for real evidence)
+npm audit          # dependency vulnerability check
 ```
+
+Deployment, origin, basic-auth, and health-check procedures are in
+[DEPLOYMENT.md](DEPLOYMENT.md).
 
 Run applicable checks before merging. Add the exact command, date/environment,
 pass/fail count, and limitations to release notes. Do not record an unrun test as

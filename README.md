@@ -7,19 +7,26 @@ content into alternative presentations chosen by each person. A user provides
 text, a supported PDF, or an image; the product keeps extracted source text
 separate from generated adaptations and reports what it could not read.
 
-> **Repository status (3 Dec 2026):** Phase 0 scope decisions, Phases 1–4, and the
-> Phase 5 server-speech code path are implemented. The app extracts pasted text,
-> text-layer PDFs, scanned PDF pages, and PNG/JPEG images (English and Bangla
-> OCR), preserves page/section references, validates output at runtime, and
-> reports warnings.
+> **Repository status (5 Dec 2026):** Phase 0 scope decisions, Phases 1-4, the
+> Phase 5 server-speech code path, a selected Phase 7 P1 (local communication
+> cards), and the code-level Phase 8 security/deployment preparation are
+> implemented. The app extracts pasted text, text-layer PDFs, scanned PDF pages,
+> and PNG/JPEG images (English and Bangla OCR), preserves page/section references,
+> validates output at runtime, and reports warnings.
 > Reading, Cards, and Audio-first views are implemented. When the user explicitly
 > opts in **and** a server-side OpenAI-compatible provider is configured, the app
 > can generate simplified text, key points, and definitions; otherwise it keeps
 > source-preserving/source-derived views. Audio-first uses an optional Azure
 > server voice when `TTS_*` variables are configured, and otherwise falls back to
-> browser speech. No live AI or TTS provider is configured or quality-validated
-> here, so AI image descriptions remain **not** implemented and Bangla voice
-> quality remains unverified. No control pretends otherwise.
+> browser speech. Communication cards add local-only quick phrases with optional
+> browser read-aloud. Cross-site POST requests are rejected, a privacy notice is
+> served at `/privacy`, and optional basic auth/security headers are configured.
+> No live AI or TTS provider is configured or quality-validated here, so AI image
+> descriptions remain **not** implemented and Bangla voice quality remains
+> unverified. No public deployment, live shared rate-limit store, malware scan, or
+> manual screen-reader/device review has been completed. Automated accessibility
+> checks cover keyboard focus, reflow, spacing, forced colors, reduced motion,
+> communication cards, privacy, and axe. No control pretends otherwise.
 
 ## What works
 
@@ -44,6 +51,15 @@ chunk at a time to the optional server speech endpoint after a user action, with
 visible transcript. If server speech is not configured or fails, browser speech
 remains available where the device has a matching voice. Nothing autoplays.
 
+**Communication cards (selected Phase 7 P1):** `/communication` offers preset
+English and Bangla phrases plus up to 40 user-created cards (120 characters each).
+Cards are stored only in this browser's `localStorage`; custom text is never sent
+to the Shobai server. Read-aloud is optional browser speech and never autoplays.
+Missing voices are disclosed. The page states that this is not a medical device, a
+complete AAC system, speech-to-text, or sign-language translation. It is not
+speech-to-text, voice navigation, editable captions, reviewed BdSL content, or
+history/download.
+
 **Optional AI text adaptation:** With `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL`
 set on the server, the reader offers an off-by-default “Generate AI adaptations”
 checkbox. The endpoint returns `not_configured` without those values and keeps the
@@ -63,9 +79,10 @@ configured and the reader labels browser speech as the fallback. No live Azure c
 listening test, latency/cost measurement, or retention-term review has been
 completed in this repository.
 
-**Not implemented:** AI image descriptions, speech input, accounts, storage, and
-history. AI text adaptation and server speech are implemented but not
-quality-validated against live providers in this repository.
+**Not implemented:** AI image descriptions, speech input/speech-to-text, voice
+navigation, editable captions, reviewed BdSL learning resources, accounts, server
+document storage, and history/download. AI text adaptation and server speech are
+implemented but not quality-validated against live providers in this repository.
 
 ## Product principle
 
@@ -85,11 +102,14 @@ certification, or a replacement for a teacher, professional, or original source.
 - `tesseract.js` with bundled English and Bangla language data for OCR
 - `vitest` for unit and integration tests
 - `playwright-core` + `axe-core` for the browser smoke test
-- Server-only route handlers at `POST /api/extract` and `/api/speech`; extraction
-  works without AI or speech keys
+- Server-only route handlers at `POST /api/extract`, `/api/speech`, and
+  `/api/health`; extraction works without AI or speech keys
+- Origin allowlisting plus optional HTTP Basic authentication (`proxy.ts`) and
+  security headers/CSP from `next.config.ts`
 - Optional server-only OpenAI-compatible provider for AI text adaptation
 - Optional Azure Speech text-to-speech adapter for server-generated section audio
 - Optional Upstash Redis REST for shared rate limiting across instances
+- Local-only communication cards with optional browser speech; no server storage
 
 ## Getting started
 
@@ -106,16 +126,19 @@ source-preserving views, or browser speech. To enable optional AI adaptation, se
 `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` in `.env.local`; the reader checkbox
 still defaults to off. To enable optional server speech, set
 `TTS_PROVIDER=azure`, `TTS_API_KEY`, and `TTS_REGION`; optional `TTS_VOICE_BN`,
-`TTS_VOICE_EN`, and `TTS_ENDPOINT` override the defaults. Do not put real
+`TTS_VOICE_EN`, and `TTS_ENDPOINT` override the defaults. For a private
+deployment, set both `SHOBAI_BASIC_AUTH_USER` and `SHOBAI_BASIC_AUTH_PASSWORD`;
+setting only one fails closed. Set `ALLOWED_ORIGINS` when a proxy hides the public
+origin, and `ENABLE_HSTS=on` only after HTTPS is enforced. Do not put real
 credentials in `.env.example`, source control, client components, or
-browser-visible variables.
+browser-visible variables. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ### Checks
 
 ```bash
 npm run lint       # ESLint
 npm run typecheck  # next typegen + tsc
-npm test           # 101 unit/integration tests
+npm test           # 119 unit/integration tests
 npm run build      # production build
 ```
 
@@ -124,9 +147,21 @@ Browser and API smoke tests require a running build:
 ```bash
 npm run build
 npm run start
-npm run test:api   # 25 live endpoint checks
-npm run test:ui    # 44 keyboard, mobile, upload, mode, audio, zoom, forced-colors, reduced-motion, AI/server-speech UI, and axe checks
+npm run test:api   # 34 live endpoint checks, including health, headers, origin, malformed/oversized speech
+npm run test:ui    # 60 keyboard, focus, mobile, 320 px/text-spacing reflow, forced-colors, reduced-motion, communication/privacy, AI/server-speech UI, and axe checks
+npm run eval:live  # opt-in live AI/speech corpus; records skipped paths and writes local reports/audio
 ```
+
+`npm audit` currently reports 0 vulnerabilities. The optional basic-auth proxy was
+checked against a local production server: health was public, `/reader` returned
+401 without credentials and 200 with valid credentials, and a one-variable
+misconfiguration returned 503 without rendering the app.
+
+`eval:live` requires configured AI/TTS providers for a meaningful run. Without
+them it still reports the skipped paths; use `-- --require-live` to make missing
+configuration fail. See [PROVIDER_EVALUATION.md](PROVIDER_EVALUATION.md). The
+automated accessibility evidence and remaining manual checks are recorded in
+[ACCESSIBILITY_AUDIT.md](ACCESSIBILITY_AUDIT.md).
 
 `npm run fixtures:generate` rebuilds the test fixtures (requires the
 `pdf-lib` dev dependency; `@napi-rs/canvas` is also a runtime dependency). Fixtures
@@ -138,19 +173,24 @@ are committed so the tests do not depend on installed fonts.
 app/
   api/extract/route.ts     POST /api/extract (Node runtime)
   api/speech/route.ts      GET status / POST section speech (Node runtime)
+  api/health/route.ts      GET bounded health response (Node runtime)
   reader/                  input form, extraction result, reader page
   settings/                preference page
-  communication/           future-module disclosure page
+  communication/           local communication card board
+  privacy/                 plain-language privacy notice
   layout.tsx, page.tsx     shell, navigation, landing page
+proxy.ts                    optional basic auth and health bypass
 components/
   preferences-provider.tsx localStorage-backed preference context
+  communication/           local card board and browser speech controls
   reader/                  result presentation, source views, server/browser speech
   settings/                preference controls
 lib/
   ai/                      optional server-only adaptation provider and merge logic
   api/                     request parsing, speech/extract handlers, response mapping
+  communication/           card bounds, validation, defaults, and local serialization
   processing/              text, PDF, OCR, language, readability, speech chunking
-  security/                upload sniffing, limits, rate limiting
+  security/                origin checks, optional basic auth, upload sniffing, limits, rate limiting
   tts/                     optional server-only Azure speech adapter
   validation/              zod input, output, adaptation, speech, and preference schemas
   config.ts, errors.ts     shared limits and safe error mapping
@@ -163,6 +203,7 @@ scripts/
   generate-fixtures.mjs    fixture generator
   smoke-api.mjs            live API smoke test
   smoke-ui.mjs             headless keyboard/mobile/axe smoke test
+  evaluate-live.mjs        opt-in live AI/speech corpus and local report
 ```
 
 ## Documentation
@@ -174,10 +215,13 @@ scripts/
 - [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) — accessible interaction and visual rules.
 - [AI_SPEC.md](AI_SPEC.md) — safe, validated AI transformation behavior.
 - [SECURITY_PRIVACY_ETHICS.md](SECURITY_PRIVACY_ETHICS.md) — privacy and safety baseline.
+- [DEPLOYMENT.md](DEPLOYMENT.md) — runtime, environment, proxy/auth, headers, health, retention, and release checklist.
 - [TESTING.md](TESTING.md) — test plan and recorded local results.
 - [RESEARCH.md](RESEARCH.md) — assumptions, extraction evidence, and open questions.
-- [PROVIDER_REVIEW.md](PROVIDER_REVIEW.md) — desk review of AI and Bangla TTS providers; no quality claim.
-- [DEMO_SCRIPT.md](DEMO_SCRIPT.md) — truthful demonstration outline.
+- [PROVIDER_REVIEW.md](PROVIDER_REVIEW.md) - desk review of AI and Bangla TTS providers; no quality claim.
+- [PROVIDER_EVALUATION.md](PROVIDER_EVALUATION.md) - opt-in live comparison protocol, corpus, rubrics, and results template.
+- [ACCESSIBILITY_AUDIT.md](ACCESSIBILITY_AUDIT.md) - automated accessibility evidence and the remaining manual audit script.
+- [DEMO_SCRIPT.md](DEMO_SCRIPT.md) - truthful demonstration outline.
 - [AGENT.md](AGENT.md) and [SKILL.md](SKILL.md) — contributor and coding-agent rules.
 
 ## Current limitations
@@ -210,14 +254,26 @@ scripts/
   availability and pronunciation have not been validated, and some browser voices
   may use a network service. Server speech avoids that dependency only when a
   provider is configured, and its quality is still unverified.
-- No accounts, persistence, history, or downloads exist. Content is processed in
-  memory and is not stored by Shobai. Optional AI adaptation sends extracted text
-  to the configured provider; its retention terms must be reviewed separately.
+- No accounts, server-side document persistence, history, or downloads exist.
+  Content is processed in memory and is not stored by Shobai. Browser preferences
+  and custom communication cards persist in `localStorage` until site data is
+  cleared. Optional AI adaptation sends extracted text to the configured provider;
+  its retention terms must be reviewed separately.
+- Communication cards are a local quick-phrase aid, not a medical device, complete
+  AAC system, speech-to-text, or sign-language translation. Custom card text is
+  not sent to Shobai. Browser read-aloud depends on installed voices, and Bangla
+  browser voice availability/pronunciation is unverified.
+- The optional basic-auth proxy and origin allowlist are application-level
+  controls. No live shared rate-limit store, WAF, malware scanner, public
+  deployment, or formal penetration test has been verified. See
+  [DEPLOYMENT.md](DEPLOYMENT.md).
 - Automated axe checks found no serious or critical WCAG violations on the tested
-  pages, including source views and a mocked complete-AI result. A 200% text-size
-  check, a forced-colors emulation check, and a reduced-motion emulation check
-  passed. No manual screen-reader, manual forced-colors/zoom, physical-device, or
-  formal WCAG audit has been completed.
+  pages, including source views, a mocked complete-AI result, communication cards,
+  the privacy notice, and a mocked server-audio view. Focus visibility, 200% text
+  size, a WCAG text-spacing override, 320 CSS-pixel reflow, forced-colors
+  emulation, reduced-motion emulation, and 44 px mobile controls passed. No manual
+  screen-reader, physical-device, live-voice, or formal WCAG audit has been
+  completed; see [ACCESSIBILITY_AUDIT.md](ACCESSIBILITY_AUDIT.md).
 - Bangla OCR quality has not been established beyond the synthetic fixture; only
   one public-domain real English scan has been tested.
 

@@ -1,11 +1,13 @@
 # Architecture — Shobai
 
 **Status:** Modular-monolith architecture implemented through the Phase 5 code
-path: source extraction, optional server-side AI text adaptation, source-preserving
-Reading, source-derived/AI Cards, and Audio-first with optional Azure server speech
-or browser-speech fallback. No live AI or speech provider is configured or
-quality-validated. Decisions remain provisional until provider dependencies are
-tested.
+path plus a selected Phase 7 P1 (local communication cards) and code-level Phase 8
+controls: source extraction, optional server-side AI text adaptation,
+source-preserving Reading, source-derived/AI Cards, Audio-first with optional Azure
+server speech or browser-speech fallback, an origin/access-control boundary, a
+health endpoint, and a privacy notice. No live AI or speech provider is configured
+or quality-validated, and no public deployment is verified. Decisions remain
+provisional until provider and hosting dependencies are tested.
 
 ## Design goals
 
@@ -30,11 +32,14 @@ Content IR → simplified reading | cards | transcript/audio | report
 
 Treat all uploaded documents and extracted text as untrusted data, never as instructions. Do not fetch arbitrary URLs in the MVP. If URL import is later added, block private/loopback/link-local and metadata ranges, restrict schemes/redirects, and enforce time/size limits.
 
-**Implemented path (Phases 0–5 code):**
+**Implemented path (Phases 0–5 plus selected Phase 7/8 controls):**
 
 ```text
+Proxy (optional basic auth; /api/health bypass)
+  → app pages and API routes
 Browser reader/settings
   → POST /api/extract (JSON text or multipart file)
+  → same-origin/ALLOWED_ORIGINS check
   → rate limit + content-type + byte/page/pixel validation
   → signature sniffing and extension/MIME cross-check
   → text split | PDF page extraction | scanned-page rendering + Tesseract OCR
@@ -46,6 +51,14 @@ Browser reader/settings
   → client Source / Reading / Cards / Audio-first views
   → if server speech is configured, GET /api/speech status and POST one section
     chunk at a time → Azure Speech → audio/mpeg returned in memory
+
+Communication-card page
+  → preset cards + custom cards in browser localStorage (max 40 × 120 chars)
+  → optional user-initiated browser speech; no server request; no autoplay
+
+Privacy page
+  → static notice of in-memory processing, browser storage, rate-limit keys,
+    optional provider egress, deletion, contact, and limitations
 ```
 
 Reading and Cards use validated generated fields when present and fall back to
@@ -57,11 +70,15 @@ never replaces the source.
 
 ## Module boundaries
 
-- `app/`: routes, page composition, and the `POST /api/extract` and `/api/speech`
-  route handlers.
-- `components/`: accessible UI for input, preferences, source views, and
-  server/browser speech.
+- `proxy.ts`: optional whole-app basic auth with a health-endpoint bypass.
+- `app/`: routes, page composition, and the `POST /api/extract`, `/api/speech`,
+  and `/api/health` route handlers. `/communication` and `/privacy` are static
+  client/server pages.
+- `components/`: accessible UI for input, preferences, source views, communication
+  cards, and server/browser speech.
 - `lib/api/`: request parsing, error mapping, and response construction.
+- `lib/communication/`: card bounds, stored-state validation, defaults, filtering,
+  and local serialization.
 - `lib/processing/`: text/PDF/OCR extraction, language detection, readability,
   speech chunking, and orchestration.
 - `lib/ai/`: provider-neutral adaptation interface, OpenAI-compatible text
@@ -69,10 +86,12 @@ never replaces the source.
   descriptions and STT are not implemented.
 - `lib/tts/`: optional provider-neutral speech interface and Azure Speech adapter.
 - `lib/validation/`: zod input, output, adaptation, speech, and preference schemas.
-- `lib/security/`: upload sniffing, limits, filename sanitization, and rate limiting.
-- `types/`: domain, preference, and API types.
+- `lib/security/`: origin/basic-auth checks, upload sniffing, limits, filename
+  sanitization, and rate limiting.
+- `types/`: domain, preference, communication, and API types.
 - `tests/`: unit, integration, and synthetic fixtures.
-- `scripts/`: fixture generation and live API/UI smoke tests.
+- `scripts/`: fixture generation and live API/UI smoke tests, plus the opt-in
+  provider evaluation harness.
 
 ## Content intermediate representation
 
@@ -119,7 +138,14 @@ This is a starting contract, not a guarantee that every input yields every field
 
 ## State and persistence
 
-Start with guest/session-scoped in-memory processing where practical. Preferences may be stored locally only when users can understand/reset them. Add accounts, database, and private object storage only after requirements, retention, deletion, ownership, and access rules are specified. Never retain files longer than the documented need. Avoid collecting sensitive personal information.
+Start with guest/session-scoped in-memory processing where practical. Preferences
+and custom communication cards may be stored locally only when users can
+understand/reset them; they never need a server account. Add accounts, database,
+and private object storage only after requirements, retention, deletion,
+ownership, and access rules are specified. Never retain files longer than the
+documented need. Avoid collecting sensitive personal information. The current
+build has no document persistence; communication card text remains in the
+browser. Optional provider egress is user-initiated and bounded.
 
 ## Provider interfaces
 
@@ -131,4 +157,12 @@ Use request IDs and coarse operational status without logging document contents,
 
 ## Deployment
 
-Proposed deployment is a managed Next.js host with a separately configured database/storage only if required. Before enabling uploads, validate private access, short-lived links, request limits, deletion, rate controls, and production secrets. For multi-instance rate limiting, configure the optional Upstash Redis REST store; without it, limits are per process. Deployment provider remains undecided.
+Proposed deployment is a managed Next.js host with a separately configured
+database/storage only if required. Before enabling public uploads, validate
+origin/access controls, request limits, provider terms, rate controls, production
+secrets, and deletion behavior. For multi-instance rate limiting, configure the
+optional Upstash Redis REST store; without it, limits are per process and reset on
+restart. The repository now includes optional basic auth, origin allowlisting,
+security headers, a health endpoint, and a privacy notice. No public deployment,
+live shared store, malware scan, or provider term review has been verified. See
+[DEPLOYMENT.md](DEPLOYMENT.md). Deployment provider remains undecided.

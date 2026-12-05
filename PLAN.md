@@ -2,18 +2,25 @@
 
 **Status:** Initial sequence, not a progress report. Checkboxes remain open until work is completed and verified.
 
-**Progress (3 Dec 2026):** Phase 0 scope decisions, Phases 1–4, and the Phase 5
-server-speech code path are implemented. Live provider/voice quality validation
-remains open. Extraction, OCR, source references, optional AI text
-adaptation, and the Reading, Cards, and Audio-first views are present. AI
-adaptation requires an explicit user opt-in and a server-side OpenAI-compatible
-provider; without either, the source-preserving/source-derived views remain
-available. Audio-first uses an optional Azure server voice when `TTS_*` variables
-are configured and otherwise falls back to browser speech. A provider desk review
-is documented, but empirical quality/terms validation, team roles, and
-theme/category confirmation remain open. AI image descriptions remain
-unimplemented. See [TESTING.md](TESTING.md), [API.md](API.md),
-[PROVIDER_REVIEW.md](PROVIDER_REVIEW.md), and [README.md](README.md).
+**Progress (5 Dec 2026):** Phase 0 scope decisions, Phases 1-4, the Phase 5
+server-speech code path, a selected Phase 7 P1 (communication cards), and
+code-level Phase 8 security/deployment preparation are implemented. Automated
+accessibility checks cover the reader, communication cards, privacy notice,
+settings, and home; manual screen-reader and physical-device review remain open.
+Live provider/voice quality validation remains open. Extraction, OCR, source
+references, optional AI text adaptation, and the Reading, Cards, and Audio-first
+views are present. AI adaptation requires an explicit user opt-in and a
+server-side OpenAI-compatible provider; without either, the
+source-preserving/source-derived views remain available. Audio-first uses an
+optional Azure server voice when `TTS_*` variables are configured and otherwise
+falls back to browser speech. Communication cards are local-only and optional.
+Origin checks, optional basic auth, security headers, a health endpoint, and
+`/privacy` are implemented. A provider desk review is documented, but empirical
+quality/terms validation, a public deployment, a live shared rate-limit store,
+team roles, and theme/category confirmation remain open. AI image descriptions
+remain unimplemented. See [TESTING.md](TESTING.md), [API.md](API.md),
+[DEPLOYMENT.md](DEPLOYMENT.md), [PROVIDER_REVIEW.md](PROVIDER_REVIEW.md), and
+[README.md](README.md).
 
 ## Delivery rule
 
@@ -28,7 +35,12 @@ Ship one complete, reliable upload-to-adaptive-output flow before secondary modu
 - [x] Test PDF extraction on text and scanned samples; use permitted/public test documents.
   - Synthetic text, partial, scanned, blank-scan, encrypted, corrupt, and 51-page fixtures tested, plus one public-domain real English scan. Scanned PDF pages are rendered and OCR'd up to 10 pages; a blank scan returns `NO_TEXT`. Image OCR is tested separately.
 - [ ] Compare multimodal/simplification providers and Bangla TTS using representative samples; record quality, cost, limits, privacy terms, and fallback.
-  - Desk review completed in [PROVIDER_REVIEW.md](PROVIDER_REVIEW.md). Empirical quality, latency, retention-term, and cost validation is blocked: no provider credentials, budget, or terms are available. Optional AI text adaptation now exists behind a server-side provider and explicit opt-in; no provider is selected or validated.
+  - Desk review completed in [PROVIDER_REVIEW.md](PROVIDER_REVIEW.md); an opt-in live
+    harness and sample corpus are implemented in
+    [PROVIDER_EVALUATION.md](PROVIDER_EVALUATION.md). Empirical quality, latency,
+    retention-term, and cost validation is blocked: no provider credentials,
+    budget, or terms are available. Optional AI text adaptation now exists behind a
+    server-side provider and explicit opt-in; no provider is selected or validated.
 - [x] Define content IR, threat model, and initial accessibility journeys.
   - `ProcessedDocument` types and runtime schema exist; the threat model is in [SECURITY_PRIVACY_ETHICS.md](SECURITY_PRIVACY_ETHICS.md); journeys are in [PRD.md](PRD.md).
 
@@ -57,7 +69,7 @@ Ship one complete, reliable upload-to-adaptive-output flow before secondary modu
 - [x] Handle unsupported, malformed, empty, oversized, encrypted, and timeout cases.
   - Automated tests cover the listed cases; a stalled extraction is mapped to `TIMEOUT`, though a live OCR timeout was not run.
 - [x] Add extraction fixtures and tests.
-  - Synthetic fixtures and 101 unit/integration tests. See [tests/fixtures/README.md](tests/fixtures/README.md).
+  - Synthetic fixtures and 119 unit/integration tests. See [tests/fixtures/README.md](tests/fixtures/README.md).
 
 **Exit:** test inputs yield usable extraction or actionable safe errors.
 **Verified (27 Nov 2026):** 19 live API checks and 34 browser checks passed; scanned PDF pages are OCR'd with explicit partial/uncertainty labels; blank scans return an actionable error.
@@ -80,8 +92,9 @@ Ship one complete, reliable upload-to-adaptive-output flow before secondary modu
     generated text drops a source number.
 - [ ] Compare outputs manually with source examples; add invalid-response fallback.
   - Invalid-response and partial-response fallbacks are implemented and tested.
-    Manual provider-output comparison is blocked: no credentials, budget, or
-    provider terms are available.
+    A four-case required-token/source-preservation harness and review rubric are
+    implemented in [PROVIDER_EVALUATION.md](PROVIDER_EVALUATION.md). Manual provider-output
+    comparison is blocked: no credentials, budget, or provider terms are available.
 
 **Exit:** one validated result supplies every presentation mode when a provider is
 available; source-only modes remain when it is not.
@@ -102,14 +115,17 @@ quality and provider-term validation remain open.
   - Source, Reading, Cards, and Audio-first are separate tabbed panels; Reading and Cards use different structures, not just CSS. The saved presentation preference selects the initial mode after hydration.
 
 **Exit:** three modes use the same processed content without re-upload.
-**Verified (3 Dec 2026):** Source and mocked complete-AI results render in all
-modes; 25 live API checks, 44 browser checks, and 101 unit/integration tests pass.
+**Verified (5 Dec 2026):** Source and mocked complete-AI results render in all
+modes; 34 live API checks, 60 browser checks, and 119 unit/integration tests pass.
 
 ## Phase 5 — Bangla audio (1 Dec)
 
 - [ ] Validate provider and voice quality with Bangla speakers/samples.
   - Blocked: no provider account, budget, or Bangla listening review. Azure
-    `bn-BD` voices are documented as desk candidates only.
+    `bn-BD` voices are documented as desk candidates only. The live harness can
+    save synthesized samples and timing for a reviewer via
+    [PROVIDER_EVALUATION.md](PROVIDER_EVALUATION.md), but no sample has been
+    generated or heard.
 - [x] Implement server-side synthesis, transcript, and keyboard-accessible controls.
   - Azure adapter behind `GET/POST /api/speech`; server-selected voices, escaped
     SSML, 4,000-character chunks, 20-second provider timeout, no storage. Browser
@@ -129,29 +145,88 @@ modes; 25 live API checks, 44 browser checks, and 101 unit/integration tests pas
 are implemented with explicit limitations. Live provider/voice quality validation
 remains open, so no Bangla TTS quality claim is made.
 
-## Phase 6 — Quality and accessibility review (2 Dec)
+## Phase 6 - Quality and accessibility review (2 Dec)
 
-- [ ] Report extracted/generated/incomplete content and uncertainty.
-- [ ] Audit landmarks, headings, labels, focus, contrast, zoom, reduced motion, and errors.
-- [ ] Test keyboard-only and at least one screen reader on core journeys.
-- [ ] Record real outcomes and resolve critical blockers.
+- [x] Report extracted/generated/incomplete content and uncertainty.
+  - Source, generated, warning, OCR, and uncertainty states are labelled in the
+    result. AI numeric omissions add an uncertainty note; no image descriptions
+    are invented.
+- [x] Audit landmarks, headings, labels, focus, contrast, zoom, reduced motion, and errors.
+  - The 5 Dec 2026 browser audit covers visible keyboard focus, 200% text, WCAG
+    text spacing, 320 CSS-pixel reflow, forced colors, reduced motion, mobile
+    touch targets, communication cards, the privacy notice, axe scans, and console
+    errors. All 60 checks pass. See [ACCESSIBILITY_AUDIT.md](ACCESSIBILITY_AUDIT.md).
+- [ ] Test keyboard-only and at least one real screen reader on core journeys.
+  - Keyboard-only flow is exercised by automation. No NVDA/JAWS/TalkBack/VoiceOver
+    session has been recorded, so this remains open.
+- [x] Record automated outcomes and resolve automated blockers.
+  - No serious/critical axe finding, horizontal overflow, console error, or other
+    critical automated blocker was found. Manual screen-reader, physical-device,
+    live-voice, and formal conformance checks remain open.
 
 **Exit:** accessible core workflow and honest quality report; no certification claim without audit.
+**Status (5 Dec 2026):** Automated evidence is recorded; manual audit and formal
+conformance remain incomplete. No WCAG conformance claim is made.
 
 ## Phase 7 — Optional P1 only if P0 is stable (3 Dec)
 
-Candidate order: test speech-to-text; a bounded navigation command set; editable captions; communication cards; reviewed BdSL resource references; history/download. For each, define behavior, complete the flow, test failure and safety, and document limits. Remove unfinished features from the demo.
+**Selected P1:** communication cards. This was chosen over speech-to-text, voice
+navigation, and edited captions because it can be completed safely without a
+provider, microphone permission, or unverified speech recognition. Reviewed BdSL
+resources and history/download remain out of scope.
+
+- [x] Preset English and Bangla cards plus up to 40 custom cards (120 characters
+      each), user-controlled add/delete confirmation, and language filtering.
+- [x] Local-only storage in `localStorage`; no card text is sent to the server.
+- [x] Optional browser read-aloud with no autoplay, a stop control, missing-voice
+      disclosure, and a visible warning that cards are not a medical device,
+      complete AAC system, speech-to-text, or sign-language translation.
+- [x] Keyboard operation, mobile touch targets, 320 px reflow, axe checks, local
+      persistence, and deletion covered by the browser smoke test.
+- [ ] Speech-to-text, voice navigation, editable captions, reviewed BdSL resource
+      references, and history/download are not implemented and must not be
+      demonstrated as working.
 
 ## Phase 8 — Security, integration, deployment (3–4 Dec)
 
-- [ ] Keep secrets server-side; inspect history and dependency/config risks.
-- [ ] Apply access controls, rate/usage limits, private storage, and retention/deletion behavior before enabling public uploads.
-  - In-memory limits are implemented; optional Upstash Redis REST support is implemented but not tested against a live store. Access controls, storage, and retention policy remain open.
-- [ ] Test malformed/oversized files and AI/provider outages.
+- [x] Keep secrets server-side; inspect history and dependency/config risks.
+  - Server-only environment variables and no `NEXT_PUBLIC_*` secrets.
+  - Git-history pattern scan found no committed provider key material (test
+    assignments to `process.env` were the only matches).
+  - `npm audit` reports 0 vulnerabilities after updating transitive
+    `cross-spawn` to 7.1.2 and `minimatch` to 11.0.10. Production-only audit is
+    also clean.
+- [x] Apply access controls, rate/usage limits, private storage, and
+      retention/deletion behavior before enabling public uploads.
+  - Same-origin/`ALLOWED_ORIGINS` checks now reject cross-site POST requests.
+  - Optional whole-app HTTP Basic auth (`proxy.ts`) fails closed if
+    misconfigured; `/api/health` remains available to the platform.
+  - No document storage exists; `/privacy` documents in-memory processing,
+    browser storage, hashed short-lived rate-limit keys, and provider egress.
+  - CSP, frame denial, MIME-sniffing protection, referrer/permissions policies,
+    cross-origin policies, and opt-in HSTS are configured.
+  - In-memory limits and optional Upstash REST support remain implemented; a live
+    shared store is still untested. Malware scanning is not integrated.
+- [x] Test malformed/oversized files and AI/provider outages.
+  - Malformed and oversized JSON/multipart bodies, cross-origin rejection,
+    basic-auth enabled/misconfigured behavior, security headers, no-provider
+    states, and provider failure mapping are covered by tests; basic auth was
+    also checked against a local production server.
+  - Live provider outage and live malware scanning remain unverified.
 - [ ] Deploy early; verify clean-session desktop/mobile core workflow.
+  - Local production build and fresh browser contexts pass desktop/mobile,
+    communication, preferences, privacy, and extraction flows.
+  - No public hosting target or credentials were available, so a live URL is not
+    verified.
 - [ ] Prepare a backup demo recording and document deployment configuration.
+  - [DEPLOYMENT.md](DEPLOYMENT.md) documents runtime, environment, proxy, auth,
+    headers, health, retention, checks, rollback, and known gaps.
+  - A real backup recording has not been made.
 
-**Exit:** live build passes end-to-end and security/privacy requirements are met for enabled features.
+**Exit:** local production build passes end-to-end and the security/privacy
+requirements for enabled features are implemented and tested. The live deployment,
+shared rate-limit store, malware/abuse review, provider terms, and manual
+accessibility review remain open, so Phase 8 is not fully closed.
 
 ## Phase 9 — Submission readiness (5–10 Dec)
 

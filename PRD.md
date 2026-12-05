@@ -39,7 +39,7 @@ The proposal identifies user needs; it does not constitute representative user r
 
 ## 5. Follow-on and excluded scope
 
-**Conditional P1:** Bangla speech-to-text, a small safe set of voice-navigation commands, editable captions/transcripts, communication cards, vetted BdSL resource references, history, and downloadable outputs. Implement only when P0 is reliable.
+**Conditional P1:** Communication cards were selected and implemented as a\nlocal-only quick-phrase aid after P0 stabilized; see [PLAN.md](PLAN.md). Bangla\nspeech-to-text, voice-navigation commands, editable captions/transcripts, vetted\nBdSL resource references, history, and downloadable outputs remain unimplemented.\nDo not present them as working.
 
 **Out of MVP / future:** automatic real-time BdSL translation or recognition, broad website repair, offline AI, complex personalization, unrestricted voice-controlled external actions, and multi-user collaboration. A transcript is not a sign-language translation.
 
