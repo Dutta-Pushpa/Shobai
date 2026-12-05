@@ -1,0 +1,19 @@
+{
+  "name": "Shobai",
+  "short_name": "Shobai",
+  "description": "Adaptive accessibility web application that transforms supported digital content into alternative presentations chosen by each person.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f8fb",
+  "theme_color": "#2447a8",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "lang": "en",
+  "categories": ["accessibility", "education", "productivity"]
+}

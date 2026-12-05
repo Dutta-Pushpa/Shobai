@@ -53,7 +53,7 @@ function upstashStore(): RateLimitStore | null {
         },
         body: JSON.stringify([
           ["INCR", `${UPSTASH_KEY_PREFIX}${key}`],
-          ["PEXPIRE", `${UPSTASH_KEY_PREFIX}${key}`, RATE_LIMIT.windowMs, "NX"],
+          ["PEXPIRE", `${UPSTASH_KEY_PREFIX}${key}`, RATE_LIMIT.windowMs],
           ["PTTL", `${UPSTASH_KEY_PREFIX}${key}`],
         ]),
         cache: "no-store",

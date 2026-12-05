@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "Shobai — One world. Different ways to access it.",
   description:
     "Shobai extracts supported text, PDF, and image content into an accessible source-first reader.",
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({
