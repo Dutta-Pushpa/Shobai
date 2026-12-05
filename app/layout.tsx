@@ -1,7 +1,21 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Inter, Noto_Sans_Bengali } from "next/font/google";
 import { PreferencesProvider } from "@/components/preferences-provider";
+import { SiteShell } from "@/components/site-shell";
 import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-latin",
+  display: "swap",
+});
+
+const notoSansBengali = Noto_Sans_Bengali({
+  subsets: ["bengali"],
+  weight: ["400", "600", "700"],
+  variable: "--font-bengali",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Shobai — One world. Different ways to access it.",
@@ -14,34 +28,11 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${inter.variable} ${notoSansBengali.variable}`}>
       <body>
-        <a className="skip-link" href="#main-content">
-          Skip to main content
-        </a>
-        <header className="site-header">
-          <Link className="brand" href="/" aria-label="Shobai home">
-            Shobai <span lang="bn">(সবাই)</span>
-          </Link>
-          <nav aria-label="Main navigation">
-            <Link href="/reader">Reader</Link>
-            <Link href="/communication">Communication</Link>
-            <Link href="/settings">Preferences</Link>
-            <Link href="/privacy">Privacy</Link>
-          </nav>
-        </header>
         <PreferencesProvider>
-          <main id="main-content" tabIndex={-1}>
-            {children}
-          </main>
+          <SiteShell>{children}</SiteShell>
         </PreferencesProvider>
-        <footer className="site-footer">
-          <p>Shobai adapts information to people—not the other way around.</p>
-          <p className="footer-note">
-            No accounts. Reader content is processed in memory and is not stored.{" "}
-            <Link href="/privacy">Read the privacy notice</Link>.
-          </p>
-        </footer>
       </body>
     </html>
   );
