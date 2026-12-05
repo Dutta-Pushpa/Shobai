@@ -24,7 +24,9 @@ export default function RootLayout({
           </Link>
           <nav aria-label="Main navigation">
             <Link href="/reader">Reader</Link>
+            <Link href="/communication">Communication</Link>
             <Link href="/settings">Preferences</Link>
+            <Link href="/privacy">Privacy</Link>
           </nav>
         </header>
         <PreferencesProvider>
@@ -35,7 +37,8 @@ export default function RootLayout({
         <footer className="site-footer">
           <p>Shobai adapts information to people—not the other way around.</p>
           <p className="footer-note">
-            No accounts. Reader content is processed in memory and is not stored.
+            No accounts. Reader content is processed in memory and is not stored.{" "}
+            <Link href="/privacy">Read the privacy notice</Link>.
           </p>
         </footer>
       </body>

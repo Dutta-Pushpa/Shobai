@@ -748,6 +748,111 @@ input[type="radio"] {
   box-shadow: 0 0 0 2px var(--color-accent);
 }
 
+.communication-layout {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.communication-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.communication-toolbar h2 {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.communication-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.communication-filter .button.is-selected {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.communication-filter .button.is-selected:hover {
+  background: var(--color-primary-hover);
+}
+
+.communication-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+
+.communication-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.9rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.communication-card-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.communication-card-meta {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.88rem;
+}
+
+.communication-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.communication-card .button-small,
+.communication-filter .button {
+  min-height: 44px;
+}
+
+.communication-add {
+  padding: clamp(1rem, 3vw, 1.6rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.communication-add h2 {
+  margin-top: 0;
+}
+
+.communication-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, 0.3fr) auto;
+  align-items: end;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.communication-empty {
+  padding: 1rem;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
 .settings-layout {
   display: grid;
   gap: 1.25rem;
@@ -808,6 +913,9 @@ html[data-contrast="high"] .settings-form,
 html[data-contrast="high"] .source-section,
 html[data-contrast="high"] .reading-section,
 html[data-contrast="high"] .learning-card,
+html[data-contrast="high"] .communication-card,
+html[data-contrast="high"] .communication-toolbar,
+html[data-contrast="high"] .communication-add,
 html[data-contrast="high"] .warning-panel,
 html[data-contrast="high"] .adaptation-panel,
 html[data-contrast="high"] .generated-block,
@@ -826,6 +934,16 @@ html[data-clutter="reduced"] .decorative {
 html[data-keyboard-first="true"] :focus-visible {
   outline-width: 4px;
   outline-offset: 4px;
+}
+
+@media (max-width: 48rem) {
+  .communication-form {
+    grid-template-columns: 1fr;
+  }
+
+  .communication-form .button {
+    width: 100%;
+  }
 }
 
 @media (max-width: 36rem) {
