@@ -12,6 +12,7 @@ export type ErrorCode =
   | "NO_TEXT"
   | "TIMEOUT"
   | "RATE_LIMITED"
+  | "FORBIDDEN_ORIGIN"
   | "OCR_UNAVAILABLE"
   | "SPEECH_TOO_LARGE"
   | "SPEECH_NOT_CONFIGURED"
@@ -90,6 +91,11 @@ const DEFINITIONS: Record<ErrorCode, ErrorDefinition> = {
     status: 429,
     message: "Too many processing requests were sent from this connection.",
     nextStep: "Wait a few minutes before trying again.",
+  },
+  FORBIDDEN_ORIGIN: {
+    status: 403,
+    message: "This site is not allowed to use the Shobai processing service.",
+    nextStep: "Open Shobai directly and try again.",
   },
   OCR_UNAVAILABLE: {
     status: 503,

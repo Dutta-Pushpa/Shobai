@@ -9,6 +9,7 @@ import { INPUT_LIMITS, REQUEST_ID_HEADER } from "@/lib/config";
 import { AppError, toErrorResult } from "@/lib/errors";
 import { extractFromFile, extractFromText } from "@/lib/processing";
 import { textByteLength } from "@/lib/processing/text";
+import { assertAllowedRequestOrigin } from "@/lib/security/origin";
 import { checkRateLimit, getClientKey } from "@/lib/security/rate-limit";
 import {
   contentLanguageSchema,
@@ -163,6 +164,7 @@ export async function handleExtract(request: Request): Promise<Response> {
   const requestId = randomUUID();
 
   try {
+    assertAllowedRequestOrigin(request);
     const limit = await checkRateLimit(getClientKey(request));
     if (!limit.allowed) {
       throw new AppError("RATE_LIMITED", {

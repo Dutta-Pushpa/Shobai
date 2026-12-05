@@ -5,6 +5,7 @@ import {
 } from "@/lib/api/read-body";
 import { REQUEST_ID_HEADER, TTS_LIMITS } from "@/lib/config";
 import { AppError, toErrorResult } from "@/lib/errors";
+import { assertAllowedRequestOrigin } from "@/lib/security/origin";
 import { checkRateLimit, getClientKey } from "@/lib/security/rate-limit";
 import { getConfiguredSpeechProvider } from "@/lib/tts/azure";
 import { speechRequestSchema } from "@/lib/validation/speech";
@@ -40,6 +41,7 @@ export async function handleSpeech(request: Request): Promise<Response> {
   const requestId = randomUUID();
 
   try {
+    assertAllowedRequestOrigin(request);
     const limit = await checkRateLimit(getClientKey(request));
     if (!limit.allowed) {
       throw new AppError("RATE_LIMITED", {

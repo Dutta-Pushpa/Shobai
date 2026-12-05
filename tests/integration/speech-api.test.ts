@@ -76,6 +76,37 @@ describe("/api/speech", () => {
     const oversizedPayload = (await oversized.json()) as ErrorPayload;
     expect(oversized.status).toBe(413);
     expect(oversizedPayload.error.code).toBe("SPEECH_TOO_LARGE");
+
+    const oversizedBody = await handleSpeech(
+      new Request(ENDPOINT, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          language: "en",
+          text: "a".repeat(TTS_LIMITS.maxBodyBytes),
+        }),
+      }),
+    );
+    const oversizedBodyPayload = (await oversizedBody.json()) as ErrorPayload;
+    expect(oversizedBody.status).toBe(413);
+    expect(oversizedBodyPayload.error.code).toBe("SPEECH_TOO_LARGE");
+  });
+
+  it("rejects a cross-site browser origin before using the provider", async () => {
+    const response = await handleSpeech(
+      new Request(ENDPOINT, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "https://evil.example",
+        },
+        body: JSON.stringify({ language: "en", text: "Hello." }),
+      }),
+    );
+    const payload = (await response.json()) as ErrorPayload;
+
+    expect(response.status).toBe(403);
+    expect(payload.error.code).toBe("FORBIDDEN_ORIGIN");
   });
 
   it("returns generated audio with bounded response headers", async () => {

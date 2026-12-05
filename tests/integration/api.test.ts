@@ -178,6 +178,28 @@ describe("POST /api/extract", () => {
     expect(payload.error.code).toBe("INVALID_REQUEST");
   });
 
+  it("rejects a cross-site browser origin before processing", async () => {
+    const response = await handleExtract(
+      new Request(ENDPOINT, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "https://evil.example",
+        },
+        body: JSON.stringify({
+          kind: "text",
+          text: "This should not be processed.",
+          language: "en",
+        }),
+      }),
+    );
+    const payload = await readPayload<ExtractFailure>(response);
+
+    expect(response.status).toBe(403);
+    expect(payload.error.code).toBe("FORBIDDEN_ORIGIN");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
   it("extracts an uploaded text PDF", async () => {
     const form = new FormData();
     form.set("file", new File([fixturePart("text.pdf")], "text.pdf", { type: "application/pdf" }));
