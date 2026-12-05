@@ -208,8 +208,8 @@ async function main() {
     scanned.payload.document.sections[0].sourceRefs[0] === "page:1",
   );
   check(
-    "scanned PDF OCR is partial and labelled",
-    scanned.payload.document.report.extractionStatus === "partial" &&
+    "scanned PDF OCR is complete and labelled",
+    scanned.payload.document.report.extractionStatus === "complete" &&
       scanned.payload.document.report.warnings.join(" ").includes("machine OCR"),
   );
 
@@ -253,6 +253,60 @@ async function main() {
     "image OCR is marked partial with a warning",
     image.payload.document.report.extractionStatus === "partial" &&
       image.payload.document.report.warnings.length > 0,
+  );
+
+  const feedbackOk = await fetch(`${BASE_URL}/api/feedback`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      rating: 5,
+      category: "reading-clarity",
+      comment: "Smoke test clarity check.",
+      context: { surface: "reader", mode: "reading", language: "en" },
+    }),
+  });
+  const feedbackOkPayload = await feedbackOk.json();
+  check(
+    "clarity feedback returns 200 with no-store",
+    feedbackOk.status === 200 &&
+      feedbackOkPayload.ok === true &&
+      feedbackOk.headers.get("cache-control") === "no-store",
+  );
+
+  const feedbackExtra = await fetch(`${BASE_URL}/api/feedback`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      rating: 4,
+      category: "general",
+      extraField: "disallowed",
+      context: { surface: "privacy" },
+    }),
+  });
+  const feedbackExtraPayload = await feedbackExtra.json();
+  check(
+    "clarity feedback rejects unknown fields",
+    feedbackExtra.status === 400 &&
+      feedbackExtraPayload.error.code === "INVALID_REQUEST",
+  );
+
+  const feedbackOrigin = await fetch(`${BASE_URL}/api/feedback`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      origin: "https://evil.example",
+    },
+    body: JSON.stringify({
+      rating: 4,
+      category: "general",
+      context: { surface: "privacy" },
+    }),
+  });
+  const feedbackOriginPayload = await feedbackOrigin.json();
+  check(
+    "cross-origin clarity feedback returns 403 FORBIDDEN_ORIGIN",
+    feedbackOrigin.status === 403 &&
+      feedbackOriginPayload.error.code === "FORBIDDEN_ORIGIN",
   );
 
   console.log(`API smoke test passed (${results.length} checks):`);

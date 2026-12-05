@@ -101,6 +101,10 @@ async function main() {
 
   await page.goto(`${BASE_URL}/reader`, { waitUntil: "networkidle" });
   check("reader page loads", await page.getByRole("heading", { level: 1 }).isVisible());
+  check(
+    "active nav item marks aria-current=page",
+    (await page.getByRole("link", { name: "Reader" }).getAttribute("aria-current")) === "page",
+  );
 
   await page.keyboard.press("Tab");
   const firstFocus = await page.evaluate(() => {
@@ -167,6 +171,14 @@ async function main() {
     (await page.getByText("AI-generated key points and image descriptions are not available.").isVisible()) &&
       (await page.locator(".learning-card").count()) > 0,
   );
+  await page.getByRole("button", { name: "Card-by-card" }).click();
+  await page.getByText("Card 1 of 2", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Next card" }).click();
+  check(
+    "card-by-card stepper navigates between cards",
+    await page.getByText("Card 2 of 2", { exact: true }).isVisible(),
+  );
+  await page.getByRole("button", { name: /All cards/ }).click();
   await runAxe(page, "cards view");
 
   await page.getByRole("tab", { name: "Audio-first" }).click();
@@ -205,6 +217,15 @@ async function main() {
   );
 
   await page.getByRole("tab", { name: "Source" }).click();
+  await page.getByRole("button", { name: "Rate clarity" }).click();
+  await page.getByRole("radio", { name: /5 — Very clear/ }).check();
+  await page.getByRole("button", { name: "Submit feedback" }).click();
+  await page.getByText("Thank you. Your anonymous clarity feedback was recorded.").waitFor();
+  check(
+    "clarity feedback submits without error",
+    await page.getByText("Thank you. Your anonymous clarity feedback was recorded.").isVisible(),
+  );
+
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
   });
@@ -348,8 +369,9 @@ async function main() {
     JSON.stringify(spacingPreference),
   );
   check(
-    "unavailable preferences are disabled",
-    await page.getByRole("checkbox", { name: "Image descriptions" }).isDisabled(),
+    "unavailable preferences are disabled and unchecked",
+    (await page.getByRole("checkbox", { name: "Image descriptions" }).isDisabled()) &&
+      !(await page.getByRole("checkbox", { name: "Image descriptions" }).isChecked()),
   );
   await page.getByRole("button", { name: "Reset preferences" }).click();
   const resetState = await page.evaluate(() => ({
@@ -367,6 +389,16 @@ async function main() {
 
   await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
   await runAxe(page, "home");
+  await page.getByRole("button", { name: /Interface language/ }).click();
+  check(
+    "interface language toggle translates landing page to Bangla",
+    await page.getByRole("heading", { name: "একই পৃথিবী। প্রবেশের ভিন্ন ভিন্ন পথ।" }).isVisible(),
+  );
+  await page.getByRole("button", { name: /ইন্টারফেসের ভাষা/ }).click();
+  check(
+    "interface language toggle restores English",
+    await page.getByRole("heading", { name: "One world. Different ways to access it." }).isVisible(),
+  );
 
   await page.goto(`${BASE_URL}/communication`, { waitUntil: "networkidle" });
   check(
@@ -376,7 +408,7 @@ async function main() {
   );
   check(
     "communication cards follow the saved language preference",
-    (await page.getByRole("button", { name: "Bangla" }).getAttribute("aria-pressed")) ===
+    (await page.getByRole("button", { name: "Bangla", exact: true }).getAttribute("aria-pressed")) ===
       "true",
   );
   await page.getByRole("button", { name: "English", exact: true }).click();
@@ -413,6 +445,12 @@ async function main() {
   const persistedCard = page
     .locator(".communication-card")
     .filter({ hasText: "I use a communication board." });
+  await persistedCard.getByRole("button", { name: "Show large" }).click();
+  check(
+    "communication card show-large dialog opens",
+    await page.getByRole("dialog").isVisible(),
+  );
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await persistedCard.getByRole("button", { name: "Delete" }).click();
   await persistedCard.getByRole("button", { name: "Confirm delete" }).click();
   check(
