@@ -137,6 +137,8 @@ export function createCustomCard(
 export function parseStoredCards(raw: string | null): CommunicationCard[] {
   if (!raw) return [];
 
+  const defaultIds = new Set(DEFAULT_CARDS.map((card) => card.id));
+
   try {
     const parsed = storedStateSchema.safeParse(JSON.parse(raw));
     if (!parsed.success) return [];
@@ -146,6 +148,7 @@ export function parseStoredCards(raw: string | null): CommunicationCard[] {
     for (const rawCard of parsed.data.cards) {
       const card = customCardSchema.safeParse(rawCard);
       if (!card.success || seen.has(card.data.id)) continue;
+      if (defaultIds.has(card.data.id)) continue;
       seen.add(card.data.id);
       cards.push({ ...card.data, custom: true });
     }

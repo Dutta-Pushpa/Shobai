@@ -45,7 +45,7 @@ describe("buildPdfDocument", () => {
     expect(document.report.warnings[0]).toContain("no extractable text");
   });
 
-  it("OCRs a scanned PDF page and labels the result partial", async () => {
+  it("OCRs a scanned PDF page and labels the result complete", async () => {
     const document = await extract("scanned.pdf");
 
     expect(document.source).toMatchObject({
@@ -53,7 +53,7 @@ describe("buildPdfDocument", () => {
       filename: "scanned.pdf",
       pageCount: 1,
     });
-    expect(document.report.extractionStatus).toBe("partial");
+    expect(document.report.extractionStatus).toBe("complete");
     expect(document.sections[0].sourceRefs).toEqual(["page:1"]);
     expect(document.sections[0].originalText).toContain(
       "Shobai reads this page.",
@@ -81,7 +81,7 @@ describe("buildPdfDocument", () => {
         .toUpperCase();
 
       expect(document.source.pageCount).toBe(1);
-      expect(document.report.extractionStatus).toBe("partial");
+      expect(document.report.extractionStatus).toBe("complete");
       expect(document.sections[0].sourceRefs).toEqual(["page:1"]);
       expect(text).toContain("WILLIAM GILLETTE");
       expect(text).toContain("SHERLOCK HOLMES");

@@ -292,7 +292,10 @@ export async function buildPdfDocument(input: {
     sections,
     report: {
       extractionStatus:
-        emptyPages.length > 0 || truncated || ocrPages.length > 0
+        emptyPages.length > 0 ||
+        truncated ||
+        failedOcrPages.length > 0 ||
+        skippedOcrPages.length > 0
           ? "partial"
           : "complete",
       generatedOutputs: [],

@@ -20,7 +20,7 @@ export const defaultAccessPreferences: AccessPreferences = {
   increasedSpacing: false,
   highContrast: false,
   reducedClutter: false,
-  imageDescriptions: true,
-  captions: true,
+  imageDescriptions: false,
+  captions: false,
   keyboardFirst: false,
 };

@@ -173,7 +173,8 @@ export async function handleExtract(request: Request): Promise<Response> {
     }
 
     const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
-    if (contentType.includes("application/json")) {
+    const mediaType = contentType.split(";")[0].trim();
+    if (mediaType === "application/json") {
       const result = await handleJsonRequest(request);
       const document = await adaptDocument(result.document, {
         requested: result.adapt,
@@ -181,7 +182,7 @@ export async function handleExtract(request: Request): Promise<Response> {
       });
       return successResponse(document, requestId);
     }
-    if (contentType.includes("multipart/form-data")) {
+    if (mediaType === "multipart/form-data") {
       const result = await handleMultipartRequest(request);
       const document = await adaptDocument(result.document, {
         requested: result.adapt,

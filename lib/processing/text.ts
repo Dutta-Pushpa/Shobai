@@ -70,6 +70,8 @@ export type SectionSplitOptions = {
   blockRef: (blockIndex: number) => string;
   startIndex: number;
   detectHeadings?: boolean;
+  /** IDs already used by previous calls, to avoid duplicate section IDs. */
+  usedIds?: Set<string>;
 };
 
 export type SectionSplitResult = {
@@ -81,7 +83,12 @@ export function splitIntoSections(
   text: string,
   options: SectionSplitOptions,
 ): SectionSplitResult {
-  const { blockRef, startIndex, detectHeadings = true } = options;
+  const {
+    blockRef,
+    startIndex,
+    detectHeadings = true,
+    usedIds,
+  } = options;
   const blocks = text
     .split(/\n{2,}/)
     .map((block) => block.trim())
@@ -90,6 +97,7 @@ export function splitIntoSections(
   const sections: ContentSection[] = [];
   let truncated = false;
   let pendingHeading: string | undefined;
+  const localUsedIds = new Set(usedIds);
 
   for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
     if (sections.length >= INPUT_LIMITS.maxSections) {
@@ -113,8 +121,14 @@ export function splitIntoSections(
         truncated = true;
         break;
       }
+      const id = `section-${startIndex + sections.length + 1}`;
+      if (localUsedIds.has(id)) {
+        truncated = true;
+        break;
+      }
+      localUsedIds.add(id);
       sections.push({
-        id: `section-${startIndex + sections.length + 1}`,
+        id,
         heading: chunkIndex === 0 ? pendingHeading : undefined,
         originalText: chunks[chunkIndex],
         keyPoints: [],
@@ -130,15 +144,20 @@ export function splitIntoSections(
   }
 
   if (pendingHeading && sections.length < INPUT_LIMITS.maxSections) {
-    sections.push({
-      id: `section-${startIndex + sections.length + 1}`,
-      originalText: pendingHeading,
-      keyPoints: [],
-      definitions: [],
-      imageDescriptions: [],
-      sourceRefs: [blockRef(blocks.length - 1)],
-      uncertainties: [],
-    });
+    const id = `section-${startIndex + sections.length + 1}`;
+    if (!localUsedIds.has(id)) {
+      sections.push({
+        id,
+        originalText: pendingHeading,
+        keyPoints: [],
+        definitions: [],
+        imageDescriptions: [],
+        sourceRefs: [blockRef(blocks.length - 1)],
+        uncertainties: [],
+      });
+    } else {
+      truncated = true;
+    }
   } else if (pendingHeading) {
     truncated = true;
   }

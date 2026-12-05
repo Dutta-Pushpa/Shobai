@@ -231,7 +231,7 @@ describe("POST /api/extract", () => {
 
     expect(response.status).toBe(200);
     expect(payload.ok).toBe(true);
-    expect(payload.document.report.extractionStatus).toBe("partial");
+    expect(payload.document.report.extractionStatus).toBe("complete");
     expect(payload.document.sections[0].sourceRefs).toEqual(["page:1"]);
     expect(payload.document.sections[0].originalText).toContain(
       "Shobai reads this page.",

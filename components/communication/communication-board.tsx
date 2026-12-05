@@ -116,11 +116,15 @@ export function CommunicationBoard() {
   const voiceByLanguage = useMemo<Record<CommunicationLanguage, SpeechSynthesisVoice | null>>(
     () => ({
       bn:
-        voices.find((voice) => voice.lang.toLowerCase().startsWith("bn")) ??
-        null,
+        voices.find((voice) => {
+          const lang = voice.lang.toLowerCase();
+          return lang === "bn" || lang.startsWith("bn-");
+        }) ?? null,
       en:
-        voices.find((voice) => voice.lang.toLowerCase().startsWith("en")) ??
-        null,
+        voices.find((voice) => {
+          const lang = voice.lang.toLowerCase();
+          return lang === "en" || lang.startsWith("en-");
+        }) ?? null,
     }),
     [voices],
   );

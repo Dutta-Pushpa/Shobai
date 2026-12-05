@@ -15,17 +15,41 @@ function numericTokens(text: string): string[] {
   return text.match(/\p{Nd}+(?:[.,]\p{Nd}+)*/gu) ?? [];
 }
 
-function preservationNotes(
+function generatedContentTexts(adapted: {
+  simpleText?: string;
+  keyPoints?: string[];
+  definitions?: Array<{ term: string; explanation: string }>;
+  uncertainties?: string[];
+}): string[] {
+  const texts: string[] = [];
+  if (adapted.simpleText) texts.push(adapted.simpleText);
+  for (const point of adapted.keyPoints ?? []) texts.push(point);
+  for (const definition of adapted.definitions ?? []) {
+    texts.push(definition.term);
+    texts.push(definition.explanation);
+  }
+  return texts;
+}
+
+function numericPreservationNotes(
   originalText: string,
-  simpleText: string,
+  adapted: {
+    simpleText?: string;
+    keyPoints?: string[];
+    definitions?: Array<{ term: string; explanation: string }>;
+    uncertainties?: string[];
+  },
 ): string[] {
-  const generated = new Set(numericTokens(simpleText));
+  const generatedTexts = generatedContentTexts(adapted);
+  const generated = new Set(
+    generatedTexts.flatMap((text) => numericTokens(text)),
+  );
   const missing = unique(numericTokens(originalText)).filter(
     (token) => !generated.has(token),
   );
   if (missing.length === 0) return [];
   return [
-    `The generated text omits number${missing.length === 1 ? "" : "s"} from the source: ${missing
+    `The generated output omits number${missing.length === 1 ? "" : "s"} from the source: ${missing
       .slice(0, 5)
       .join(", ")}. Check the source before relying on the adaptation.`,
   ];
@@ -111,11 +135,9 @@ function mergeSection(
   }
 
   const generatedNotes = [...(adapted.uncertainties ?? [])];
-  if (adapted.simpleText) {
-    generatedNotes.push(
-      ...preservationNotes(section.originalText, adapted.simpleText),
-    );
-  }
+  generatedNotes.push(
+    ...numericPreservationNotes(section.originalText, adapted),
+  );
   if (generatedNotes.length > 0) {
     next.uncertainties = unique([
       ...section.uncertainties,

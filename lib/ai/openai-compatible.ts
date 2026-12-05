@@ -81,6 +81,10 @@ export function getConfiguredAiProvider(): AdaptationProvider | null {
         if (!response.ok) {
           throw new Error(`AI provider returned HTTP ${response.status}.`);
         }
+        const responseContentType = response.headers.get("content-type") ?? "";
+        if (!responseContentType.toLowerCase().includes("application/json")) {
+          throw new Error("AI provider returned a non-JSON response.");
+        }
         if (raw.length > AI_LIMITS.maxResponseChars) {
           throw new Error("AI provider response exceeded the size limit.");
         }

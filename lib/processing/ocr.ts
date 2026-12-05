@@ -115,6 +115,11 @@ export async function recognizeImage(input: {
   });
 }
 
+/**
+ * Terminate all Tesseract workers and clear queues. Call this on process exit
+ * or before serverless function shutdown to release worker resources and avoid
+ * memory leaks in long-running processes.
+ */
 export async function terminateOcrWorkers(): Promise<void> {
   const current = Array.from(workers.values());
   workers.clear();
@@ -125,4 +130,15 @@ export async function terminateOcrWorkers(): Promise<void> {
       await worker.terminate();
     }),
   );
+}
+
+// Register cleanup on process exit so workers do not leak in long-running or
+// serverless processes.
+if (typeof process !== "undefined" && process.on) {
+  process.on("exit", () => {
+    void terminateOcrWorkers();
+  });
+  process.on("beforeExit", () => {
+    void terminateOcrWorkers();
+  });
 }

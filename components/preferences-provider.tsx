@@ -35,6 +35,7 @@ function applyPreferences(preferences: AccessPreferences): void {
   root.dataset.contrast = preferences.highContrast ? "high" : "default";
   root.dataset.clutter = preferences.reducedClutter ? "reduced" : "default";
   root.dataset.keyboardFirst = preferences.keyboardFirst ? "true" : "false";
+  root.lang = preferences.language;
 }
 
 export function PreferencesProvider({ children }: { children: React.ReactNode }) {

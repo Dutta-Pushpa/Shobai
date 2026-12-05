@@ -110,9 +110,12 @@ function BrowserAudioReader({
   const prefix = languagePrefix(processed.language);
   const voice = useMemo(
     () =>
-      voices.find((item) =>
-        prefix ? item.lang.toLowerCase().startsWith(prefix) : true,
-      ) ?? null,
+      voices.find((item) => {
+        const lang = item.lang.toLowerCase();
+        return prefix
+          ? lang === prefix || lang.startsWith(`${prefix}-`)
+          : true;
+      }) ?? null,
     [voices, prefix],
   );
 

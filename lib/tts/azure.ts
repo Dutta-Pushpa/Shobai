@@ -121,7 +121,16 @@ export function getConfiguredSpeechProvider(): SpeechProvider | null {
     bn: configuredValue("TTS_VOICE_BN") ?? DEFAULT_VOICES.bn,
     en: configuredValue("TTS_VOICE_EN") ?? DEFAULT_VOICES.en,
   };
+  const voiceLocalePatterns: Record<SpeechLanguage, RegExp> = {
+    bn: /^bn-/i,
+    en: /^en-/i,
+  };
   if (!validVoice(voices.bn) || !validVoice(voices.en)) return null;
+  for (const [language, voice] of Object.entries(voices)) {
+    if (!voiceLocalePatterns[language as SpeechLanguage].test(voice)) {
+      return null;
+    }
+  }
 
   return {
     name: "azure",
