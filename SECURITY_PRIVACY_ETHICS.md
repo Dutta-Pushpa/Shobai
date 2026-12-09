@@ -50,8 +50,16 @@ processing, and training terms must be reviewed before use with sensitive conten
 Without server configuration, the reader falls back to browser speech. No live
 provider, retention-term review, or Bangla listening test has been completed.
 
-The rate limiter trusts `x-forwarded-for`/`x-real-ip`. Deploy behind a proxy that
-sets and strips these headers; otherwise a direct client can spoof its identity.
+The rate limiter prefers `x-real-ip` and otherwise uses the right-most
+(proxy-appended) `x-forwarded-for` value. Deploy behind a proxy that strips
+client-supplied forwarding headers and sets the observed address; otherwise a
+direct client can spoof its identity. Shared-store keys are fixed to the current
+window so blocked retries cannot extend the lockout.
+
+Optional clarity feedback uses a separate rate-limit bucket and rejects unknown
+fields. It reports whether a full webhook payload, aggregate counts only, or
+nothing was stored; the UI does not claim that a free-text note was saved when
+only aggregates were recorded.
 
 If URL import is later introduced, protect against SSRF by blocking loopback, private, link-local, and cloud metadata ranges; restrict schemes and redirects; re-resolve DNS safely; and limit response size/time.
 

@@ -32,8 +32,9 @@ provider variables are server-only; never prefix them with `NEXT_PUBLIC_`.
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `UPSTASH_REDIS_REST_URL` | No | Shared rate-limit store URL. Must be paired with the token. |
-| `UPSTASH_REDIS_REST_TOKEN` | No | Shared rate-limit store bearer token. |
+| `UPSTASH_REDIS_REST_URL` | No | Shared HTTPS rate-limit and feedback-aggregate store URL. Must be paired with the token. |
+| `UPSTASH_REDIS_REST_TOKEN` | No | Shared rate-limit and feedback-aggregate store bearer token. |
+| `FEEDBACK_WEBHOOK_URL` | No | Optional HTTPS webhook for the full clarity-feedback payload; when absent, only aggregate counts may be stored. |
 | `ALLOWED_ORIGINS` | No | Comma-separated browser origins allowed to call the POST APIs in addition to the request origin. Set when a proxy hides the public origin. |
 | `SHOBAI_BASIC_AUTH_USER` | No | Optional whole-app basic-auth username. Pair with the password. |
 | `SHOBAI_BASIC_AUTH_PASSWORD` | No | Optional whole-app basic-auth password. Use a long unique value over HTTPS. |
@@ -77,8 +78,10 @@ private.
 
 ### Self-hosted Node behind a reverse proxy
 
-- Terminate TLS at the proxy and forward `Host`, `X-Forwarded-Proto`, and
-  `X-Forwarded-For`. Strip client-supplied copies of those headers at the edge.
+- Terminate TLS at the proxy and forward `Host`, `X-Forwarded-Proto`, and the
+  observed client address. Strip client-supplied `X-Forwarded-For` / `X-Real-IP`
+  values at the edge. The limiter prefers `X-Real-IP` and otherwise uses the
+  right-most `X-Forwarded-For` value.
 - Set the proxy request-body ceiling above the application limits (the largest
   accepted multipart body is approximately 11 MB including form overhead). Do not
   rely on the proxy alone; the app also enforces its own caps.
@@ -95,27 +98,37 @@ private.
 
 - Server-only AI and TTS adapters; keys are read from `process.env` and are never
   returned in API responses or browser bundles.
-- An origin check on `POST /api/extract` and `POST /api/speech`. Same-origin
-  requests and non-browser requests without `Origin` are accepted; a supplied
-  cross-site origin is rejected with `403 FORBIDDEN_ORIGIN`. `ALLOWED_ORIGINS`
-  provides an explicit allowlist for proxy deployments.
+- An origin check on `POST /api/extract`, `POST /api/speech`, and
+  `POST /api/feedback`. Same-origin requests and non-browser requests without
+  `Origin` are accepted; a supplied cross-site origin is rejected with
+  `403 FORBIDDEN_ORIGIN`. The admin rate-limit reset endpoint also checks origin.
+  `ALLOWED_ORIGINS` provides an explicit allowlist for proxy deployments.
 - Optional HTTP Basic authentication through `proxy.ts`. It covers pages and API
   routes, bypasses only `GET /api/health`, compares credentials without early exit,
   and uses `no-store` on challenge responses.
 - CSP, frame denial, MIME sniffing protection, referrer policy, a restrictive
   permissions policy, cross-origin opener/resource policies, and DNS prefetch
-  control are set in `next.config.ts`. HSTS is opt-in.
+  control are set in `next.config.ts`. HSTS is opt-in. `proxy.ts` generates a
+  per-request script nonce and adds it to the CSP and request headers; root pages
+  render dynamically so Next.js can attach the nonce to its script tags.
 - Strict request-body caps, file/page/pixel limits, a 25-second extraction
-  timeout, safe error mapping, and no document storage.
+  deadline, a bounded extraction queue (2 active, 8 waiting), safe error mapping,
+  and no document storage.
 - Rate limiting is keyed on a SHA-256-derived client key, with optional shared
   Upstash storage and per-process fallback. The limit is 30 requests per 10
-  minutes per key.
+  minutes per key, with separate extraction, speech, and feedback buckets. Shared
+  keys are fixed to the current window so a blocked request cannot extend the
+  lockout. Only the right-most proxy-appended forwarding address is used; a
+  deployment must strip client-supplied forwarding headers at the edge.
+- Optional clarity feedback reports whether storage used a full webhook, aggregate
+  counts only, or nothing. It never accepts document text.
 - The privacy notice is served at `/privacy`.
 
-The CSP currently permits `'unsafe-inline'` for Next.js scripts and styles. This is
-a deliberate compatibility tradeoff, not the strongest possible CSP. Do not claim
-a nonce-based or strict CSP. Review the policy after any new client-side script,
-font, worker, or media source is added.
+The CSP uses a per-request nonce with `'strict-dynamic'` for scripts. `style-src`
+still permits `'unsafe-inline'` for Next.js and browser speech UI compatibility.
+Review the policy after any new client-side script, font, worker, or media source
+is added. Because nonces are request-specific, do not reintroduce static
+prerendering for pages that carry the CSP unless the policy is changed.
 
 ## Retention and privacy
 
@@ -125,6 +138,11 @@ font, worker, or media source is added.
   the device until site data is cleared.
 - Rate-limit keys are hashed. In-memory buckets disappear with the process;
   shared-store keys expire after the 10-minute window.
+- Optional clarity feedback is stored only if a webhook or Redis store is
+  configured. A webhook receives the full payload including the free-text note; a
+  Redis store receives only aggregate rating and category counts. When neither is
+  configured, the request is accepted but nothing is stored. Review webhook and
+  Redis retention before enabling either.
 - Hosting access logs, proxy logs, and provider-side retention are controlled by
   those operators. Review them before handling sensitive content.
 - Optional AI adaptation sends extracted text to the configured provider only
@@ -144,8 +162,10 @@ curl -fsS https://your-deployment.example/api/health
 ```
 
 Expected response: HTTP 200 with `ok: true`, `service: "shobai"`,
-`status: "healthy"`, and a request ID. The endpoint does not report provider keys,
-configuration values, or document data.
+`status: "healthy"`, `checks.pdf`/`checks.ocr`/`checks.canvas` set to `"ok"`,
+and a request ID. A missing runtime module returns HTTP 503 with
+`status: "degraded"`. The endpoint does not report provider keys, configuration
+values, or document data.
 
 ## Verification commands
 

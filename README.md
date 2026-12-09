@@ -110,7 +110,7 @@ Every processed document can be switched in `/reader` across four keyboard-acces
 - Controlled by an off-by-default `"Generate AI adaptations"` checkbox in `/reader` (`adapt: true`) and server-only `AI_*` environment variables.
 - Sends **only** extracted text (never uploaded files or OCR images), bounded to 40,000 characters and 100 sections with an 18-second provider timeout.
 - Prompts treat document content strictly as untrusted data and use no tools.
-- Validates responses against strict `zod` schemas, rejects unknown fields, merges only into matching section IDs, and flags dropped source numbers in `uncertainties` across `simpleText`, `keyPoints`, and `definitions`.
+- Validates responses against strict `zod` schemas, rejects unknown fields, merges only into matching section IDs, and flags dropped source numbers, measurements/units, dates/times, negation, and safety-critical terms in `uncertainties` across `simpleText`, `keyPoints`, and `definitions`.
 - If the provider is unconfigured, times out, returns non-JSON, or fails validation, extraction still succeeds (`200 OK`) with `adaptation.status` reporting the reason (`disabled`, `not_configured`, `partial`, or `failed`).
 
 ### 4. Optional server speech with browser fallback
@@ -136,7 +136,7 @@ Every processed document can be switched in `/reader` across four keyboard-acces
 
 - Rejects cross-site `POST /api/extract` and `POST /api/speech` requests with `403 FORBIDDEN_ORIGIN` unless same-origin or explicitly listed in `ALLOWED_ORIGINS`.
 - Supports optional whole-app HTTP Basic authentication via `proxy.ts` (failing closed with `503` if misconfigured, while keeping `GET /api/health` reachable).
-- Configures security headers in `next.config.ts`: `Content-Security-Policy` (plus optional `Content-Security-Policy-Report-Only` via `CSP_REPORT_URI`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, and opt-in HSTS (`ENABLE_HSTS=on`).
+- Configures static security headers in `next.config.ts` and generates a nonce-based `Content-Security-Policy` per request in `proxy.ts` (plus optional `Content-Security-Policy-Report-Only` via `CSP_REPORT_URI`). Other headers include `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, and opt-in HSTS (`ENABLE_HSTS=on`).
 - Includes a public privacy notice at `/privacy`, a PWA manifest at `/manifest.json`, and an automated browser accessibility suite (`axe-core`, keyboard focus, 320 px reflow, 200% zoom, WCAG text-spacing override, forced colors, and reduced motion).
 
 ## Supported inputs and routes
@@ -223,7 +223,7 @@ All uploaded documents, extracted text, and AI responses are treated as **untrus
 │   ├── api/
 │   │   ├── admin/rate-limit/route.ts   POST admin rate-limit reset (basic-auth gated)
 │   │   ├── extract/route.ts            POST /api/extract (Node runtime, maxDuration=60)
-│   │   ├── health/route.ts             GET /api/health (public bounded liveness check)
+│   │   ├── health/route.ts             GET /api/health (public bounded readiness check)
 │   │   └── speech/route.ts             GET status / POST section speech (Node runtime)
 │   ├── communication/page.tsx          Local communication cards page
 │   ├── privacy/page.tsx                Plain-language privacy notice page
@@ -262,8 +262,8 @@ All uploaded documents, extracted text, and AI responses are treated as **untrus
 │   ├── integration/                    PDF, image, speech API, extract API, timeout, deployment smoke tests
 │   └── unit/                           Validators, OCR render, rate limit, origin, auth, cards, audit tests
 ├── types/                              Domain, API, communication, preferences, and speech TypeScript types
-├── proxy.ts                            Optional HTTP Basic auth proxy (/api/health bypass)
-├── next.config.ts                      Security headers, CSP, report-only CSP, OCR asset tracing
+├── proxy.ts                            Optional Basic auth, nonce CSP, and request nonce (/api/health bypass)
+├── next.config.ts                      Static security headers and OCR asset tracing
 ├── .env.example                        Environment template (placeholders only; no real secrets)
 └── package.json                        Scripts and dependencies
 ```
@@ -314,7 +314,7 @@ npm run start
 
 ### 5. Verify the installation
 
-1. Visit `http://localhost:3000/api/health` and confirm `{ "ok": true, "service": "shobai", "status": "healthy" }`.
+1. Visit `http://localhost:3000/api/health` and confirm `{ "ok": true, "service": "shobai", "status": "healthy" }` plus `checks.pdf`, `checks.ocr`, and `checks.canvas` set to `"ok"`.
 2. Open `/reader`, paste Bangla or English text (or upload a PDF/PNG/JPEG), and verify extraction and switching among **Source**, **Reading**, **Cards**, and **Audio-first**.
 3. Open `/settings`, toggle preferences (e.g., **Larger text** or **High contrast**), and confirm they persist across reloads.
 4. Open `/communication`, filter preset cards, add a custom card, and confirm read-aloud uses browser speech only after clicking Play.
@@ -328,11 +328,11 @@ All environment variables are server-only unless otherwise noted. **Never prefix
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `UPSTASH_REDIS_REST_URL` | empty | Optional Upstash Redis REST URL for shared rate limiting across instances. Must be paired with the token. |
+| `UPSTASH_REDIS_REST_URL` | empty | Optional HTTPS Upstash Redis REST URL for shared rate limiting across instances. Must be paired with the token. |
 | `UPSTASH_REDIS_REST_TOKEN` | empty | Optional Upstash Redis REST bearer token. Without both values, rate limiting is in-memory per process. |
 | `SHOBAI_BASIC_AUTH_USER` | empty | Optional whole-app HTTP Basic auth username (`proxy.ts`). Must be paired with password; setting only one fails closed (`503`). |
 | `SHOBAI_BASIC_AUTH_PASSWORD` | empty | Optional whole-app HTTP Basic auth password. Use a long, unique value over HTTPS. |
-| `ALLOWED_ORIGINS` | empty | Comma-separated browser origins allowed to call `POST /api/extract` and `POST /api/speech` in addition to same-origin (for reverse-proxy setups). |
+| `ALLOWED_ORIGINS` | empty | Comma-separated browser origins allowed to call `POST /api/extract`, `POST /api/speech`, and `POST /api/feedback` in addition to same-origin (for reverse-proxy setups). |
 | `ENABLE_HSTS` | `off` | Set to `on` only after the deployment is served exclusively over HTTPS. |
 | `CSP_REPORT_URI` | empty | Optional reporting endpoint to emit `Content-Security-Policy-Report-Only` headers for CSP monitoring. |
 
@@ -345,7 +345,17 @@ All environment variables are server-only unless otherwise noted. **Never prefix
 | `AI_MODEL` | empty | Provider model identifier. |
 | `AI_JSON_MODE` | `on` | Set to `off` if the endpoint does not support `response_format: { "type": "json_object" }`. |
 
-Without `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL`, extraction still succeeds and `adaptation.status` reports `not_configured`.
+Without `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL`, extraction still succeeds and `adaptation.status` reports `not_configured`. The provider URL must use HTTPS or the provider is treated as not configured.
+
+### Optional clarity feedback
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `FEEDBACK_WEBHOOK_URL` | empty | Optional HTTPS webhook that accepts the full feedback payload (rating, area, optional note, and view metadata). |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | empty | If no webhook is configured, the same HTTPS Redis store can receive only aggregate rating and category counts. |
+
+`POST /api/feedback` reports `stored` as `webhook`, `aggregate`, or `none`. The UI
+does not claim a note was saved when only aggregates or nothing were stored.
 
 ### Optional server speech
 
@@ -371,7 +381,8 @@ Full request/response schemas, limits, and error codes are documented in [API.md
 | `POST` | `/api/extract` | Accepts JSON (`kind: "text"`) or `multipart/form-data` (`file`), extracts source content, optionally runs AI adaptation (`adapt: true`), and returns a runtime-validated `ProcessedDocument`. |
 | `GET` | `/api/speech` | Reports non-secret server speech capability (`configured`, `provider`, `voices`). |
 | `POST` | `/api/speech` | Synthesizes one bounded section chunk (up to 4,000 chars) via Azure Speech and returns `audio/mpeg` directly without storage. |
-| `GET` | `/api/health` | Returns bounded liveness JSON (`ok`, `service`, `status`, `requestId`); bypasses optional basic auth so platform probes work. |
+| `POST` | `/api/feedback` | Accepts bounded optional clarity feedback and reports `stored` as `webhook`, `aggregate`, or `none`; never accepts document text. |
+| `GET` | `/api/health` | Returns bounded readiness JSON (`ok`, `service`, `status`, `checks`, `requestId`); bypasses optional basic auth so platform probes work. |
 | `POST` | `/api/admin/rate-limit` | Resets in-memory rate-limit buckets. Requires basic auth to be enabled (`503` if disabled) and valid credentials (`401` otherwise). |
 
 ### Processing and safety limits
@@ -386,13 +397,13 @@ Full request/response schemas, limits, and error codes are documented in [API.md
 | Extraction timeout | 25 seconds server-side (`maxDuration = 60`) |
 | AI adaptation bounds | 40,000 source chars; 100 sections; 18-second timeout; max 8 key points & 8 definitions/section |
 | Speech bounds | 4,000 chars/chunk; 64 KB JSON body; 20-second server timeout (30s client); 8 MB max audio |
-| Rate limit | 30 requests per 10 minutes per SHA-256-hashed client key |
+| Rate limit | 30 requests per 10 minutes per SHA-256-hashed client key, with separate extraction, speech, and feedback buckets |
 
 ### API guarantees
 
 - Responses carry `cache-control: no-store`, `x-content-type-options: nosniff`, and `x-request-id`.
 - Errors follow `{ "ok": false, "requestId": "...", "error": { "code": "...", "message": "...", "nextStep": "..." } }` without leaking stack traces, file paths, prompts, or provider bodies.
-- Cross-site browser `Origin` headers on `POST /api/extract` and `POST /api/speech` are rejected with `403 FORBIDDEN_ORIGIN`.
+- Cross-site browser `Origin` headers on `POST /api/extract`, `POST /api/speech`, and `POST /api/feedback` are rejected with `403 FORBIDDEN_ORIGIN`.
 - When extraction succeeds but optional AI adaptation fails or is unconfigured, `POST /api/extract` still returns `200 OK` with `originalText` intact and an explicit `adaptation.status`.
 
 ## Privacy and security
@@ -413,7 +424,7 @@ Full request/response schemas, limits, and error codes are documented in [API.md
 - **Content sniffing:** File formats are verified by magic bytes (`PDF`, `PNG`, `JPEG`) and must match both the file extension and declared MIME type.
 - **Stream caps:** Request bodies are bounded while reading the stream, even if `content-length` is omitted.
 - **Filename sanitization:** Path separators, control characters, and bidirectional override characters are stripped before display.
-- **No secret leakage:** Keys are read only from server `process.env`; `scripts/check-secrets.mjs` scans code and bundles for accidental `NEXT_PUBLIC_*` or credential exposure.
+- **No secret leakage:** Keys are read only from server `process.env`; `npm run check-secrets` scans source, tests, and public assets for accidental `NEXT_PUBLIC_*` or credential exposure. Pass `--paths .next/standalone public` to scan a built bundle. The security-audit unit test is excluded because it contains intentional fake secrets.
 - **Hardened HTTP headers:** CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, restrictive `Permissions-Policy`, `COOP`, `CORP`, and opt-in HSTS.
 
 Read the full disclosures at `/privacy`, [SECURITY_PRIVACY_ETHICS.md](SECURITY_PRIVACY_ETHICS.md), and [DEPLOYMENT.md](DEPLOYMENT.md).
@@ -425,9 +436,9 @@ Read the full disclosures at `/privacy`, [SECURITY_PRIVACY_ETHICS.md](SECURITY_P
 ```bash
 npm run lint                   # ESLint across source and tests
 npm run typecheck              # next typegen + tsc --noEmit
-npm test                       # Vitest unit & integration suite (22 files, 136 tests)
+npm test                       # Vitest unit & integration suite (24 files, 148 tests, 5 environment-gated skips)
 npm run build                  # Production Next.js build
-node scripts/check-secrets.mjs # Scan repository for accidental credential patterns
+npm run check-secrets        # Scan code, tests, and public assets for accidental credential patterns
 ```
 
 ### Live server & browser checks
@@ -464,7 +475,7 @@ Key deployment notes (see [DEPLOYMENT.md](DEPLOYMENT.md) for the full checklist)
 - Configure all provider, auth, and Redis environment variables in the platform's secret store—never in committed files.
 - Set `ALLOWED_ORIGINS` if a reverse proxy or platform domain rewrite hides the public origin.
 - Attach `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for multi-instance deployments (otherwise rate limits are per Node process).
-- Ensure the proxy strips client-spoofed `X-Forwarded-For` / `X-Real-IP` headers and allows up to ~11 MB multipart bodies.
+- Ensure the proxy strips client-spoofed `X-Forwarded-For` / `X-Real-IP` headers, sets the observed client address, and allows up to ~11 MB multipart bodies. The limiter prefers `X-Real-IP` and otherwise uses the right-most `X-Forwarded-For` value.
 - Leave `SHOBAI_BASIC_AUTH_*` unset for a public demo, or set **both** for a coarse private gate (`/api/health` remains public for platform probes).
 - Enable `ENABLE_HSTS=on` only after HTTPS is enforced.
 - No public deployment URL is claimed in this repository.
@@ -485,12 +496,12 @@ Key deployment notes (see [DEPLOYMENT.md](DEPLOYMENT.md) for the full checklist)
 ## Known limitations
 
 - **Optional AI & TTS providers:** Both adapters are off by default and have not been evaluated against live vendor accounts for output quality, Bangla voice pronunciation, latency, cost, or data retention terms. AI image descriptions are not implemented.
-- **OCR scope:** Scanned PDF OCR is capped at 10 pages per request (8 MP per rendered page, 25-second extraction timeout). OCR has been tested on synthetic fixtures and one public-domain real English scan; Bangla OCR was tested only on a synthetic image. Handwriting, complex tables, math formulas, and low-quality photos remain untested.
+- **OCR scope:** Scanned PDF OCR is capped at 10 pages per request (8 MP per rendered page) with a 25-second overall extraction deadline. Expensive file extractions run through a bounded process queue (2 concurrent, 8 waiting) and return `SERVER_BUSY` instead of growing an unbounded queue; the deadline is checked between OCR pages so remaining pages stop promptly. If OCR is unavailable, any text-layer pages already extracted are still returned with a warning. OCR has been tested on synthetic fixtures and one public-domain real English scan; Bangla OCR was tested only on a synthetic image. Handwriting, complex tables, math formulas, and low-quality photos remain untested.
 - **Background worker timing:** The 25-second timeout ends the HTTP response safely, though an active parser or OCR worker may finish in the background.
-- **Rate limiting:** Uses per-process memory by default and falls back to per-process buckets if Upstash Redis is unreachable. Relies on trusted proxy IP headers (`x-forwarded-for` / `x-real-ip`).
+- **Rate limiting:** Uses per-process memory by default, a fixed per-window shared key when Upstash is configured, and falls back to per-process buckets if the shared store is unreachable. It relies on a trusted proxy to supply truthful `x-real-ip` / `x-forwarded-for`; a direct client can still spoof those headers if the deployment does not strip them.
 - **Browser speech:** Availability and quality of Bangla/English voices depend on the user's device and browser, and some browser voices may call vendor services outside Shobai's control.
 - **Manual accessibility testing:** Automated `axe-core` and Chromium emulation checks (320 px reflow, 200% zoom, forced colors, reduced motion) pass, but no manual NVDA/JAWS/TalkBack/VoiceOver screen-reader run or physical-device audit has been recorded yet.
-- **CSP tradeoff:** The Content Security Policy currently permits `'unsafe-inline'` scripts and styles for Next.js compatibility rather than a strict nonce-based policy.
+- **Content Security Policy:** Scripts use a per-request nonce with `'strict-dynamic'`; `style-src` still permits `'unsafe-inline'` for Next.js and browser speech UI compatibility. Validate the policy in your deployment if you add third-party scripts.
 - **No persistence or accounts:** There are no accounts, server document storage, history, or file exports; clearing browser site data removes saved preferences and custom communication cards.
 
 ## Documentation
@@ -516,11 +527,11 @@ Key deployment notes (see [DEPLOYMENT.md](DEPLOYMENT.md) for the full checklist)
 
 ## Contributing
 
-Read [AGENT.md](AGENT.md), [SKILL.md](SKILL.md), and the relevant specification documents ([API.md](API.md), [AI_SPEC.md](AI_SPEC.md), [SECURITY_PRIVACY_ETHICS.md](SECURITY_PRIVACY_ETHICS.md), [TESTING.md](TESTING.md)) before making changes. Keep pull requests focused on a complete workflow, include tests, preserve source/adaptation distinctions, document unsupported cases honestly, and run `npm run lint`, `npm run typecheck`, `npm test`, and `node scripts/check-secrets.mjs` before committing.
+Read [AGENT.md](AGENT.md), [SKILL.md](SKILL.md), and the relevant specification documents ([API.md](API.md), [AI_SPEC.md](AI_SPEC.md), [SECURITY_PRIVACY_ETHICS.md](SECURITY_PRIVACY_ETHICS.md), [TESTING.md](TESTING.md)) before making changes. Keep pull requests focused on a complete workflow, include tests, preserve source/adaptation distinctions, document unsupported cases honestly, and run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run check-secrets` before committing.
 
 ## License and reuse
 
-This repository does not currently include a `LICENSE` file. Until a license is added, reuse, redistribution, or commercial use requires permission from the maintainers.
+This project is available under the MIT License. See [LICENSE](LICENSE).
 
 ## Disclaimer
 

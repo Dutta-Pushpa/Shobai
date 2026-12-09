@@ -74,7 +74,7 @@ server-only variables:
 
 | Variable | Purpose |
 |---|---|
-| `AI_API_URL` | Full chat-completions URL, for example `https://provider.example/v1/chat/completions` |
+| `AI_API_URL` | Full HTTPS chat-completions URL, for example `https://provider.example/v1/chat/completions`; non-HTTPS URLs are treated as not configured |
 | `AI_API_KEY` | Server-only bearer token |
 | `AI_MODEL` | Provider model identifier |
 | `AI_JSON_MODE` | Optional; set to `off` if the endpoint does not support JSON mode |
@@ -167,37 +167,103 @@ Speech limits:
 | Provider timeout | 20 seconds |
 | Client request timeout | 30 seconds |
 | Returned audio | 8 MB |
-| Rate limit | Shared 30 requests per 10 minutes per client |
+| Rate limit | 30 requests per 10 minutes per client, with a separate speech bucket |
 
 The speech endpoint returns JSON errors, not partial audio. The reader splits a
 long section at sentence or word boundaries below the 4,000-character limit. A
 failed request is shown as an error with a browser-speech fallback when available.
 No audio starts automatically.
 
+### Clarity feedback — `POST /api/feedback`
+
+Accepts one bounded optional-feedback submission after a user action. The
+endpoint never accepts document text or identity fields.
+
+```json
+{
+  "rating": 5,
+  "category": "reading-clarity",
+  "comment": "The source labels made the generated text easier to check.",
+  "context": {
+    "surface": "reader",
+    "mode": "reading",
+    "language": "bn",
+    "sourceKind": "text",
+    "extractionStatus": "complete",
+    "adaptationStatus": "disabled"
+  }
+}
+```
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `rating` | integer | Yes | 1–5 |
+| `category` | enum | Yes | `extraction`, `reading-clarity`, `cards`, `audio`, `accessibility`, `communication`, or `general` |
+| `comment` | string | No | Trimmed; at most 500 characters |
+| `context.surface` | enum | Yes | `reader`, `communication`, `settings`, `privacy`, or `general` |
+| `context.mode` | enum | No | `source`, `reading`, `cards`, or `audio` |
+| `context.language` | enum | No | `bn`, `en`, or `und` |
+| `context.sourceKind` | enum | No | `text`, `pdf`, or `image` |
+| `context.extractionStatus` | enum | No | `complete`, `partial`, or `failed` |
+| `context.adaptationStatus` | enum | No | `disabled`, `not_configured`, `complete`, `partial`, or `failed` |
+
+Unknown fields are rejected. The JSON body is capped at 16 KB, and the endpoint
+uses its own rate-limit bucket. The response reports where the submission went:
+
+```json
+{
+  "ok": true,
+  "requestId": "7f0c2f6e-2f1b-4d7b-8e3a-2f6c1a9b4d21",
+  "stored": "aggregate"
+}
+```
+
+| `stored` | Meaning |
+|---|---|
+| `webhook` | The full payload, including the optional note and context, was accepted by an HTTPS `FEEDBACK_WEBHOOK_URL`. |
+| `aggregate` | Only the rating and category counts were accepted by the configured Redis store. The note and context were not stored. |
+| `none` | The request was accepted, but no feedback store is configured or storage failed. Nothing was saved. |
+
+`FEEDBACK_WEBHOOK_URL` must use HTTPS. When both `UPSTASH_REDIS_REST_URL` and
+`UPSTASH_REDIS_REST_TOKEN` are set, their URL must also use HTTPS. A note is free
+text, so clients warn users not to include personal information. Feedback
+responses and errors carry `cache-control: no-store`,
+`x-content-type-options: nosniff`, and `x-request-id`.
+
 ### Health — `GET /api/health`
 
-Returns a bounded liveness payload. It reports no provider configuration, secrets,
-document data, or rate-limit state. It remains available without credentials when
-optional HTTP Basic authentication is enabled so a hosting platform can probe it.
+Returns a bounded readiness payload. It verifies that the PDF, OCR, and canvas
+modules load, and reports no provider configuration, secrets, document data, or
+rate-limit state. It remains available without credentials when optional HTTP
+Basic authentication is enabled so a hosting platform can probe it.
 
 ```json
 {
   "ok": true,
   "service": "shobai",
   "status": "healthy",
+  "checks": {
+    "pdf": "ok",
+    "ocr": "ok",
+    "canvas": "ok"
+  },
   "requestId": "7f0c2f6e-2f1b-4d7b-8e3a-2f6c1a9b4d21"
 }
 ```
 
-The response uses `cache-control: no-store` and `x-content-type-options: nosniff`.
+If a required module cannot load, the response uses HTTP `503` and
+`status: "degraded"`. The response uses `cache-control: no-store` and
+`x-content-type-options: nosniff`.
 
 ### Origin and access control
 
-`POST /api/extract` and `POST /api/speech` reject a supplied browser `Origin` when
-it is neither the request's public origin nor an entry in `ALLOWED_ORIGINS`. A
-rejected request returns `403 FORBIDDEN_ORIGIN` before rate limiting or provider
-use. Requests without an `Origin` header are accepted, so command-line clients
-and same-origin server calls continue to work.
+`POST /api/extract`, `POST /api/speech`, and `POST /api/feedback` reject a
+supplied browser `Origin` when it is neither the request's public origin nor an
+entry in `ALLOWED_ORIGINS`. A rejected request returns `403 FORBIDDEN_ORIGIN`
+before rate limiting or provider use. Requests without an `Origin` header are
+accepted, so command-line clients and same-origin server calls continue to work.
+The optional admin rate-limit reset endpoint also rejects a cross-site origin
+after authentication succeeds.
 
 The deployment may also enable optional whole-app HTTP Basic authentication with
 `SHOBAI_BASIC_AUTH_USER` and `SHOBAI_BASIC_AUTH_PASSWORD`. If only one is set, the
@@ -218,15 +284,20 @@ API contract.
 | Sections per document | 300 |
 | Characters per section | 12,000 |
 | Server extraction timeout | 25 seconds |
+| Concurrent file extractions per process | 2 active, 8 waiting; excess requests return `SERVER_BUSY` |
 | Rate limit | 30 requests per 10 minutes per client |
 
 The rate limiter is in-memory and per process by default. Set
 `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to use a shared
-Redis-compatible store across instances. If the shared store is unreachable, the
-limiter falls back to the per-process bucket so requests are not all blocked; that
-weakens the limit during an outage. The client key comes from `x-forwarded-for` or
-`x-real-ip`; a deployment must set these through a trusted proxy, because a direct
-client can spoof them.
+Redis-compatible store across instances. The Upstash URL must use HTTPS. If the
+shared store is unreachable, the limiter falls back to the per-process bucket so
+requests are not all blocked; that weakens the limit during an outage. Extraction,
+speech, and feedback have separate buckets, so a burst on one endpoint does not
+consume another endpoint's quota.
+
+The client key prefers `x-real-ip`, then uses the right-most (proxy-appended)
+`x-forwarded-for` value. A deployment must strip client-supplied forwarding
+headers at a trusted proxy; a direct client can spoof standard IP headers.
 
 The raw request stream is capped before JSON or multipart parsing (about 2 MB for
 JSON and 11 MB for multipart, including envelope overhead). This also applies
@@ -345,6 +416,7 @@ an `x-request-id` header.
 | 413 | `SPEECH_TOO_LARGE` | Speech text or request body over the limit |
 | 502 | `SPEECH_FAILED` | Speech provider failed or returned invalid audio |
 | 503 | `OCR_UNAVAILABLE` | OCR worker or language data unavailable |
+| 503 | `SERVER_BUSY` | Too many file extractions are active or queued; retry shortly |
 | 503 | `SPEECH_NOT_CONFIGURED` | Speech requested without a complete provider configuration |
 | 504 | `TIMEOUT` | Extraction exceeded 25 seconds |
 | 504 | `SPEECH_TIMEOUT` | Speech provider exceeded 20 seconds |
