@@ -11,6 +11,7 @@ export type ErrorCode =
   | "TOO_MANY_PAGES"
   | "NO_TEXT"
   | "TIMEOUT"
+  | "SERVER_BUSY"
   | "RATE_LIMITED"
   | "FORBIDDEN_ORIGIN"
   | "OCR_UNAVAILABLE"
@@ -86,6 +87,11 @@ const DEFINITIONS: Record<ErrorCode, ErrorDefinition> = {
     status: 504,
     message: "Processing took too long and was stopped.",
     nextStep: "Try a smaller file or a shorter passage.",
+  },
+  SERVER_BUSY: {
+    status: 503,
+    message: "The server is busy processing other files.",
+    nextStep: "Wait a moment and try again, or paste the text instead.",
   },
   RATE_LIMITED: {
     status: 429,

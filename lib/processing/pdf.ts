@@ -32,6 +32,7 @@ type OcrPagesResult = {
   ocrPages: OcrPage[];
   failedPages: number[];
   skippedPages: number[];
+  ocrUnavailable: boolean;
 };
 
 function isPasswordError(error: unknown): boolean {
@@ -64,6 +65,7 @@ async function ocrEmptyPages(input: {
   pdf: PdfDocument;
   pageTexts: string[];
   language: "bn" | "en";
+  deadlineAt?: number;
 }): Promise<OcrPagesResult> {
   const pageTexts = [...input.pageTexts];
   const emptyPages = pageTexts
@@ -71,7 +73,13 @@ async function ocrEmptyPages(input: {
     .filter((pageNumber): pageNumber is number => pageNumber !== null);
 
   if (emptyPages.length === 0) {
-    return { pageTexts, ocrPages: [], failedPages: [], skippedPages: [] };
+    return {
+      pageTexts,
+      ocrPages: [],
+      failedPages: [],
+      skippedPages: [],
+      ocrUnavailable: false,
+    };
   }
 
   let imagePages: Set<number> | null = null;
@@ -95,8 +103,13 @@ async function ocrEmptyPages(input: {
   const skippedPages = candidates.slice(INPUT_LIMITS.maxOcrPages);
   const ocrPages: OcrPage[] = [];
   const failedPages: number[] = [];
+  let ocrUnavailable = false;
 
   for (const pageNumber of selected) {
+    if (input.deadlineAt !== undefined && Date.now() >= input.deadlineAt) {
+      throw new AppError("TIMEOUT");
+    }
+
     try {
       const page = await input.pdf.getPage(pageNumber);
       let renderWidth: number;
@@ -127,13 +140,23 @@ async function ocrEmptyPages(input: {
       }
     } catch (error) {
       if (error instanceof AppError && error.code === "OCR_UNAVAILABLE") {
-        throw error;
+        // Keep any text-layer pages that were already extracted. Only the
+        // remaining image-only pages are lost.
+        ocrUnavailable = true;
+        failedPages.push(pageNumber);
+        break;
       }
       failedPages.push(pageNumber);
     }
   }
 
-  return { pageTexts, ocrPages, failedPages, skippedPages };
+  return {
+    pageTexts,
+    ocrPages,
+    failedPages,
+    skippedPages,
+    ocrUnavailable,
+  };
 }
 
 export async function buildPdfDocument(input: {
@@ -141,12 +164,18 @@ export async function buildPdfDocument(input: {
   filename: string;
   language: "bn" | "en";
   title?: string;
+  deadlineAt?: number;
 }): Promise<ProcessedDocument> {
+  if (input.deadlineAt !== undefined && Date.now() >= input.deadlineAt) {
+    throw new AppError("TIMEOUT");
+  }
+
   let pageTexts: string[] = [];
   let pageCount = 0;
   let ocrPages: OcrPage[] = [];
   let failedOcrPages: number[] = [];
   let skippedOcrPages: number[] = [];
+  let ocrUnavailable = false;
   // PDF.js may transfer the buffer to a worker, which detaches the original.
   const byteSize = input.bytes.byteLength;
 
@@ -163,15 +192,21 @@ export async function buildPdfDocument(input: {
       ? result.text
       : [result.text as string];
 
+    if (input.deadlineAt !== undefined && Date.now() >= input.deadlineAt) {
+      throw new AppError("TIMEOUT");
+    }
+
     const ocr = await ocrEmptyPages({
       pdf,
       pageTexts,
       language: input.language,
+      deadlineAt: input.deadlineAt,
     });
     pageTexts = ocr.pageTexts;
     ocrPages = ocr.ocrPages;
     failedOcrPages = ocr.failedPages;
     skippedOcrPages = ocr.skippedPages;
+    ocrUnavailable = ocr.ocrUnavailable;
   } catch (error) {
     if (error instanceof AppError) throw error;
     if (isPasswordError(error)) {
@@ -211,6 +246,12 @@ export async function buildPdfDocument(input: {
   });
 
   if (sections.length === 0) {
+    if (ocrUnavailable) {
+      throw new AppError("OCR_UNAVAILABLE", {
+        nextStep:
+          "This PDF has no text layer and image text extraction is temporarily unavailable. Paste the text, upload the page as a PNG/JPEG image, or try again later.",
+      });
+    }
     throw new AppError("NO_TEXT", {
       nextStep:
         "No readable text was found after text extraction and OCR. Try a clearer, higher-resolution scan, upload the page as a PNG/JPEG image, or paste the text instead.",
@@ -242,6 +283,11 @@ export async function buildPdfDocument(input: {
       `Page${pages.length === 1 ? "" : "s"} ${formatPageList(
         pages,
       )} had no text layer and ${pages.length === 1 ? "was" : "were"} read by machine OCR. Check the text against the original.`,
+    );
+  }
+  if (ocrUnavailable) {
+    warnings.push(
+      "Image text extraction was temporarily unavailable, so remaining scanned pages were not processed. Any extracted text above is still available.",
     );
   }
   if (failedOcrPages.length > 0) {

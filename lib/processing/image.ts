@@ -18,12 +18,21 @@ export async function buildImageDocument(input: {
   mimeType: "image/png" | "image/jpeg";
   language: "bn" | "en";
   title?: string;
+  deadlineAt?: number;
 }): Promise<ProcessedDocument> {
+  if (input.deadlineAt !== undefined && Date.now() >= input.deadlineAt) {
+    throw new AppError("TIMEOUT");
+  }
+
   const byteSize = input.bytes.byteLength;
   const ocr = await recognizeImage({
     bytes: input.bytes,
     language: input.language,
   });
+
+  if (input.deadlineAt !== undefined && Date.now() >= input.deadlineAt) {
+    throw new AppError("TIMEOUT");
+  }
 
   const normalized = normalizeText(ocr.text);
   if (!normalized) {

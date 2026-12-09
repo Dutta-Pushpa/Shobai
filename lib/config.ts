@@ -54,6 +54,18 @@ export const OCR_LANGUAGES = {
 export const RATE_LIMIT = {
   windowMs: 10 * 60 * 1000,
   maxRequests: 30,
+  /** Upper bound for a shared-store round trip in the rate limiter. */
+  storeTimeoutMs: 3_000,
+} as const;
+
+/**
+ * Bounds for expensive file processing. File extraction is not cancellable
+ * inside PDF.js/Tesseract, so this limits how many workers can be occupied at
+ * once and rejects excess work instead of growing an unbounded queue.
+ */
+export const PROCESSING_LIMITS = {
+  maxConcurrentFileExtractions: 2,
+  maxQueuedFileExtractions: 8,
 } as const;
 
 /**
