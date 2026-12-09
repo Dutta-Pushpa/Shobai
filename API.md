@@ -11,9 +11,10 @@ image-only PDF pages), preserves page/section references, and returns a
 runtime-validated `ProcessedDocument`. When the client sets `adapt: true` and a
 server-side AI provider is configured, it also generates simplified text, key
 points, and definitions. Extraction still succeeds when the provider is absent or
-fails; the response reports the adaptation status. `GET /api/speech` reports
-whether optional server speech is configured, and `POST /api/speech` synthesizes
-one bounded section chunk. No request or audio is stored.
+fails; the response reports the adaptation status. `GET /api/ai` reports whether
+optional AI adaptation is available, `GET /api/speech` reports whether optional
+server speech is configured, and `POST /api/speech` synthesizes one bounded
+section chunk. No request or audio is stored.
 
 ## Request
 
@@ -84,6 +85,27 @@ If any required variable is missing, extraction still succeeds and
 responses, and invalid fields also leave the source intact and set a non-success
 adaptation status. AI image descriptions require a vision-capable pipeline and are
 not implemented.
+
+### AI availability — `GET /api/ai`
+
+Returns non-secret capability information before the user opts in:
+
+```json
+{
+  "ok": true,
+  "requestId": "…",
+  "ai": {
+    "configured": true,
+    "provider": "openai-compatible",
+    "model": "provider-model-id"
+  }
+}
+```
+
+Without a complete AI configuration, `ai` is `{ "configured": false }`. The
+endpoint never returns the provider URL, API key, prompts, or document text. The
+reader checks it on load and disables the opt-in checkbox when no provider is
+configured; source-only views remain available.
 
 Adaptation limits are separate from extraction limits:
 
@@ -167,12 +189,13 @@ Speech limits:
 | Provider timeout | 20 seconds |
 | Client request timeout | 30 seconds |
 | Returned audio | 8 MB |
-| Rate limit | 30 requests per 10 minutes per client, with a separate speech bucket |
+| Rate limit | 120 requests per 10 minutes per client, in a separate bucket from extraction |
 
 The speech endpoint returns JSON errors, not partial audio. The reader splits a
 long section at sentence or word boundaries below the 4,000-character limit. A
 failed request is shown as an error with a browser-speech fallback when available.
-No audio starts automatically.
+A rate-limit response tells the user to wait or switch to browser speech or the
+transcript. No audio starts automatically.
 
 ### Clarity feedback — `POST /api/feedback`
 
@@ -233,9 +256,10 @@ responses and errors carry `cache-control: no-store`,
 ### Health — `GET /api/health`
 
 Returns a bounded readiness payload. It verifies that the PDF, OCR, and canvas
-modules load, and reports no provider configuration, secrets, document data, or
-rate-limit state. It remains available without credentials when optional HTTP
-Basic authentication is enabled so a hosting platform can probe it.
+modules load, and reports optional AI and speech capability without provider
+URLs, secrets, document data, or rate-limit state. It remains available without
+credentials when optional HTTP Basic authentication is enabled so a hosting
+platform can probe it.
 
 ```json
 {
@@ -246,6 +270,10 @@ Basic authentication is enabled so a hosting platform can probe it.
     "pdf": "ok",
     "ocr": "ok",
     "canvas": "ok"
+  },
+  "capabilities": {
+    "ai": { "configured": false },
+    "speech": { "configured": false }
   },
   "requestId": "7f0c2f6e-2f1b-4d7b-8e3a-2f6c1a9b4d21"
 }
@@ -285,7 +313,7 @@ API contract.
 | Characters per section | 12,000 |
 | Server extraction timeout | 25 seconds |
 | Concurrent file extractions per process | 2 active, 8 waiting; excess requests return `SERVER_BUSY` |
-| Rate limit | 30 requests per 10 minutes per client |
+| Rate limit | 30 extraction/feedback requests per 10 minutes per client; 120 speech requests per 10 minutes in a separate bucket |
 
 The rate limiter is in-memory and per process by default. Set
 `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to use a shared

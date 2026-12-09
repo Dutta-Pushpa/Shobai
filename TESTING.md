@@ -74,10 +74,10 @@ through `playwright-core` 1.65.1; accessibility scans used `axe-core` 4.14.1.
 |---|---|---|
 | `npm run lint` | Pass | ESLint, all source and test files |
 | `npm run typecheck` | Pass | `next typegen` + `tsc --noEmit` |
-| `npm test` | Pass | 20 files, 119 tests |
+| `npm test` | Pass | 25 files, 158 tests with a local server; 152 pass and 6 live deployment checks skip without one |
 | `npm run build` | Pass | Production build, all routes including `/communication`, `/privacy`, `/api/health`, and Proxy |
-| `npm run test:api` | Pass | 34 live endpoint checks against `next start`, including health, headers, origin rejection, malformed/oversized speech (speech was unconfigured) |
-| `npm run test:ui` | Pass | 60 browser checks: keyboard, focus outline, upload, modes, server/browser audio, preferences, communication cards, privacy, 320 px reflow, 200% text, WCAG text spacing, forced colors, reduced motion, mocked AI/server-speech UI, axe |
+| `npm run test:api` | Pass | 39 live endpoint checks against `next start`, including health capability reporting, AI availability, headers, origin rejection, malformed/oversized speech (speech was unconfigured) |
+| `npm run test:ui` | Pass | 74 browser checks: keyboard, focus outline, upload, modes, server/browser audio, AI availability, preferences, communication cards, privacy, 320 px reflow, 200% text, WCAG text spacing, forced colors, reduced motion, mocked AI/server-speech UI, axe |
 | `npm run eval:live` | Pass (skipped) | Harness ran against `next start`; AI and speech were unconfigured, so no provider call or audio was produced |
 | `npm audit` | Pass | 0 vulnerabilities after updating transitive `cross-spawn` to 7.1.2 and `minimatch` to 11.0.10 |
 | Basic-auth local production check | Pass | `/api/health` 200 without credentials; `/reader` 401 without and 200 with valid credentials; one-variable misconfiguration 503 |

@@ -45,6 +45,7 @@ Browser reader/settings
   → text split | PDF page extraction | scanned-page rendering + Tesseract OCR
   → build ProcessedDocument with source references and warnings
   → runtime-validate with zod
+  → client checks GET /api/ai before showing the opt-in
   → if adapt=true and a server-side provider is configured:
       bounded prompt → provider → strict schema validation → merge generated fields
   → return source + optional adaptations + truthful report (no persistence)
@@ -71,9 +72,9 @@ never replaces the source.
 ## Module boundaries
 
 - `proxy.ts`: optional whole-app basic auth with a health-endpoint bypass.
-- `app/`: routes, page composition, and the `POST /api/extract`, `/api/speech`,
-  and `/api/health` route handlers. `/communication` and `/privacy` are static
-  client/server pages.
+- `app/`: routes, page composition, and the `POST /api/extract`, `GET /api/ai`,
+  `/api/speech`, and `/api/health` route handlers. `/communication` and `/privacy`
+  are static client/server pages.
 - `components/`: accessible UI for input, preferences, source views, communication
   cards, and server/browser speech.
 - `lib/api/`: request parsing, error mapping, and response construction.

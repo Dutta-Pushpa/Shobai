@@ -69,7 +69,7 @@ Ship one complete, reliable upload-to-adaptive-output flow before secondary modu
 - [x] Handle unsupported, malformed, empty, oversized, encrypted, and timeout cases.
   - Automated tests cover the listed cases; a stalled extraction is mapped to `TIMEOUT`, though a live OCR timeout was not run.
 - [x] Add extraction fixtures and tests.
-  - Synthetic fixtures and 119 unit/integration tests. See [tests/fixtures/README.md](tests/fixtures/README.md).
+  - Synthetic fixtures and 152 unit/integration tests. See [tests/fixtures/README.md](tests/fixtures/README.md).
 
 **Exit:** test inputs yield usable extraction or actionable safe errors.
 **Verified (27 Nov 2026):** 19 live API checks and 34 browser checks passed; scanned PDF pages are OCR'd with explicit partial/uncertainty labels; blank scans return an actionable error.
@@ -155,7 +155,7 @@ remains open, so no Bangla TTS quality claim is made.
   - The 5 Dec 2026 browser audit covers visible keyboard focus, 200% text, WCAG
     text spacing, 320 CSS-pixel reflow, forced colors, reduced motion, mobile
     touch targets, communication cards, the privacy notice, axe scans, and console
-    errors. All 60 checks pass. See [ACCESSIBILITY_AUDIT.md](ACCESSIBILITY_AUDIT.md).
+    errors. All 74 checks pass. See [ACCESSIBILITY_AUDIT.md](ACCESSIBILITY_AUDIT.md).
 - [ ] Test keyboard-only and at least one real screen reader on core journeys.
   - Keyboard-only flow is exercised by automation. No NVDA/JAWS/TalkBack/VoiceOver
     session has been recorded, so this remains open.

@@ -1,6 +1,6 @@
 # Accessibility Audit — Shobai
 
-**Status (5 Dec 2026):** Automated keyboard/reflow/axe checks pass for the reader,
+**Status (9 Dec 2026):** Automated keyboard/reflow/axe checks pass for the reader,
 communication cards, privacy notice, settings, and home. No manual screen-reader,
 physical-device, or formal WCAG audit has been completed. This document records
 evidence and the remaining manual checks; it is not a certification.
@@ -13,6 +13,8 @@ evidence and the remaining manual checks; it is not a certification.
   privacy notice.
 - Keyboard skip link, focus transfer, keyboard submission, error focus, tab
   arrow-key navigation, and visible focus outline.
+- Unique document titles on `/reader` and `/settings`, plus the AI-availability
+  status shown before the reader opt-in.
 - 200% text size, WCAG text-spacing override, 320 CSS-pixel reflow, forced-colors
   emulation, reduced-motion emulation, and 44 px mobile controls.
 - axe-core WCAG 2.0/2.1 A/AA scans on the tested states.
@@ -20,11 +22,11 @@ evidence and the remaining manual checks; it is not a certification.
 
 ## Recorded automated result
 
-Run on 5 Dec 2026 with the production build:
+Run on 9 Dec 2026 against a production build (`npm run build` then `npm run start`):
 
 | Check | Result |
 |---|---|
-| `npm run test:ui` | 60 checks passed |
+| `npm run test:ui` | 74 checks passed |
 | axe serious/critical violations | None found on tested states |
 | Horizontal overflow at 200% text | None found |
 | Horizontal overflow at 320 CSS px | None found |
@@ -62,7 +64,9 @@ automated accessibility-tree check.
    the skip link works.
 3. Navigate the form by headings, labels, and form fields. Confirm the language
    choices, title field, file upload control, AI opt-in, and submit button have
-   understandable names and states.
+   understandable names and states. Confirm the AI-availability message is read
+   before the opt-in and that the checkbox is disabled when the deployment has no
+   provider configured.
 4. Submit empty content. Confirm the alert is announced and focus moves to it.
 5. Submit a short English passage and a short Bangla passage. Confirm the result
    heading is announced and source text/references are distinguishable.
@@ -113,6 +117,12 @@ mobile reflow. Record the device and OS version.
 
 - Automated checks found no serious/critical axe violations, no horizontal
   overflow in the tested states, and no console errors.
+- The reader now states AI availability before opt-in, and `/reader` and
+  `/settings` have unique page titles.
+- The current build accepts text, PDF, and image input only. It does not provide
+  audio/video transcription, captions, or sign-language translation, so it does
+  not yet serve Deaf or hard-of-hearing users who need speech-only content
+  converted to text. The Audio-first view is an output mode for extracted text.
 - No critical automated blocker has been identified.
 - Manual screen-reader, physical-device, live-voice, and formal conformance
   checks remain open. The absence of an automated finding is not evidence that

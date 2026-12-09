@@ -10,7 +10,7 @@ they are checked in the target environment.
 
 - Node.js 20.9 or newer; verified locally on Node.js 24.13.0.
 - Next.js 16 App Router with a Node.js runtime for `POST /api/extract`,
-  `POST /api/speech`, and `GET /api/health`.
+  `GET /api/ai`, `POST /api/speech`, and `GET /api/health`.
 - No database, object store, or document persistence is required.
 - `GET /api/health` is intentionally available without optional basic auth so a
   platform health check can use it.

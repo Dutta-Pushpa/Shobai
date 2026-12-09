@@ -53,7 +53,7 @@ output clearly.
 - [ ] Rehearse the communication-card add/delete flow and confirm whether the
       demo browser has a Bangla voice. If it does not, show the card and the
       missing-voice message instead of pretending audio works.
-- [ ] Keep the demo under the rate limit (30 requests per 10 minutes).
+- [ ] Keep the demo under the extraction rate limit (30 requests per 10 minutes); server speech has a separate 120-request bucket.
 
 ## Storyboard and narration
 

@@ -23,12 +23,12 @@ Do not overstate. Only features with passing automated tests may be listed as "w
 
 | Capability | Status | Evidence |
 |------------|--------|----------|
-| Pasted text extraction | Working | `npm test` (119 tests) |
+| Pasted text extraction | Working | `npm test` (152 tests) |
 | Text-layer PDF extraction with `page:N` references | Working | `tests/integration/pdf.test.ts` |
 | Scanned-PDF OCR (up to 10 pages), partial status | Working, synthetic + one real English scan | `tests/integration/pdf.test.ts` |
 | PNG/JPEG OCR (English/Bangla), `partial` label | Working, synthetic fixtures | `tests/integration/image.test.ts` |
 | Unsupported/corrupt/encrypted/oversized errors | Working | `tests/unit/upload.test.ts`, `tests/integration/api.test.ts` |
-| Source / Reading / Cards / Audio-first views | Working | `npm run test:ui` (60 browser checks) |
+| Source / Reading / Cards / Audio-first views | Working | `npm run test:ui` (74 browser checks) |
 | Optional AI text adaptation (opt-in, provider-gated) | Implemented, not live-quality-validated | `tests/unit/adapt.test.ts`, `tests/unit/ai-provider.test.ts` |
 | Optional server speech (Azure adapter) | Implemented, not live-voice-validated | `tests/integration/speech-api.test.ts` |
 | Browser speech fallback, no autoplay | Working | Browser smoke test |

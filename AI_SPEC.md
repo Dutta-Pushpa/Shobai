@@ -59,9 +59,10 @@ number present in the source.
 
 The adaptation result is reported as `disabled`, `not_configured`, `complete`,
 `partial`, or `failed`, with provider/model labels and warnings. Generated fields are
-labelled separately from the source in the Reading and Cards views. Live quality,
-latency, cost, and retention terms remain unverified until a provider is chosen
-and evaluated.
+labelled separately from the source in the Reading and Cards views. `GET /api/ai`
+reports non-secret availability before opt-in; the reader disables the checkbox
+when no provider is configured. Live quality, latency, cost, and retention terms
+remain unverified until a provider is chosen and evaluated.
 
 ## Implemented speech adapter
 

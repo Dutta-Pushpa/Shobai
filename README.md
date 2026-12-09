@@ -2,9 +2,9 @@
 
 **One world. Different ways to access it.**
 
-Shobai is an adaptive accessibility web application that turns supported digital content into alternative presentations chosen by each person. A user pastes text or uploads a supported PDF or image; Shobai extracts the content in memory, keeps the original source text and page/section references visible, separates any optional AI-generated adaptation from source facts, and clearly reports what it could not read.
+Shobai is a source-first accessibility web application that turns supported digital content into alternative presentations chosen by each person. A user pastes text or uploads a supported PDF or image; Shobai extracts the content in memory, keeps the original source text and page/section references visible, separates any optional AI-generated adaptation from source facts, and clearly reports what it could not read.
 
-Every extraction, warning, and optional adaptation follows strict runtime validation. The app requires no user accounts, stores no submitted documents on the server, and keeps preferences and communication cards in the user's browser.
+Every extraction, warning, and optional adaptation follows strict runtime validation. The app requires no user accounts, stores no submitted documents on the server, and keeps preferences and communication cards in the user's browser. The current build accepts text, PDF, and image input only. It does not accept audio or video and does not provide speech-to-text, captions, or sign-language translation; AI adaptation and server speech are optional adapters that remain off unless the deployment configures them.
 
 New here? Read [What it does](#what-it-does) and [Key concepts](#key-concepts) first.
 Setting it up? Jump to [Quick start](#quick-start).
@@ -108,6 +108,7 @@ Every processed document can be switched in `/reader` across four keyboard-acces
 ### 3. Opt-in, validated AI text adaptation
 
 - Controlled by an off-by-default `"Generate AI adaptations"` checkbox in `/reader` (`adapt: true`) and server-only `AI_*` environment variables.
+- `GET /api/ai` reports non-secret availability before opt-in; the reader disables the checkbox and explains source-only mode when no provider is configured.
 - Sends **only** extracted text (never uploaded files or OCR images), bounded to 40,000 characters and 100 sections with an 18-second provider timeout.
 - Prompts treat document content strictly as untrusted data and use no tools.
 - Validates responses against strict `zod` schemas, rejects unknown fields, merges only into matching section IDs, and flags dropped source numbers, measurements/units, dates/times, negation, and safety-critical terms in `uncertainties` across `simpleText`, `keyPoints`, and `definitions`.
@@ -212,7 +213,7 @@ All uploaded documents, extracted text, and AI responses are treated as **untrus
 | OCR | `tesseract.js`, `@tesseract.js-data/eng`, `@tesseract.js-data/ben` | Local server-side English and Bangla OCR without cloud OCR |
 | Optional AI adaptation | OpenAI-compatible Chat Completions HTTP adapter | Server-only opt-in simplification, key points, and definitions |
 | Optional server speech | Azure Speech REST adapter | Server-only per-section `audio/mpeg` synthesis with escaped SSML |
-| Rate limiting | In-memory buckets + optional Upstash Redis REST | Per-client sliding/window limits (30 requests per 10 minutes) |
+| Rate limiting | In-memory buckets + optional Upstash Redis REST | Per-client fixed-window limits (30 extraction/feedback requests; 120 speech requests per 10 minutes) |
 | Testing & QA | `vitest`, `playwright-core`, `axe-core`, ESLint, `tsc` | Unit/integration suites, headless browser/a11y checks, and live API checks |
 
 ## Project structure
@@ -314,7 +315,7 @@ npm run start
 
 ### 5. Verify the installation
 
-1. Visit `http://localhost:3000/api/health` and confirm `{ "ok": true, "service": "shobai", "status": "healthy" }` plus `checks.pdf`, `checks.ocr`, and `checks.canvas` set to `"ok"`.
+1. Visit `http://localhost:3000/api/health` and confirm `{ "ok": true, "service": "shobai", "status": "healthy" }` plus `checks.pdf`, `checks.ocr`, and `checks.canvas` set to `"ok"` and `capabilities.ai` / `capabilities.speech` present.
 2. Open `/reader`, paste Bangla or English text (or upload a PDF/PNG/JPEG), and verify extraction and switching among **Source**, **Reading**, **Cards**, and **Audio-first**.
 3. Open `/settings`, toggle preferences (e.g., **Larger text** or **High contrast**), and confirm they persist across reloads.
 4. Open `/communication`, filter preset cards, add a custom card, and confirm read-aloud uses browser speech only after clicking Play.
@@ -379,10 +380,11 @@ Full request/response schemas, limits, and error codes are documented in [API.md
 | Method | Endpoint | Description |
 |---|---|---|
 | `POST` | `/api/extract` | Accepts JSON (`kind: "text"`) or `multipart/form-data` (`file`), extracts source content, optionally runs AI adaptation (`adapt: true`), and returns a runtime-validated `ProcessedDocument`. |
+| `GET` | `/api/ai` | Reports non-secret AI adaptation capability (`configured`, `provider`, `model`). |
 | `GET` | `/api/speech` | Reports non-secret server speech capability (`configured`, `provider`, `voices`). |
 | `POST` | `/api/speech` | Synthesizes one bounded section chunk (up to 4,000 chars) via Azure Speech and returns `audio/mpeg` directly without storage. |
 | `POST` | `/api/feedback` | Accepts bounded optional clarity feedback and reports `stored` as `webhook`, `aggregate`, or `none`; never accepts document text. |
-| `GET` | `/api/health` | Returns bounded readiness JSON (`ok`, `service`, `status`, `checks`, `requestId`); bypasses optional basic auth so platform probes work. |
+| `GET` | `/api/health` | Returns bounded readiness JSON (`ok`, `service`, `status`, `checks`, `capabilities`, `requestId`); bypasses optional basic auth so platform probes work. |
 | `POST` | `/api/admin/rate-limit` | Resets in-memory rate-limit buckets. Requires basic auth to be enabled (`503` if disabled) and valid credentials (`401` otherwise). |
 
 ### Processing and safety limits
@@ -397,7 +399,7 @@ Full request/response schemas, limits, and error codes are documented in [API.md
 | Extraction timeout | 25 seconds server-side (`maxDuration = 60`) |
 | AI adaptation bounds | 40,000 source chars; 100 sections; 18-second timeout; max 8 key points & 8 definitions/section |
 | Speech bounds | 4,000 chars/chunk; 64 KB JSON body; 20-second server timeout (30s client); 8 MB max audio |
-| Rate limit | 30 requests per 10 minutes per SHA-256-hashed client key, with separate extraction, speech, and feedback buckets |
+| Rate limit | 30 extraction/feedback requests per 10 minutes per SHA-256-hashed client key; 120 speech requests per 10 minutes in a separate bucket |
 
 ### API guarantees
 
@@ -446,8 +448,8 @@ npm run check-secrets        # Scan code, tests, and public assets for accidenta
 Start a production server first (`npm run build` then `npm run start`), then run:
 
 ```bash
-npm run test:api   # 34 live endpoint, header, origin, and malformed/oversized input checks
-npm run test:ui    # 60 headless Chromium + axe-core checks (keyboard, focus, reflow, zoom, forced colors, reduced motion, AI/TTS UI mocks)
+npm run test:api   # 39 live endpoint, header, origin, capability, and malformed/oversized input checks
+npm run test:ui    # 74 headless Chromium + axe-core checks (keyboard, focus, reflow, zoom, forced colors, reduced motion, AI/TTS UI mocks)
 npm run eval:live  # Opt-in live AI/speech evaluation corpus (add -- --require-live to fail when providers are unconfigured)
 ```
 
@@ -458,7 +460,7 @@ npm run fixtures:generate      # Rebuild synthetic PDF/image test fixtures (uses
 node scripts/record-demo.mjs   # Capture backup demo screenshots and video against a running production server
 ```
 
-Note: In `npm test`, `tests/integration/deployment-smoke.test.ts` runs 5 live checks against `BASE_URL` (default `http://localhost:3000`) and skips them automatically when no server is running. For the full recorded verification matrix, see [TESTING.md](TESTING.md) and [ACCESSIBILITY_AUDIT.md](ACCESSIBILITY_AUDIT.md).
+Note: In `npm test`, `tests/integration/deployment-smoke.test.ts` runs 6 live checks against `SHOBAI_BASE_URL` (default `http://localhost:3000`) and skips them automatically when no server is running. `npm run test:api` and `npm run test:ui` use `BASE_URL`. For the full recorded verification matrix, see [TESTING.md](TESTING.md) and [ACCESSIBILITY_AUDIT.md](ACCESSIBILITY_AUDIT.md).
 
 ## Deployment
 
@@ -486,19 +488,20 @@ Key deployment notes (see [DEPLOYMENT.md](DEPLOYMENT.md) for the full checklist)
 |---|---|
 | Core extraction & OCR | Implemented and tested: pasted text, text-layer PDFs, scanned PDFs (up to 10 pages), and PNG/JPEG images (`eng` and `ben+eng`). |
 | Reader views & preferences | Implemented and tested: Source, Reading, Cards, and Audio-first views plus browser-stored preferences in `/settings`. |
-| Optional AI adaptation | Implemented and unit/integration tested with mocks (`AI_*` env vars). Not quality-validated against a live provider here. |
-| Optional server & browser speech | Azure Speech adapter (`TTS_*` env vars) implemented and tested with mocks; browser speech fallback working without autoplay. Live Bangla voice quality unverified. |
+| Optional AI adaptation | Implemented and unit/integration tested with mocks (`AI_*` env vars). `GET /api/ai` exposes non-secret availability, and the reader disables opt-in when unconfigured. Not quality-validated against a live provider here. |
+| Optional server & browser speech | Azure Speech adapter (`TTS_*` env vars) implemented and tested with mocks; browser speech fallback working without autoplay. Speech has a separate 120-request/10-minute bucket so long read-aloud sessions are less likely to hit the extraction limit. Live Bangla voice quality unverified. |
 | Communication cards | Implemented and tested in `/communication`: preset Bangla/English phrases + up to 40 local custom cards with browser speech. |
 | Privacy & security controls | `/privacy` notice, origin checks, optional basic-auth `proxy.ts`, security headers, secret audit script, and `/api/health` implemented. |
-| Automated accessibility | 60 Playwright + `axe-core` checks pass with 0 serious/critical WCAG violations on tested views; manual screen-reader/device audit remains open. |
+| Automated accessibility | 74 Playwright + `axe-core` checks pass with 0 serious/critical WCAG violations on tested views; manual screen-reader/device audit remains open. |
 | Public deployment | Prepared in [DEPLOYMENT.md](DEPLOYMENT.md) and [SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md); no public deployment URL verified from this checkout. |
 
 ## Known limitations
 
-- **Optional AI & TTS providers:** Both adapters are off by default and have not been evaluated against live vendor accounts for output quality, Bangla voice pronunciation, latency, cost, or data retention terms. AI image descriptions are not implemented.
+- **Optional AI & TTS providers:** Both adapters are off by default and have not been evaluated against live vendor accounts for output quality, Bangla voice pronunciation, latency, cost, or data retention terms. AI image descriptions are not implemented. The app exposes availability through `GET /api/ai` and `GET /api/health`, but this is configuration status, not a quality guarantee.
 - **OCR scope:** Scanned PDF OCR is capped at 10 pages per request (8 MP per rendered page) with a 25-second overall extraction deadline. Expensive file extractions run through a bounded process queue (2 concurrent, 8 waiting) and return `SERVER_BUSY` instead of growing an unbounded queue; the deadline is checked between OCR pages so remaining pages stop promptly. If OCR is unavailable, any text-layer pages already extracted are still returned with a warning. OCR has been tested on synthetic fixtures and one public-domain real English scan; Bangla OCR was tested only on a synthetic image. Handwriting, complex tables, math formulas, and low-quality photos remain untested.
 - **Background worker timing:** The 25-second timeout ends the HTTP response safely, though an active parser or OCR worker may finish in the background.
-- **Rate limiting:** Uses per-process memory by default, a fixed per-window shared key when Upstash is configured, and falls back to per-process buckets if the shared store is unreachable. It relies on a trusted proxy to supply truthful `x-real-ip` / `x-forwarded-for`; a direct client can still spoof those headers if the deployment does not strip them.
+- **Rate limiting:** Uses per-process memory by default, a fixed per-window shared key when Upstash is configured, and falls back to per-process buckets if the shared store is unreachable. Extraction/feedback allow 30 requests per 10 minutes per client; server speech has a separate 120-request/10-minute bucket. It relies on a trusted proxy to supply truthful `x-real-ip` / `x-forwarded-for`; a direct client can still spoof those headers if the deployment does not strip them.
+- **Media scope:** Audio/video transcription, speech-to-text, captions, sign-language translation, and AI image descriptions are not implemented. Deaf and hard-of-hearing users are not served for speech-only input in this build; the Audio-first view is an output mode for extracted text.
 - **Browser speech:** Availability and quality of Bangla/English voices depend on the user's device and browser, and some browser voices may call vendor services outside Shobai's control.
 - **Manual accessibility testing:** Automated `axe-core` and Chromium emulation checks (320 px reflow, 200% zoom, forced colors, reduced motion) pass, but no manual NVDA/JAWS/TalkBack/VoiceOver screen-reader run or physical-device audit has been recorded yet.
 - **Content Security Policy:** Scripts use a per-request nonce with `'strict-dynamic'`; `style-src` still permits `'unsafe-inline'` for Next.js and browser speech UI compatibility. Validate the policy in your deployment if you add third-party scripts.
