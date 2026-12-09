@@ -12,6 +12,15 @@ const axePath = path.join(
   "axe.min.js",
 );
 
+const bundledExecutable = (() => {
+  try {
+    const candidate = chromium.executablePath();
+    return candidate && existsSync(candidate) ? candidate : undefined;
+  } catch {
+    return undefined;
+  }
+})();
+
 const executableCandidates = [
   process.env.CHROME_PATH,
   "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
@@ -20,6 +29,7 @@ const executableCandidates = [
   "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
   "/usr/bin/google-chrome",
   "/usr/bin/chromium",
+  bundledExecutable,
 ].filter(Boolean);
 
 const executablePath = executableCandidates.find((candidate) =>
@@ -220,10 +230,15 @@ async function main() {
   await page.getByRole("button", { name: "Rate clarity" }).click();
   await page.getByRole("radio", { name: /5 — Very clear/ }).check();
   await page.getByRole("button", { name: "Submit feedback" }).click();
-  await page.getByText("Thank you. Your anonymous clarity feedback was recorded.").waitFor();
+  await page.getByText(/Thank you\./).waitFor();
+  const feedbackStatus = (await page
+    .locator(".feedback-panel .status-region")
+    .textContent()) ?? "";
   check(
-    "clarity feedback submits without error",
-    await page.getByText("Thank you. Your anonymous clarity feedback was recorded.").isVisible(),
+    "clarity feedback submits and reports its storage outcome",
+    feedbackStatus.includes("Thank you.") &&
+      !feedbackStatus.includes("was recorded"),
+    feedbackStatus,
   );
 
   await page.evaluate(() => {
@@ -394,10 +409,18 @@ async function main() {
     "interface language toggle translates landing page to Bangla",
     await page.getByRole("heading", { name: "একই পৃথিবী। প্রবেশের ভিন্ন ভিন্ন পথ।" }).isVisible(),
   );
+  check(
+    "root language follows the interface language, not content language",
+    (await page.evaluate(() => document.documentElement.lang)) === "bn",
+  );
   await page.getByRole("button", { name: /ইন্টারফেসের ভাষা/ }).click();
   check(
     "interface language toggle restores English",
     await page.getByRole("heading", { name: "One world. Different ways to access it." }).isVisible(),
+  );
+  check(
+    "root language returns to English with the interface",
+    (await page.evaluate(() => document.documentElement.lang)) === "en",
   );
 
   await page.goto(`${BASE_URL}/communication`, { waitUntil: "networkidle" });
@@ -449,6 +472,14 @@ async function main() {
   check(
     "communication card show-large dialog opens",
     await page.getByRole("dialog").isVisible(),
+  );
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).focus();
+  await page.keyboard.press("Tab");
+  check(
+    "communication card dialog keeps keyboard focus inside",
+    await page.evaluate(() =>
+      Boolean(document.activeElement?.closest('[role="dialog"]')),
+    ),
   );
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await persistedCard.getByRole("button", { name: "Delete" }).click();

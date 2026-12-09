@@ -22,12 +22,18 @@ async function isServerAvailable(): Promise<boolean> {
   }
 }
 
+async function ensureServer(ctx: { skip: () => void }): Promise<boolean> {
+  if (await isServerAvailable()) return true;
+  if (process.env.REQUIRE_DEPLOYMENT_SMOKE === "1") {
+    throw new Error(`Deployment smoke tests require a server at ${BASE_URL}.`);
+  }
+  ctx.skip();
+  return false;
+}
+
 describe("Deployment smoke tests", () => {
-  it("GET /api/health is public and returns bounded status", async () => {
-    if (!(await isServerAvailable())) {
-      console.log("Skipping: no server available at", BASE_URL);
-      return;
-    }
+  it("GET /api/health is public and returns bounded status", async (ctx) => {
+    if (!(await ensureServer(ctx))) return;
     const response = await fetchJson("/api/health");
     expect(response.status).toBe(200);
     const payload = (await response.json()) as {
@@ -45,11 +51,8 @@ describe("Deployment smoke tests", () => {
     expect(response.headers.get("x-request-id")).toBeTruthy();
   });
 
-  it("POST /api/extract extracts pasted text in a clean session", async () => {
-    if (!(await isServerAvailable())) {
-      console.log("Skipping: no server available at", BASE_URL);
-      return;
-    }
+  it("POST /api/extract extracts pasted text in a clean session", async (ctx) => {
+    if (!(await ensureServer(ctx))) return;
     const response = await fetchJson("/api/extract", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -66,11 +69,8 @@ describe("Deployment smoke tests", () => {
     expect(response.headers.get("x-request-id")).toBe(payload.requestId);
   });
 
-  it("POST /api/extract rejects cross-site browser origin", async () => {
-    if (!(await isServerAvailable())) {
-      console.log("Skipping: no server available at", BASE_URL);
-      return;
-    }
+  it("POST /api/extract rejects cross-site browser origin", async (ctx) => {
+    if (!(await ensureServer(ctx))) return;
     const response = await fetchJson("/api/extract", {
       method: "POST",
       headers: {
@@ -89,11 +89,8 @@ describe("Deployment smoke tests", () => {
     expect(payload.error.code).toBe("FORBIDDEN_ORIGIN");
   });
 
-  it("GET /api/speech reports configured status without leaking secrets", async () => {
-    if (!(await isServerAvailable())) {
-      console.log("Skipping: no server available at", BASE_URL);
-      return;
-    }
+  it("GET /api/speech reports configured status without leaking secrets", async (ctx) => {
+    if (!(await ensureServer(ctx))) return;
     const response = await fetchJson("/api/speech");
     expect(response.status).toBe(200);
     const payload = (await response.json()) as {
@@ -108,17 +105,18 @@ describe("Deployment smoke tests", () => {
     expect(body).not.toMatch(/TTS_API_KEY|AI_API_KEY|secret|password/i);
   });
 
-  it("security headers are present on all responses", async () => {
-    if (!(await isServerAvailable())) {
-      console.log("Skipping: no server available at", BASE_URL);
-      return;
+  it("security headers are present on all responses", async (ctx) => {
+    if (!(await ensureServer(ctx))) return;
+    for (const path of ["/api/health", "/"]) {
+      const response = await fetchJson(path);
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      if (path === "/api/health") {
+        expect(response.headers.get("cache-control")).toContain("no-store");
+      }
+      const csp = response.headers.get("content-security-policy");
+      expect(csp).toBeTruthy();
+      expect(csp).toContain("frame-ancestors 'none'");
+      expect(csp).toContain("object-src 'none'");
     }
-    const response = await fetchJson("/api/health");
-    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(response.headers.get("cache-control")).toContain("no-store");
-    const csp = response.headers.get("content-security-policy");
-    expect(csp).toBeTruthy();
-    expect(csp).toContain("frame-ancestors 'none'");
-    expect(csp).toContain("object-src 'none'");
   });
 });
