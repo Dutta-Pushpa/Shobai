@@ -216,7 +216,7 @@ export function SettingsForm() {
           <legend>{t("Available in later phases")}</legend>
           <p className="field-hint" id="later-features-note">
             {t(
-              "These controls are disabled because AI image descriptions and editable synchronized captions are not implemented. Server speech is optional; browser speech is available when the device has a matching voice.",
+              "These controls are disabled because AI image descriptions, audio/video transcription, and editable synchronized captions are not implemented. Server speech is optional; browser speech is available when the device has a matching voice.",
             )}
           </p>
           <div className="stack">
@@ -229,6 +229,20 @@ export function SettingsForm() {
                 </span>
                 <span className="choice-description">
                   {t("Requires the AI description phase. Not available.")}
+                </span>
+              </span>
+            </label>
+            <label className="choice choice-block choice-disabled">
+              <input type="checkbox" checked={false} readOnly disabled />
+              <span>
+                <strong>{t("Audio/video transcription")}</strong>{" "}
+                <span className="status-chip-muted">
+                  {t("Not implemented")}
+                </span>
+                <span className="choice-description">
+                  {t(
+                    "Speech-to-text, voice input, and captions for audio or video are not implemented. Use pasted text, PDF, or image input.",
+                  )}
                 </span>
               </span>
             </label>

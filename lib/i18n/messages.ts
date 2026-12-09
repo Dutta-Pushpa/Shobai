@@ -67,6 +67,11 @@ export const BN_STRINGS: Record<string, string> = {
   "Available in later phases": "পরবর্তী পর্যায়ে পাওয়া যাবে",
   "These controls are disabled because AI image descriptions and editable synchronized captions are not implemented. Server speech is optional; browser speech is available when the device has a matching voice.":
     "এই নিয়ন্ত্রণগুলো নিষ্ক্রিয় কারণ AI ছবির বর্ণনা ও সম্পাদনযোগ্য সিঙ্ক্রোনাইজড ক্যাপশন এখনো যুক্ত হয়নি। সার্ভার স্পিচ ঐচ্ছিক; ডিভাইসে উপযুক্ত ভয়েস থাকলে ব্রাউজার স্পিচ পাওয়া যায়।",
+  "These controls are disabled because AI image descriptions, audio/video transcription, and editable synchronized captions are not implemented. Server speech is optional; browser speech is available when the device has a matching voice.":
+    "এই নিয়ন্ত্রণগুলো নিষ্ক্রিয় কারণ AI ছবির বর্ণনা, অডিও/ভিডিও ট্রান্সক্রিপশন এবং সম্পাদনযোগ্য সিঙ্ক্রোনাইজড ক্যাপশন এখনো যুক্ত হয়নি। সার্ভার স্পিচ ঐচ্ছিক; ডিভাইসে উপযুক্ত ভয়েস থাকলে ব্রাউজার স্পিচ পাওয়া যায়।",
+  "Audio/video transcription": "অডিও/ভিডিও ট্রান্সক্রিপশন",
+  "Speech-to-text, voice input, and captions for audio or video are not implemented. Use pasted text, PDF, or image input.":
+    "স্পিচ-টু-টেক্সট, ভয়েস ইনপুট এবং অডিও বা ভিডিওর ক্যাপশন এখনো যুক্ত হয়নি। পেস্ট করা টেক্সট, PDF বা ছবি ইনপুট ব্যবহার করুন।",
   "Image descriptions": "ছবির বর্ণনা",
   "Not implemented": "এখনো যুক্ত হয়নি",
   "Requires the AI description phase. Not available.":
@@ -87,6 +92,8 @@ export const BN_STRINGS: Record<string, string> = {
   "Adaptive reader": "অভিযোজিত রিডার",
   "Provide pasted text, a text-layer PDF, or a PNG/JPEG image. This build extracts the source, keeps page and section references, and reports what it could not read. Reading and Cards can use an opt-in AI adaptation when configured; audio uses a configured server voice or the browser. AI image descriptions are not implemented.":
     "পেস্ট করা টেক্সট, টেক্সট-লেয়ার PDF বা PNG/JPEG ছবি দিন। এই বিল্ড উৎস বের করে, পৃষ্ঠা ও অংশের রেফারেন্স রাখে এবং যা পড়তে পারেনি তা জানায়। কনফিগার থাকলে Reading ও Cards ঐচ্ছিক AI রূপান্তর ব্যবহার করতে পারে; অডিও কনফিগার করা সার্ভার ভয়েস বা ব্রাউজার ব্যবহার করে। AI ছবির বর্ণনা এখনো যুক্ত হয়নি।",
+  "Provide pasted text, a text-layer PDF, or a PNG/JPEG image. This build accepts text, PDF, and image input only; it does not transcribe audio or video, generate captions, or translate sign language. It extracts the source, keeps page and section references, and reports what it could not read. Reading and Cards can use an opt-in AI adaptation when configured; audio uses a configured server voice or the browser.":
+    "পেস্ট করা টেক্সট, টেক্সট-লেয়ার PDF বা PNG/JPEG ছবি দিন। এই বিল্ড শুধু টেক্সট, PDF ও ছবি ইনপুট নেয়; অডিও বা ভিডিও ট্রান্সক্রাইব করে না, ক্যাপশন তৈরি করে না, বা সাইন ল্যাঙ্গুয়েজ অনুবাদ করে না। এটি উৎস বের করে, পৃষ্ঠা ও অংশের রেফারেন্স রাখে এবং যা পড়তে পারেনি তা জানায়। কনফিগার থাকলে Reading ও Cards ঐচ্ছিক AI রূপান্তর ব্যবহার করতে পারে; অডিও কনফিগার করা সার্ভার ভয়েস বা ব্রাউজার ব্যবহার করে।",
   "Provide content": "বিষয়বস্তু দিন",
   "Paste text or choose a supported file. Extraction happens on the server; nothing is saved after the response.":
     "টেক্সট পেস্ট করুন বা সমর্থিত ফাইল বেছে নিন। এক্সট্র্যাকশন সার্ভারে হয়; উত্তর দেওয়ার পর কিছুই সংরক্ষিত হয় না।",
@@ -114,6 +121,14 @@ export const BN_STRINGS: Record<string, string> = {
   "Remove file": "ফাইল সরান",
   "Title (optional)": "শিরোনাম (ঐচ্ছিক)",
   "Generate AI adaptations": "AI রূপান্তর তৈরি করুন",
+  "Checking whether AI adaptation is available…":
+    "AI রূপান্তর পাওয়া যায় কি না দেখা হচ্ছে…",
+  "AI adaptation is available from {provider}. Extracted text is sent only if you enable it.":
+    "AI রূপান্তর {provider} থেকে পাওয়া যায়। আপনি চালু করলেই কেবল এক্সট্র্যাক্ট করা টেক্সট পাঠানো হয়।",
+  "AI adaptation is not available because this deployment has no AI provider configured. Source-only views remain available.":
+    "এই ডিপ্লয়মেন্টে কোনো AI প্রোভাইডার কনফিগার না থাকায় AI রূপান্তর পাওয়া যাচ্ছে না। শুধু উৎস-ভিত্তিক ভিউ পাওয়া যাবে।",
+  "AI availability could not be checked. You can still extract source-only; if AI is unavailable, the server will report that after you opt in.":
+    "AI রূপান্তরের সুবিধা যাচাই করা যায়নি। আপনি শুধু উৎস বের করতে পারেন; AI না থাকলে চালু করার পর সার্ভার তা জানাবে।",
   "If an AI provider is configured, extracted text is sent to that server-side provider to create simplified text, key points, and definitions. Leave this off for source-only views.":
     "AI প্রোভাইডার কনফিগার থাকলে তৈরি সরলীকৃত টেক্সট, মূল পয়েন্ট ও সংজ্ঞার জন্য এক্সট্র্যাক্ট করা টেক্সট সেই সার্ভার-সাইড প্রোভাইডারে পাঠানো হয়। শুধু উৎস দেখতে চাইলে এটি বন্ধ রাখুন।",
   "Privacy: extraction happens in memory for this request and is not stored by Shobai. If you enable AI adaptations, the extracted text is sent to the configured provider, whose retention and processing terms apply. Do not upload sensitive documents. No account is required.":
@@ -334,9 +349,9 @@ export const UI_MESSAGES: Record<UiLanguage, UiMessages> = {
       eyebrow: "Accessibility, shaped around you",
       title: "One world. Different ways to access it.",
       lede: "Shobai (সবাই) turns supported text, PDFs, and images into alternative presentations chosen by you—while keeping the original source visible and never hiding limits.",
-      statusTitle: "Extraction, adaptive views, and local cards are ready",
+      statusTitle: "Extraction, source-first views, and local cards are ready",
       statusBody:
-        "Paste text, upload a text-layer or scanned PDF (up to 10 OCR'd pages), or upload a PNG/JPEG image. Inspect Source, Reading, Cards, and Audio-first views, or use local Communication cards. AI image descriptions are not implemented, and live server speech quality has not been validated.",
+        "Paste text, upload a text-layer or scanned PDF (up to 10 OCR'd pages), or upload a PNG/JPEG image. Inspect Source, Reading, Cards, and Audio-first views, or use local Communication cards. AI adaptation and server speech are optional and off unless this deployment configures them. This build does not accept audio or video and does not provide speech-to-text, captions, or sign-language translation. AI image descriptions are not implemented.",
       ctaPrimary: "Extract source text",
       ctaCommunication: "Open communication cards",
       ctaSettings: "Choose preferences",
@@ -375,7 +390,7 @@ export const UI_MESSAGES: Record<UiLanguage, UiMessages> = {
         },
         {
           title: "Show what is missing",
-          body: "AI image descriptions are not implemented. Server speech is optional and has not been validated with a live Bangla voice here. Browser speech depends on installed device voices.",
+          body: "AI image descriptions are not implemented. Server speech is optional and has not been validated with a live Bangla voice here. Browser speech depends on installed device voices. This build also does not accept audio or video, or provide speech-to-text, captions, or sign-language translation.",
           decorative: true,
         },
       ],
@@ -402,9 +417,9 @@ export const UI_MESSAGES: Record<UiLanguage, UiMessages> = {
       eyebrow: "আপনার প্রয়োজন অনুযায়ী প্রবেশযোগ্যতা",
       title: "একই পৃথিবী। প্রবেশের ভিন্ন ভিন্ন পথ।",
       lede: "সবাই (Shobai) লেখা, পিডিএফ এবং ছবিকে আপনার পছন্দের উপস্থাপনায় রূপান্তর করে—মূল উৎস স্পষ্টভাবে আলাদা রেখে এবং সীমাবদ্ধতা না লুকিয়ে।",
-      statusTitle: "টেক্সট এক্সট্র্যাকশন, বিকল্প ভিউ এবং লোকাল কার্ড প্রস্তুত",
+      statusTitle: "টেক্সট এক্সট্র্যাকশন, উৎস-প্রথম ভিউ এবং লোকাল কার্ড প্রস্তুত",
       statusBody:
-        "বাংলা বা ইংরেজি লেখা পেস্ট করুন, পিডিএফ (স্ক্যান করা সর্বোচ্চ ১০ পাতার ওসিআরসহ) বা PNG/JPEG ছবি আপলোড করুন। Source, Reading, Cards ও Audio-first ভিউ ব্যবহার করুন অথবা লোকাল যোগাযোগ কার্ড খুলুন। AI ছবির বর্ণনা এখনো যুক্ত হয়নি এবং লাইভ সার্ভার ভয়েস যাচাইকৃত নয়।",
+        "বাংলা বা ইংরেজি লেখা পেস্ট করুন, পিডিএফ (স্ক্যান করা সর্বোচ্চ ১০ পাতার ওসিআরসহ) বা PNG/JPEG ছবি আপলোড করুন। Source, Reading, Cards ও Audio-first ভিউ ব্যবহার করুন অথবা লোকাল যোগাযোগ কার্ড খুলুন। AI রূপান্তর ও সার্ভার স্পিচ ঐচ্ছিক এবং এই ডিপ্লয়মেন্ট কনফিগার না করলে বন্ধ থাকে। এই বিল্ড অডিও বা ভিডিও নেয় না এবং স্পিচ-টু-টেক্সট, ক্যাপশন বা সাইন-ল্যাঙ্গুয়েজ অনুবাদ দেয় না। AI ছবির বর্ণনা এখনো যুক্ত হয়নি।",
       ctaPrimary: "উৎস টেক্সট বের করুন",
       ctaCommunication: "যোগাযোগ কার্ড খুলুন",
       ctaSettings: "পছন্দ নির্ধারণ করুন",
@@ -443,7 +458,7 @@ export const UI_MESSAGES: Record<UiLanguage, UiMessages> = {
         },
         {
           title: "যা নেই তা পরিষ্কার রাখুন",
-          body: "AI ছবির বর্ণনা এখনো তৈরি হয়নি। সার্ভার স্পিচ ঐচ্ছিক এবং লাইভ বাংলা কণ্ঠ এখানে পরীক্ষিত নয়। ব্রাউজার স্পিচ ডিভাইসের ভয়েসের ওপর নির্ভরশীল।",
+          body: "AI ছবির বর্ণনা এখনো তৈরি হয়নি। সার্ভার স্পিচ ঐচ্ছিক এবং লাইভ বাংলা কণ্ঠ এখানে পরীক্ষিত নয়। ব্রাউজার স্পিচ ডিভাইসের ভয়েসের ওপর নির্ভরশীল। এই বিল্ড অডিও/ভিডিও নেয় না এবং স্পিচ-টু-টেক্সট, ক্যাপশন বা সাইন-ল্যাঙ্গুয়েজ অনুবাদও দেয় না।",
           decorative: true,
         },
       ],

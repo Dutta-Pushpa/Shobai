@@ -85,11 +85,12 @@ function CheckingSpeech({ processed }: { processed: ProcessedDocument }) {
   return (
     <div className="audio-reader">
       <p className="notice" role="note">
-        <strong>Checking speech options.</strong> No audio starts automatically.
+        <strong>Checking speech options.</strong> Looking for a configured
+        server voice and a matching browser voice. No audio starts automatically.
         The transcript below is the extracted source.
       </p>
       <p className="status-region" role="status" aria-live="polite">
-        Checking for a configured server voice…
+        Checking server and browser speech options…
       </p>
       <Transcript
         sections={processed.sections}

@@ -112,6 +112,27 @@ async function main() {
   await page.goto(`${BASE_URL}/reader`, { waitUntil: "networkidle" });
   check("reader page loads", await page.getByRole("heading", { level: 1 }).isVisible());
   check(
+    "reader page has a unique document title",
+    (await page.title()).includes("Adaptive reader"),
+    await page.title(),
+  );
+  await page.waitForFunction(() => {
+    const text = document.querySelector("#ai-availability")?.textContent ?? "";
+    return text.length > 0 && !text.includes("Checking whether");
+  });
+  const aiStatusText = (await page.locator("#ai-availability").textContent()) ?? "";
+  const aiCheckbox = page.getByRole("checkbox", { name: /Generate AI adaptations/ });
+  check(
+    "reader exposes AI availability before opt-in",
+    aiStatusText.trim().length > 0,
+    aiStatusText,
+  );
+  check(
+    "reader disables AI opt-in when no provider is configured",
+    !aiStatusText.includes("not available") || (await aiCheckbox.isDisabled()),
+    aiStatusText,
+  );
+  check(
     "active nav item marks aria-current=page",
     (await page.getByRole("link", { name: "Reader" }).getAttribute("aria-current")) === "page",
   );
@@ -343,6 +364,11 @@ async function main() {
   );
 
   await page.goto(`${BASE_URL}/settings`, { waitUntil: "networkidle" });
+  check(
+    "settings page has a unique document title",
+    (await page.title()).includes("Preferences"),
+    await page.title(),
+  );
   await page.getByRole("checkbox", { name: "Larger text" }).check();
   await page.getByRole("radio", { name: "English" }).check();
   const applied = await page.evaluate(() => ({
@@ -404,6 +430,17 @@ async function main() {
 
   await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
   await runAxe(page, "home");
+  check(
+    "home page states the current input and media scope",
+    (await page
+      .getByText("does not accept audio or video", { exact: false })
+      .first()
+      .isVisible()) &&
+      (await page
+        .getByText("does not provide speech-to-text, captions", { exact: false })
+        .first()
+        .isVisible()),
+  );
   await page.getByRole("button", { name: /Interface language/ }).click();
   check(
     "interface language toggle translates landing page to Bangla",
@@ -550,6 +587,21 @@ async function main() {
       },
     },
   };
+  await adaptedPage.route("**/api/ai", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ok: true,
+        requestId: "request-ai-status",
+        ai: {
+          configured: true,
+          provider: "test-provider",
+          model: "test-model",
+        },
+      }),
+    });
+  });
   await adaptedPage.route("**/api/extract", async (route) => {
     const request = route.request();
     sentAdapt = request.postDataJSON()?.adapt ?? null;

@@ -8,12 +8,14 @@ import {
   INPUT_LIMITS,
   SUPPORTED_FILE_TYPES,
 } from "@/lib/config";
+import type { AiCapability, AiStatusSuccess } from "@/types/ai";
 import type { ExtractResponse } from "@/types/api";
 import type { ProcessedDocument } from "@/types/content";
 import type { ContentLanguage } from "@/types/preferences";
 
 type Status = "idle" | "loading" | "success" | "error";
 type InputMode = "text" | "file";
+type AiStatus = "checking" | "configured" | "not_configured" | "error";
 
 const SAMPLE_PASSAGES: Record<
   ContentLanguage,
@@ -53,6 +55,8 @@ export function ReaderClient() {
   );
   const [title, setTitle] = useState("");
   const [adapt, setAdapt] = useState(false);
+  const [aiStatus, setAiStatus] = useState<AiStatus>("checking");
+  const [aiCapability, setAiCapability] = useState<AiCapability | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
   const [document, setDocument] = useState<ProcessedDocument | null>(null);
@@ -68,6 +72,37 @@ export function ReaderClient() {
       setLanguage(preferences.language);
     }
   }, [hydrated, preferences.language]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    fetch("/api/ai", {
+      signal: controller.signal,
+      cache: "no-store",
+      headers: { accept: "application/json" },
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("AI status unavailable.");
+        return (await response.json()) as AiStatusSuccess;
+      })
+      .then((payload) => {
+        if (!active) return;
+        const capability = payload.ai ?? { configured: false };
+        setAiCapability(capability);
+        setAiStatus(capability.configured ? "configured" : "not_configured");
+        if (!capability.configured) setAdapt(false);
+      })
+      .catch(() => {
+        if (!active || controller.signal.aborted) return;
+        setAiStatus("error");
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (status === "error") errorRef.current?.focus();
@@ -243,6 +278,26 @@ export function ReaderClient() {
       fileInputRef.current.files = transfer.files;
     }
   };
+
+  const aiControlsDisabled =
+    aiStatus === "checking" || aiStatus === "not_configured";
+  const aiStatusMessage =
+    aiStatus === "checking"
+      ? t("Checking whether AI adaptation is available…")
+      : aiStatus === "configured"
+        ? t(
+            "AI adaptation is available from {provider}. Extracted text is sent only if you enable it.",
+          ).replace(
+            "{provider}",
+            aiCapability?.provider ?? "the configured provider",
+          )
+        : aiStatus === "not_configured"
+          ? t(
+              "AI adaptation is not available because this deployment has no AI provider configured. Source-only views remain available.",
+            )
+          : t(
+              "AI availability could not be checked. You can still extract source-only; if AI is unavailable, the server will report that after you opt in.",
+            );
 
   return (
     <div className="reader-layout">
@@ -446,6 +501,8 @@ export function ReaderClient() {
             <input
               type="checkbox"
               checked={adapt}
+              disabled={aiControlsDisabled}
+              aria-describedby="ai-availability"
               onChange={(event) => setAdapt(event.target.checked)}
             />
             <span>
@@ -457,6 +514,14 @@ export function ReaderClient() {
               </span>
             </span>
           </label>
+          <p
+            className={`field-hint ai-availability ai-availability-${aiStatus}`}
+            id="ai-availability"
+            role="status"
+            aria-live="polite"
+          >
+            {aiStatusMessage}
+          </p>
 
           <p className="privacy-note">
             {t(

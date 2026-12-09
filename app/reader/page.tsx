@@ -1,21 +1,12 @@
-"use client";
+import type { Metadata } from "next";
+import { ReaderPageContent } from "./reader-page-content";
 
-import { ReaderClient } from "./reader-client";
-import { usePreferences } from "@/components/preferences-provider";
+export const metadata: Metadata = {
+  title: "Adaptive reader — Shobai",
+  description:
+    "Extract text, PDF, and image content into a source-first reader with accessible views and optional AI adaptation.",
+};
 
 export default function ReaderPage() {
-  const { t } = usePreferences();
-
-  return (
-    <section className="page-shell" aria-labelledby="reader-title">
-      <p className="eyebrow">{t("Reader")}</p>
-      <h1 id="reader-title">{t("Adaptive reader")}</h1>
-      <p className="lede">
-        {t(
-          "Provide pasted text, a text-layer PDF, or a PNG/JPEG image. This build extracts the source, keeps page and section references, and reports what it could not read. Reading and Cards can use an opt-in AI adaptation when configured; audio uses a configured server voice or the browser. AI image descriptions are not implemented.",
-        )}
-      </p>
-      <ReaderClient />
-    </section>
-  );
+  return <ReaderPageContent />;
 }
