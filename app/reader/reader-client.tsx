@@ -44,7 +44,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function ReaderClient() {
-  const { preferences, hydrated } = usePreferences();
+  const { preferences, hydrated, t } = usePreferences();
   const [inputMode, setInputMode] = useState<InputMode>("text");
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -83,13 +83,13 @@ export function ReaderClient() {
       const trimmed = text.trim();
       if (!trimmed) {
         return {
-          title: "No text to extract",
-          message: "Enter or paste some text before extracting.",
+          title: t("No text to extract"),
+          message: t("Enter or paste some text before extracting."),
         };
       }
       if (trimmed.length > INPUT_LIMITS.maxTextChars) {
         return {
-          title: "Text is too long",
+          title: t("Text is too long"),
           message: `The text is longer than the ${INPUT_LIMITS.maxTextChars.toLocaleString(
             "en-US",
           )}-character limit. Shorten it, or split it into smaller parts.`,
@@ -100,19 +100,19 @@ export function ReaderClient() {
 
     if (!file) {
       return {
-        title: "No file selected",
-        message: "Choose a PDF, PNG, or JPEG file first.",
+        title: t("No file selected"),
+        message: t("Choose a PDF, PNG, or JPEG file first."),
       };
     }
     if (file.size === 0) {
       return {
-        title: "The file is empty",
-        message: "Choose a file that contains text, then try again.",
+        title: t("The file is empty"),
+        message: t("Choose a file that contains text, then try again."),
       };
     }
     if (file.size > INPUT_LIMITS.maxFileBytes) {
       return {
-        title: "File is too large",
+        title: t("File is too large"),
         message: `The file is larger than the ${formatBytes(
           INPUT_LIMITS.maxFileBytes,
         )} limit. Choose a smaller file, or paste the important text instead.`,
@@ -123,8 +123,8 @@ export function ReaderClient() {
     const extension = dotIndex >= 0 ? file.name.slice(dotIndex).toLowerCase() : "";
     if (!SUPPORTED_FILE_TYPES.some((type) => type.extension === extension)) {
       return {
-        title: "Unsupported file type",
-        message: "Use a text-layer PDF, PNG, or JPEG file.",
+        title: t("Unsupported file type"),
+        message: t("Use a text-layer PDF, PNG, or JPEG file."),
       };
     }
 
@@ -195,7 +195,9 @@ export function ReaderClient() {
     } catch (error) {
       const aborted = error instanceof DOMException && error.name === "AbortError";
       showError({
-        title: aborted ? "The request timed out" : "The request could not reach the server",
+        title: aborted
+          ? t("The request timed out")
+          : t("The request could not reach the server"),
         message: aborted
           ? "Processing took longer than 45 seconds. Try a smaller file or a shorter passage."
           : "Check your connection and try again.",
@@ -246,20 +248,25 @@ export function ReaderClient() {
     <div className="reader-layout">
       <section className="reader-panel" aria-labelledby="input-title">
         <h2 id="input-title" ref={inputHeadingRef} tabIndex={-1}>
-          Provide content
+          {t("Provide content")}
         </h2>
         <p className="field-hint">
-          Paste text or choose a supported file. Extraction happens on the
-          server; nothing is saved after the response.
+          {t(
+            "Paste text or choose a supported file. Extraction happens on the server; nothing is saved after the response.",
+          )}
         </p>
 
         {preferences.keyboardFirst ? (
           <aside className="notice keyboard-tips" aria-labelledby="keyboard-tips-title">
-            <h3 id="keyboard-tips-title">Keyboard tips</h3>
+            <h3 id="keyboard-tips-title">{t("Keyboard tips")}</h3>
             <ul>
-              <li>Tab moves between controls; Shift+Tab moves backward.</li>
-              <li>Use arrow keys inside a radio group to change the selection.</li>
-              <li>Results appear below the form after extraction finishes.</li>
+              <li>{t("Tab moves between controls; Shift+Tab moves backward.")}</li>
+              <li>
+                {t("Use arrow keys inside a radio group to change the selection.")}
+              </li>
+              <li>
+                {t("Results appear below the form after extraction finishes.")}
+              </li>
             </ul>
           </aside>
         ) : null}
@@ -271,7 +278,7 @@ export function ReaderClient() {
           noValidate
         >
           <fieldset className="form-group">
-            <legend>Input method</legend>
+            <legend>{t("Input method")}</legend>
             <div className="choice-row">
               <label className="choice">
                 <input
@@ -284,7 +291,7 @@ export function ReaderClient() {
                     setFormError(null);
                   }}
                 />
-                <span>Paste text</span>
+                <span>{t("Paste text")}</span>
               </label>
               <label className="choice">
                 <input
@@ -297,7 +304,7 @@ export function ReaderClient() {
                     setFormError(null);
                   }}
                 />
-                <span>Upload a file</span>
+                <span>{t("Upload a file")}</span>
               </label>
             </div>
           </fieldset>
@@ -305,8 +312,12 @@ export function ReaderClient() {
           {inputMode === "text" ? (
             <div className="form-group">
               <div className="label-row">
-                <label htmlFor="source-text">Source text</label>
-                <div className="sample-chips" role="group" aria-label="Sample texts">
+                <label htmlFor="source-text">{t("Source text")}</label>
+                <div
+                  className="sample-chips"
+                  role="group"
+                  aria-label={t("Sample texts")}
+                >
                   {(["en", "bn"] as const).map((sampleLang) => (
                     <button
                       key={sampleLang}
@@ -314,15 +325,18 @@ export function ReaderClient() {
                       className="button button-secondary button-small sample-chip"
                       onClick={() => applySample(sampleLang)}
                     >
-                      {SAMPLE_PASSAGES[sampleLang].label}
+                      {t(SAMPLE_PASSAGES[sampleLang].label)}
                     </button>
                   ))}
                 </div>
               </div>
               <p className="field-hint" id="source-text-hint">
-                Bangla or English, up to{" "}
-                {INPUT_LIMITS.maxTextChars.toLocaleString("en-US")} characters.
-                Headings separated by blank lines are detected.
+                {t(
+                  "Bangla or English, up to {count} characters. Headings separated by blank lines are detected.",
+                ).replace(
+                  "{count}",
+                  INPUT_LIMITS.maxTextChars.toLocaleString("en-US"),
+                )}
               </p>
               <textarea
                 id="source-text"
@@ -337,18 +351,20 @@ export function ReaderClient() {
                 id="source-text-count"
               >
                 {text.length.toLocaleString("en-US")} /{" "}
-                {INPUT_LIMITS.maxTextChars.toLocaleString("en-US")} characters
+                {INPUT_LIMITS.maxTextChars.toLocaleString("en-US")}{" "}
+                {t("characters")}
               </p>
             </div>
           ) : (
             <div className="form-group">
-              <label htmlFor="source-file">Source file</label>
+              <label htmlFor="source-file">{t("Source file")}</label>
               <p className="field-hint" id="source-file-hint">
-                Text-layer PDF up to {INPUT_LIMITS.maxPdfPages} pages, or PNG/JPEG
-                up to {formatBytes(INPUT_LIMITS.maxFileBytes)}. Scanned PDF pages
-                are OCR&apos;d for up to {INPUT_LIMITS.maxOcrPages} pages; images
-                are read by machine OCR. Check the extracted text against the
-                original.
+                {t(
+                  "Text-layer PDF up to {pages} pages, or PNG/JPEG up to {size}. Scanned PDF pages are OCR'd for up to {ocr} pages; images are read by machine OCR. Check the extracted text against the original.",
+                )
+                  .replace("{pages}", String(INPUT_LIMITS.maxPdfPages))
+                  .replace("{size}", formatBytes(INPUT_LIMITS.maxFileBytes))
+                  .replace("{ocr}", String(INPUT_LIMITS.maxOcrPages))}
               </p>
               <div
                 className={`file-dropzone${dragOver ? " is-dragover" : ""}`}
@@ -360,7 +376,9 @@ export function ReaderClient() {
                 onDrop={handleDrop}
               >
                 <p className="dropzone-title">
-                  Drag and drop a PDF, PNG, or JPEG here, or browse from your device
+                  {t(
+                    "Drag and drop a PDF, PNG, or JPEG here, or browse from your device",
+                  )}
                 </p>
                 <input
                   id="source-file"
@@ -374,7 +392,9 @@ export function ReaderClient() {
                 {file ? (
                   <div className="selected-file-bar">
                     <p className="file-meta">
-                      Selected: {file.name} ({formatBytes(file.size)})
+                      {t("Selected: {name} ({size})")
+                        .replace("{name}", file.name)
+                        .replace("{size}", formatBytes(file.size))}
                     </p>
                     <button
                       type="button"
@@ -384,7 +404,7 @@ export function ReaderClient() {
                         if (fileInputRef.current) fileInputRef.current.value = "";
                       }}
                     >
-                      Remove file
+                      {t("Remove file")}
                     </button>
                   </div>
                 ) : null}
@@ -394,7 +414,7 @@ export function ReaderClient() {
 
           <div className="form-row">
             <div className="form-group">
-              <label htmlFor="content-language">Content language</label>
+              <label htmlFor="content-language">{t("Content language")}</label>
               <select
                 id="content-language"
                 name="language"
@@ -409,7 +429,7 @@ export function ReaderClient() {
               </select>
             </div>
             <div className="form-group">
-              <label htmlFor="document-title">Title (optional)</label>
+              <label htmlFor="document-title">{t("Title (optional)")}</label>
               <input
                 id="document-title"
                 name="title"
@@ -429,20 +449,19 @@ export function ReaderClient() {
               onChange={(event) => setAdapt(event.target.checked)}
             />
             <span>
-              <strong>Generate AI adaptations</strong>
+              <strong>{t("Generate AI adaptations")}</strong>
               <span className="choice-description">
-                If an AI provider is configured, extracted text is sent to that
-                server-side provider to create simplified text, key points, and
-                definitions. Leave this off for source-only views.
+                {t(
+                  "If an AI provider is configured, extracted text is sent to that server-side provider to create simplified text, key points, and definitions. Leave this off for source-only views.",
+                )}
               </span>
             </span>
           </label>
 
           <p className="privacy-note">
-            Privacy: extraction happens in memory for this request and is not
-            stored by Shobai. If you enable AI adaptations, the extracted text is
-            sent to the configured provider, whose retention and processing terms
-            apply. Do not upload sensitive documents. No account is required.
+            {t(
+              "Privacy: extraction happens in memory for this request and is not stored by Shobai. If you enable AI adaptations, the extracted text is sent to the configured provider, whose retention and processing terms apply. Do not upload sensitive documents. No account is required.",
+            )}
           </p>
 
           <div className="form-actions">
@@ -451,13 +470,13 @@ export function ReaderClient() {
               className="button button-primary"
               disabled={status === "loading"}
             >
-              {status === "loading" ? "Extracting…" : "Extract source text"}
+              {status === "loading" ? t("Extracting…") : t("Extract source text")}
             </button>
           </div>
           <p className="field-hint">
-            You will see the extracted source, its references, and any warnings.
-            AI-generated adaptations are optional and only run when a provider is
-            configured and you enable them.
+            {t(
+              "You will see the extracted source, its references, and any warnings. AI-generated adaptations are optional and only run when a provider is configured and you enable them.",
+            )}
           </p>
         </form>
 
@@ -466,12 +485,13 @@ export function ReaderClient() {
             <div className="loading-banner">
               <span className="loading-dot" aria-hidden="true" />
               <span>
-                Extracting source text. This can take a few seconds for a file,
-                and longer if AI adaptation is enabled.
+                {t(
+                  "Extracting source text. This can take a few seconds for a file, and longer if AI adaptation is enabled.",
+                )}
               </span>
             </div>
           ) : status === "success" ? (
-            "Extraction complete. The extracted source is shown below."
+            t("Extraction complete. The extracted source is shown below.")
           ) : (
             ""
           )}

@@ -1,5 +1,283 @@
 export type UiLanguage = "en" | "bn";
 
+/**
+ * English-to-Bangla UI strings. Components call `translateUi` with their
+ * English copy so untranslated strings safely fall back to English instead of
+ * rendering a key. This keeps the interface language toggle useful even while
+ * some deep documentation prose remains English-only.
+ */
+export const BN_STRINGS: Record<string, string> = {
+  "Skip to main content": "মূল বিষয়বস্তুতে যান",
+  "characters": "অক্ষর",
+  "Sample texts": "নমুনা টেক্সট",
+  "Extracted source": "এক্সট্র্যাক্ট করা উৎস",
+  "Untitled source": "শিরোনামহীন উৎস",
+  "{count} pages": "{count} পৃষ্ঠা",
+  "Partial extraction": "আংশিক এক্সট্র্যাকশন",
+  "Extraction failed": "এক্সট্র্যাকশন ব্যর্থ হয়েছে",
+  "Processing warnings": "প্রক্রিয়াকরণের সতর্কতা",
+  "Quick reading adjustments": "দ্রুত পড়ার সমন্বয়",
+  "Extra spacing": "বাড়তি ফাঁকা জায়গা",
+  "Content views": "বিষয়বস্তুর ভিউ",
+  "Extracted source text copied.": "এক্সট্র্যাক্ট করা উৎস টেক্সট কপি হয়েছে।",
+  "Could not access clipboard. Select text in the Source tab.":
+    "ক্লিপবোর্ডে প্রবেশ করা যায়নি। উৎস ট্যাবে টেক্সট নির্বাচন করুন।",
+  "Main navigation": "প্রধান নেভিগেশন",
+  "Interface language": "ইন্টারফেসের ভাষা",
+  "Switch to Bangla": "বাংলায় পরিবর্তন করুন",
+  "Switch to English": "ইংরেজিতে পরিবর্তন করুন",
+  "Preferences": "পছন্দসমূহ",
+  "Choose what works for you": "আপনার জন্য যা কাজ করে তা বেছে নিন",
+  "Preferences are optional, combinable, and editable. They describe how you want information presented, not who you are.":
+    "পছন্দসমূহ ঐচ্ছিক, একসাথে ব্যবহারযোগ্য এবং পরিবর্তনযোগ্য। এগুলো আপনি তথ্য কীভাবে দেখতে চান তা বোঝায়, আপনি কে তা নয়।",
+  "Content language": "বিষয়বস্তুর ভাষা",
+  "Used for extraction warnings and generated text when AI adaptation is enabled.":
+    "এক্সট্র্যাকশন সতর্কতা এবং AI রূপান্তর চালু থাকলে তৈরি টেক্সটের জন্য ব্যবহৃত হয়।",
+  "Changes navigation and landing page labels in this browser.":
+    "এই ব্রাউজারে নেভিগেশন ও ল্যান্ডিং পেজের লেবেল পরিবর্তন করে।",
+  "Presentation": "উপস্থাপন",
+  "These options apply immediately and are saved on this device.":
+    "এই অপশনগুলো সাথে সাথে প্রযোজ্য হয় এবং এই ডিভাইসে সংরক্ষিত থাকে।",
+  "Larger text": "বড় টেক্সট",
+  "Increases the base text size across the app.": "অ্যাপজুড়ে মূল টেক্সটের আকার বাড়ায়।",
+  "Increased spacing": "বাড়তি ফাঁকা জায়গা",
+  "Adds line, word, and letter spacing for easier reading.":
+    "পড়া সহজ করতে লাইন, শব্দ ও অক্ষরের মধ্যে ফাঁকা জায়গা বাড়ায়।",
+  "High contrast": "উচ্চ কনট্রাস্ট",
+  "Uses black text, white surfaces, and stronger borders.":
+    "কালো লেখা, সাদা পৃষ্ঠা এবং আরও স্পষ্ট বর্ডার ব্যবহার করে।",
+  "Reduced clutter": "কম বিশৃঙ্খলা",
+  "Hides decorative panels while keeping required information.":
+    "প্রয়োজনীয় তথ্য রেখে অলংকারমূলক প্যানেল লুকায়।",
+  "Keyboard-first hints": "কীবোর্ড-প্রথম সংকেত",
+  "Shows keyboard tips on the reader and strengthens focus rings.":
+    "রিডারে কীবোর্ডের টিপস দেখায় এবং ফোকাস রিং আরও স্পষ্ট করে।",
+  "Default reading mode": "ডিফল্ট পড়ার মোড",
+  "Saved as a default for the reader. AI-generated content appears only when a server provider is configured and you enable AI adaptation on the reader.":
+    "রিডারের ডিফল্ট হিসেবে সংরক্ষিত। সার্ভার প্রোভাইডার কনফিগার থাকলে এবং রিডারে AI রূপান্তর চালু করলে AI-তৈরি বিষয়বস্তু দেখা যায়।",
+  "Simplified Reading": "সরল পাঠ",
+  "Reading view with generated simplification when an AI provider is configured and enabled.":
+    "AI প্রোভাইডার কনফিগার ও চালু থাকলে তৈরি সরলীকরণসহ পাঠ ভিউ।",
+  "Audio-first": "অডিও-প্রথম",
+  "Transcript with a configured server voice, or browser speech when no server voice is available.":
+    "কনফিগার করা সার্ভার ভয়েসসহ ট্রান্সক্রিপ্ট, অথবা সার্ভার ভয়েস না থাকলে ব্রাউজার স্পিচ।",
+  "Visual Learning Cards": "ভিজ্যুয়াল শেখার কার্ড",
+  "Learning cards with generated key points and definitions when AI is enabled.":
+    "AI চালু থাকলে তৈরি মূল পয়েন্ট ও সংজ্ঞাসহ শেখার কার্ড।",
+  "Available in later phases": "পরবর্তী পর্যায়ে পাওয়া যাবে",
+  "These controls are disabled because AI image descriptions and editable synchronized captions are not implemented. Server speech is optional; browser speech is available when the device has a matching voice.":
+    "এই নিয়ন্ত্রণগুলো নিষ্ক্রিয় কারণ AI ছবির বর্ণনা ও সম্পাদনযোগ্য সিঙ্ক্রোনাইজড ক্যাপশন এখনো যুক্ত হয়নি। সার্ভার স্পিচ ঐচ্ছিক; ডিভাইসে উপযুক্ত ভয়েস থাকলে ব্রাউজার স্পিচ পাওয়া যায়।",
+  "Image descriptions": "ছবির বর্ণনা",
+  "Not implemented": "এখনো যুক্ত হয়নি",
+  "Requires the AI description phase. Not available.":
+    "AI বর্ণনা পর্যায় প্রয়োজন। এখন পাওয়া যাচ্ছে না।",
+  "Captions": "ক্যাপশন",
+  "Editable captions and synchronized highlighting are not implemented. The transcript is available now.":
+    "সম্পাদনযোগ্য ক্যাপশন ও সিঙ্ক্রোনাইজড হাইলাইট এখনো যুক্ত হয়নি। ট্রান্সক্রিপ্ট এখন পাওয়া যায়।",
+  "Reset preferences": "পছন্দ রিসেট করুন",
+  "Preferences reset to defaults.": "পছন্দগুলো ডিফল্টে রিসেট হয়েছে।",
+  "Preference updated.": "পছন্দ আপডেট হয়েছে।",
+  "Live readability preview": "সরাসরি পাঠযোগ্যতার প্রিভিউ",
+  "Your typography, spacing, and contrast choices update this sample immediately.":
+    "আপনার টাইপোগ্রাফি, ফাঁকা জায়গা ও কনট্রাস্টের পছন্দ এই নমুনায় সাথে সাথে প্রতিফলিত হয়।",
+  "Preferences are stored in this browser only. Clearing site data removes them.":
+    "পছন্দসমূহ শুধু এই ব্রাউজারে সংরক্ষিত থাকে। সাইট ডেটা মুছলে এগুলোও মুছে যাবে।",
+  "Loading saved preferences…": "সংরক্ষিত পছন্দ লোড হচ্ছে…",
+  "Reader": "রিডার",
+  "Adaptive reader": "অভিযোজিত রিডার",
+  "Provide pasted text, a text-layer PDF, or a PNG/JPEG image. This build extracts the source, keeps page and section references, and reports what it could not read. Reading and Cards can use an opt-in AI adaptation when configured; audio uses a configured server voice or the browser. AI image descriptions are not implemented.":
+    "পেস্ট করা টেক্সট, টেক্সট-লেয়ার PDF বা PNG/JPEG ছবি দিন। এই বিল্ড উৎস বের করে, পৃষ্ঠা ও অংশের রেফারেন্স রাখে এবং যা পড়তে পারেনি তা জানায়। কনফিগার থাকলে Reading ও Cards ঐচ্ছিক AI রূপান্তর ব্যবহার করতে পারে; অডিও কনফিগার করা সার্ভার ভয়েস বা ব্রাউজার ব্যবহার করে। AI ছবির বর্ণনা এখনো যুক্ত হয়নি।",
+  "Provide content": "বিষয়বস্তু দিন",
+  "Paste text or choose a supported file. Extraction happens on the server; nothing is saved after the response.":
+    "টেক্সট পেস্ট করুন বা সমর্থিত ফাইল বেছে নিন। এক্সট্র্যাকশন সার্ভারে হয়; উত্তর দেওয়ার পর কিছুই সংরক্ষিত হয় না।",
+  "Keyboard tips": "কীবোর্ড টিপস",
+  "Tab moves between controls; Shift+Tab moves backward.":
+    "Tab নিয়ন্ত্রণের মধ্যে এগোয়; Shift+Tab পিছনে যায়।",
+  "Use arrow keys inside a radio group to change the selection.":
+    "রেডিও গ্রুপে নির্বাচন বদলাতে তীর চিহ্ন ব্যবহার করুন।",
+  "Results appear below the form after extraction finishes.":
+    "এক্সট্র্যাকশন শেষ হলে ফলাফল ফর্মের নিচে দেখা যাবে।",
+  "Input method": "ইনপুট পদ্ধতি",
+  "Paste text": "টেক্সট পেস্ট করুন",
+  "Upload a file": "ফাইল আপলোড করুন",
+  "Source text": "উৎস টেক্সট",
+  "Try English sample": "ইংরেজি নমুনা দেখুন",
+  "Try Bangla sample": "বাংলা নমুনা দেখুন",
+  "Bangla or English, up to {count} characters. Headings separated by blank lines are detected.":
+    "বাংলা বা ইংরেজি, সর্বোচ্চ {count} অক্ষর। ফাঁকা লাইন দিয়ে আলাদা করা শিরোনাম শনাক্ত করা হয়।",
+  "Source file": "উৎস ফাইল",
+  "Text-layer PDF up to {pages} pages, or PNG/JPEG up to {size}. Scanned PDF pages are OCR'd for up to {ocr} pages; images are read by machine OCR. Check the extracted text against the original.":
+    "সর্বোচ্চ {pages} পৃষ্ঠার টেক্সট-লেয়ার PDF, অথবা সর্বোচ্চ {size} আকারের PNG/JPEG। স্ক্যান করা PDF পৃষ্ঠা সর্বোচ্চ {ocr} পৃষ্ঠা পর্যন্ত OCR করা হয়; ছবি মেশিন OCR দিয়ে পড়া হয়। উৎসের সাথে মিলিয়ে নিন।",
+  "Drag and drop a PDF, PNG, or JPEG here, or browse from your device":
+    "এখানে PDF, PNG বা JPEG টেনে আনুন, অথবা আপনার ডিভাইস থেকে বেছে নিন",
+  "Selected: {name} ({size})": "নির্বাচিত: {name} ({size})",
+  "Remove file": "ফাইল সরান",
+  "Title (optional)": "শিরোনাম (ঐচ্ছিক)",
+  "Generate AI adaptations": "AI রূপান্তর তৈরি করুন",
+  "If an AI provider is configured, extracted text is sent to that server-side provider to create simplified text, key points, and definitions. Leave this off for source-only views.":
+    "AI প্রোভাইডার কনফিগার থাকলে তৈরি সরলীকৃত টেক্সট, মূল পয়েন্ট ও সংজ্ঞার জন্য এক্সট্র্যাক্ট করা টেক্সট সেই সার্ভার-সাইড প্রোভাইডারে পাঠানো হয়। শুধু উৎস দেখতে চাইলে এটি বন্ধ রাখুন।",
+  "Privacy: extraction happens in memory for this request and is not stored by Shobai. If you enable AI adaptations, the extracted text is sent to the configured provider, whose retention and processing terms apply. Do not upload sensitive documents. No account is required.":
+    "গোপনীয়তা: এই অনুরোধের জন্য এক্সট্র্যাকশন মেমোরিতে হয় এবং Shobai তা সংরক্ষণ করে না। AI রূপান্তর চালু করলে এক্সট্র্যাক্ট করা টেক্সট কনফিগার করা প্রোভাইডারে পাঠানো হয়, যার সংরক্ষণ ও প্রক্রিয়াকরণ শর্ত প্রযোজ্য। সংবেদনশীল নথি আপলোড করবেন না। অ্যাকাউন্ট প্রয়োজন নেই।",
+  "Extract source text": "উৎস টেক্সট বের করুন",
+  "Extracting…": "বের করা হচ্ছে…",
+  "You will see the extracted source, its references, and any warnings. AI-generated adaptations are optional and only run when a provider is configured and you enable them.":
+    "আপনি এক্সট্র্যাক্ট করা উৎস, তার রেফারেন্স এবং সতর্কতাগুলো দেখবেন। AI-তৈরি রূপান্তর ঐচ্ছিক এবং প্রোভাইডার কনফিগার থাকলে ও আপনি চালু করলে তবেই চলে।",
+  "Extracting source text. This can take a few seconds for a file, and longer if AI adaptation is enabled.":
+    "উৎস টেক্সট বের করা হচ্ছে। ফাইলের জন্য কয়েক সেকেন্ড লাগতে পারে, AI রূপান্তর চালু থাকলে আরও বেশি সময় লাগতে পারে।",
+  "Extraction complete. The extracted source is shown below.":
+    "এক্সট্র্যাকশন সম্পন্ন। এক্সট্র্যাক্ট করা উৎস নিচে দেখানো হয়েছে।",
+  "No text to extract": "বের করার জন্য কোনো টেক্সট নেই",
+  "Enter or paste some text before extracting.":
+    "বের করার আগে কিছু টেক্সট লিখুন বা পেস্ট করুন।",
+  "Text is too long": "টেক্সট অনেক বড়",
+  "No file selected": "কোনো ফাইল নির্বাচিত হয়নি",
+  "Choose a PDF, PNG, or JPEG file first.": "প্রথমে একটি PDF, PNG বা JPEG ফাইল বেছে নিন।",
+  "The file is empty": "ফাইলটি খালি",
+  "Choose a file that contains text, then try again.":
+    "টেক্সট আছে এমন একটি ফাইল বেছে নিয়ে আবার চেষ্টা করুন।",
+  "File is too large": "ফাইলটি অনেক বড়",
+  "Unsupported file type": "অসমর্থিত ফাইল ধরন",
+  "Use a text-layer PDF, PNG, or JPEG file.": "টেক্সট-লেয়ার PDF, PNG বা JPEG ফাইল ব্যবহার করুন।",
+  "The request timed out": "অনুরোধের সময় শেষ হয়েছে",
+  "The request could not reach the server": "সার্ভারে পৌঁছানো যায়নি",
+  "Process different content": "অন্য বিষয়বস্তু প্রক্রিয়া করুন",
+  "Source": "উৎস",
+  "Reading": "পাঠ",
+  "Cards": "কার্ড",
+  "Copy source": "উৎস কপি করুন",
+  "Print view": "প্রিন্ট ভিউ",
+  "Transcript": "ট্রান্সক্রিপ্ট",
+  "Communication cards": "যোগাযোগ কার্ড",
+  "Optional communication support": "ঐচ্ছিক যোগাযোগ সহায়তা",
+  "Quick communication, stored in this browser when available.":
+    "দ্রুত যোগাযোগ, সুবিধা থাকলে এই ব্রাউজারে সংরক্ষিত।",
+  "These cards can help show a short message or read it aloud. They are not a medical device, a complete AAC system, speech-to-text, or a sign-language translation. Browser speech depends on the voices installed on this device; some voices may use a network service. No card or custom text is sent to the Shobai server.":
+    "এই কার্ডগুলো ছোট বার্তা দেখাতে বা পড়ে শোনাতে সাহায্য করতে পারে। এগুলো চিকিৎসা যন্ত্র, সম্পূর্ণ AAC সিস্টেম, স্পিচ-টু-টেক্সট বা সাইন-ল্যাঙ্গুয়েজ অনুবাদ নয়। ব্রাউজার স্পিচ এই ডিভাইসে ইনস্টল করা ভয়েসের উপর নির্ভর করে; কিছু ভয়েস নেটওয়ার্ক সেবা ব্যবহার করতে পারে। কোনো কার্ড বা নিজের লেখা Shobai সার্ভারে পাঠানো হয় না।",
+  "Filter communication cards by language":
+    "ভাষা অনুযায়ী যোগাযোগ কার্ড ফিল্টার করুন",
+  "Your card": "আপনার কার্ড",
+  "Confirm deleting this custom card.":
+    "এই নিজের কার্ডটি মুছে ফেলা নিশ্চিত করুন।",
+  "Up to {chars} characters. Custom cards are normally saved in this browser only and are not sent to the server. If browser storage is blocked, they last only for this session. A maximum of {cards} custom cards can be saved.":
+    "সর্বোচ্চ {chars} অক্ষর। নিজের কার্ড সাধারণত শুধু এই ব্রাউজারে সংরক্ষিত হয় এবং সার্ভারে পাঠানো হয় না। ব্রাউজার স্টোরেজ ব্লক থাকলে এগুলো শুধু এই সেশনের জন্য থাকে। সর্বোচ্চ {cards}টি নিজের কার্ড সংরক্ষণ করা যায়।",
+  "Show or read a short phrase when speaking is difficult. Cards are user-controlled, stored locally, and clearly separate from extracted source content and AI adaptation.":
+    "কথা বলা কঠিন হলে ছোট বাক্য দেখান বা পড়ে শোনান। কার্ড ব্যবহারকারীর নিয়ন্ত্রণে, স্থানীয়ভাবে সংরক্ষিত এবং এক্সট্র্যাক্ট করা উৎস ও AI রূপান্তর থেকে আলাদা।",
+  "Choose cards": "কার্ড বাছুন",
+  "All": "সব",
+  "Bangla": "বাংলা",
+  "English": "English",
+  "Search cards": "কার্ড খুঁজুন",
+  "Search phrases…": "বাক্য খুঁজুন…",
+  "Stop reading": "পড়া বন্ধ করুন",
+  "Read aloud": "পড়ে শোনান",
+  "Reading…": "পড়া হচ্ছে…",
+  "Show large": "বড় করে দেখান",
+  "Delete": "মুছুন",
+  "Confirm delete": "মুছে ফেলা নিশ্চিত করুন",
+  "Cancel": "বাতিল",
+  "Add your own card": "নিজের কার্ড যোগ করুন",
+  "Card text": "কার্ডের টেক্সট",
+  "Language": "ভাষা",
+  "Add card": "কার্ড যোগ করুন",
+  "Close": "বন্ধ করুন",
+  "No cards match this language filter.": "এই ভাষা ফিল্টারে কোনো কার্ড মেলেনি।",
+  "No Bangla browser voice is installed. Bangla cards remain available to show, but cannot be read aloud with browser speech on this device.":
+    "এই ডিভাইসে বাংলা ব্রাউজার ভয়েস নেই। বাংলা কার্ড দেখা যাবে, কিন্তু এই ডিভাইসে ব্রাউজার স্পিচ দিয়ে পড়ে শোনানো যাবে না।",
+  "No English browser voice is installed. English cards remain available to show, but cannot be read aloud with browser speech on this device.":
+    "এই ডিভাইসে ইংরেজি ব্রাউজার ভয়েস নেই। ইংরেজি কার্ড দেখা যাবে, কিন্তু এই ডিভাইসে ব্রাউজার স্পিচ দিয়ে পড়ে শোনানো যাবে না।",
+  "Was this experience clear?": "এই অভিজ্ঞতা কি স্পষ্ট ছিল?",
+  "Optional feedback to help improve readability and accessibility.":
+    "পাঠযোগ্যতা ও অ্যাক্সেসিবিলিটি উন্নত করতে ঐচ্ছিক মতামত।",
+  "Rate clarity": "স্পষ্টতা রেট করুন",
+  "Hide feedback form": "মতামত ফর্ম লুকান",
+  "Clarity rating (1 to 5)": "স্পষ্টতার রেটিং (১ থেকে ৫)",
+  "Area": "ক্ষেত্র",
+  "Short note (optional, max {count} characters)":
+    "সংক্ষিপ্ত নোট (ঐচ্ছিক, সর্বোচ্চ {count} অক্ষর)",
+  "Submit feedback": "মতামত পাঠান",
+  "Sending…": "পাঠানো হচ্ছে…",
+  "Feedback sent": "মতামত পাঠানো হয়েছে",
+  "Download feedback JSON": "মতামত JSON ডাউনলোড করুন",
+  "Privacy notice": "গোপনীয়তা বিজ্ঞপ্তি",
+  "Plain-language notice": "সহজ ভাষার বিজ্ঞপ্তি",
+  "What the app receives": "অ্যাপ কী গ্রহণ করে",
+  "Storage and retention": "সংরক্ষণ ও ধারণকাল",
+  "Optional external providers": "ঐচ্ছিক বাহ্যিক প্রোভাইডার",
+  "Your choices and deletion": "আপনার পছন্দ ও মুছে ফেলা",
+  "What this notice does not claim": "এই বিজ্ঞপ্তি যা দাবি করে না",
+  "1 — Hard to use": "১ — ব্যবহার করা কঠিন",
+  "2 — Needs work": "২ — উন্নতি প্রয়োজন",
+  "3 — Okay": "৩ — ঠিক আছে",
+  "4 — Helpful": "৪ — সহায়ক",
+  "5 — Very clear": "৫ — খুব স্পষ্ট",
+  "Reading clarity": "পাঠের স্পষ্টতা",
+  "Text / PDF / OCR extraction": "টেক্সট / PDF / OCR এক্সট্র্যাকশন",
+  "Learning cards": "শেখার কার্ড",
+  "Audio & speech": "অডিও ও স্পিচ",
+  "Keyboard / accessibility": "কীবোর্ড / অ্যাক্সেসিবিলিটি",
+  "General experience": "সাধারণ অভিজ্ঞতা",
+  "What worked well or felt confusing? Do not include personal details or document text.":
+    "কী ভালো লেগেছে বা কী বিভ্রান্তিকর মনে হয়েছে? ব্যক্তিগত তথ্য বা নথির টেক্সট লিখবেন না।",
+  "Privacy: your rating, area, optional note, and view metadata (mode, language, status) are sent. Submitted document text is never included. A note is free text, so do not include names, contact details, or other personal information.":
+    "গোপনীয়তা: আপনার রেটিং, ক্ষেত্র, ঐচ্ছিক নোট এবং ভিউ মেটাডেটা (মোড, ভাষা, স্ট্যাটাস) পাঠানো হয়। জমা দেওয়া নথির টেক্সট কখনো অন্তর্ভুক্ত হয় না। নোট স্বাধীন লেখা, তাই নাম, যোগাযোগের তথ্য বা অন্য ব্যক্তিগত তথ্য লিখবেন না।",
+  "Shobai is a source-first accessibility tool. This notice describes the current build, not a future product or a legal certification. Last updated 8 December 2026.":
+    "Shobai একটি উৎস-প্রথম অ্যাক্সেসিবিলিটি টুল। এই বিজ্ঞপ্তি বর্তমান বিল্ডের বর্ণনা দেয়, কোনো ভবিষ্যৎ পণ্য বা আইনি সনদ নয়। সর্বশেষ হালনাগাদ ৮ ডিসেম্বর ২০২৬।",
+  "Do not upload content you are not allowed to share.":
+    "যে বিষয়বস্তু শেয়ার করার অনুমতি নেই তা আপলোড করবেন না।",
+  "Processing happens when you submit content. Do not use Shobai for confidential records, passwords, financial details, or other sensitive material unless you have permission and have reviewed the provider disclosures below.":
+    "আপনি বিষয়বস্তু জমা দিলে প্রক্রিয়াকরণ শুরু হয়। গোপন নথি, পাসওয়ার্ড, আর্থিক তথ্য বা অন্য সংবেদনশীল উপাদান ব্যবহার করবেন না, যদি না আপনার অনুমতি থাকে এবং নিচের প্রোভাইডার বিজ্ঞপ্তি পর্যালোচনা করে থাকেন।",
+  "You choose the content: pasted text, a PDF, or a PNG/JPEG image. The server also receives ordinary request metadata needed to respond, such as a request ID, content type, size, and a client address or forwarded address for rate limiting.":
+    "বিষয়বস্তু আপনি বেছে নেন: পেস্ট করা টেক্সট, PDF বা PNG/JPEG ছবি। উত্তর দিতে প্রয়োজনীয় সাধারণ অনুরোধ মেটাডেটাও সার্ভার পায়, যেমন অনুরোধ আইডি, কনটেন্ট ধরন, আকার এবং রেট লিমিটের জন্য ক্লায়েন্ট ঠিকানা বা ফরওয়ার্ড করা ঠিকানা।",
+  "Shobai has no accounts and does not ask for a name, email address, disability label, or other identity information. Do not put personal information into pasted text or uploaded files unless you intend to.":
+    "Shobai-তে অ্যাকাউন্ট নেই এবং নাম, ইমেইল ঠিকানা, প্রতিবন্ধকতার লেবেল বা অন্য পরিচয় তথ্য চায় না। ইচ্ছাকৃত না হলে পেস্ট করা টেক্সট বা আপলোড করা ফাইলে ব্যক্তিগত তথ্য দেবেন না।",
+  "Documents are not stored by the app.": "অ্যাপ নথি সংরক্ষণ করে না।",
+  "Extraction and optional adaptation run in memory for the request. The app does not write uploaded files or extracted text to a database, object store, or file system.":
+    "এক্সট্র্যাকশন ও ঐচ্ছিক রূপান্তর অনুরোধের জন্য মেমোরিতে চলে। অ্যাপ আপলোড করা ফাইল বা এক্সট্র্যাক্ট করা টেক্সট ডেটাবেস, অবজেক্ট স্টোর বা ফাইল সিস্টেমে লেখে না।",
+  "Rate-limit keys are short-lived.": "রেট-লিমিট কী স্বল্পস্থায়ী।",
+  "The server hashes the client key before using it. The default in-memory limiter keeps counts for the current process window. If an optional shared Upstash Redis store is configured, the hashed key expires after the rate-limit window (currently 10 minutes).":
+    "সার্ভার ব্যবহারের আগে ক্লায়েন্ট কী হ্যাশ করে। ডিফল্ট ইন-মেমোরি লিমিটার বর্তমান প্রসেস উইন্ডোর জন্য গণনা রাখে। ঐচ্ছিক শেয়ার্ড Upstash Redis স্টোর কনফিগার থাকলে হ্যাশ করা কী রেট-লিমিট উইন্ডোর পরে (বর্তমানে ১০ মিনিট) মেয়াদোত্তীর্ণ হয়।",
+  "Preferences and communication cards stay in your browser.":
+    "পছন্দ ও যোগাযোগ কার্ড আপনার ব্রাউজারে থাকে।",
+  "They use local storage and are not sent to Shobai. Clearing site data removes them. Communication cards are user-created; Shobai does not save them on the server.":
+    "এগুলো লোকাল স্টোরেজ ব্যবহার করে এবং Shobai-তে পাঠানো হয় না। সাইট ডেটা মুছলে এগুলোও মুছে যায়। যোগাযোগ কার্ড ব্যবহারকারীর তৈরি; Shobai সার্ভারে তা সংরক্ষণ করে না।",
+  "Hosting logs are separate.": "হোস্টিং লগ আলাদা।",
+  "The deployment platform or reverse proxy may keep standard access logs, including IP address and request path. Retention depends on that operator and is not controlled by the application code.":
+    "ডিপ্লয়মেন্ট প্ল্যাটফর্ম বা রিভার্স প্রক্সি IP ঠিকানা ও অনুরোধ পাথসহ সাধারণ অ্যাক্সেস লগ রাখতে পারে। ধারণকাল সেই অপারেটরের উপর নির্ভর করে এবং অ্যাপ্লিকেশন কোডের নিয়ন্ত্রণে নয়।",
+  "Optional clarity feedback depends on server configuration.":
+    "ঐচ্ছিক স্পষ্টতা মতামত সার্ভার কনফিগারেশনের উপর নির্ভর করে।",
+  "If you choose to submit the optional clarity rating form, your 1–5 rating, area, optional short note (up to 500 characters), and view metadata (such as mode, language, and status) are sent. Submitted document text and filenames are never included. If a feedback webhook is configured, the server sends the full payload there. Otherwise, an optional shared Redis store may receive only aggregate rating and area counts. If neither is configured, feedback is accepted but not stored. A note is free text, so do not include names, contact details, or other personal information.":
+    "ঐচ্ছিক স্পষ্টতা রেটিং ফর্ম জমা দিলে আপনার ১–৫ রেটিং, ক্ষেত্র, ঐচ্ছিক সংক্ষিপ্ত নোট (সর্বোচ্চ ৫০০ অক্ষর) এবং ভিউ মেটাডেটা (যেমন মোড, ভাষা ও স্ট্যাটাস) পাঠানো হয়। জমা দেওয়া নথির টেক্সট ও ফাইলের নাম কখনো অন্তর্ভুক্ত হয় না। ফিডব্যাক ওয়েবহুক কনফিগার থাকলে সার্ভার সম্পূর্ণ পেলোড সেখানে পাঠায়। অন্যথায় ঐচ্ছিক শেয়ার্ড Redis স্টোর শুধু সমষ্টিগত রেটিং ও ক্ষেত্রের গণনা পেতে পারে। কোনোটিই কনফিগার না থাকলে মতামত গ্রহণ করা হয় কিন্তু সংরক্ষণ করা হয় না। নোট স্বাধীন লেখা, তাই নাম, যোগাযোগের তথ্য বা অন্য ব্যক্তিগত তথ্য লিখবেন না।",
+  "These features are off unless the server operator configures them. The browser never receives provider API keys.":
+    "সার্ভার অপারেটর কনফিগার না করলে এই সুবিধাগুলো বন্ধ থাকে। ব্রাউজার কখনো প্রোভাইডার API কী পায় না।",
+  "AI adaptation.": "AI রূপান্তর।",
+  "If you explicitly tick the adaptation option and the server has an OpenAI-compatible provider configured, the extracted text for that request is sent to that provider. The provider may retain or process it under its own terms. The app does not send the original uploaded file or OCR image.":
+    "আপনি স্পষ্টভাবে রূপান্তর অপশন টিক করলে এবং সার্ভারে OpenAI-সামঞ্জস্যপূর্ণ প্রোভাইডার কনফিগার থাকলে সেই অনুরোধের এক্সট্র্যাক্ট করা টেক্সট প্রোভাইডারে পাঠানো হয়। প্রোভাইডার নিজের শর্তে তা সংরক্ষণ বা প্রক্রিয়া করতে পারে। অ্যাপ মূল আপলোড করা ফাইল বা OCR ছবি পাঠায় না।",
+  "Server speech.": "সার্ভার স্পিচ।",
+  "If you explicitly request server-generated audio and Azure Speech is configured, the selected text chunk is sent to Azure Speech. Audio is returned to the browser and is not stored by the app.":
+    "আপনি স্পষ্টভাবে সার্ভার-তৈরি অডিও চাইলে এবং Azure Speech কনফিগার থাকলে নির্বাচিত টেক্সট অংশ Azure Speech-এ পাঠানো হয়। অডিও ব্রাউজারে ফেরত আসে এবং অ্যাপ তা সংরক্ষণ করে না।",
+  "Browser speech.": "ব্রাউজার স্পিচ।",
+  "Browser speech runs on your device through your browser. Depending on the browser and voice, it may contact a vendor service. Shobai does not control that behavior.":
+    "ব্রাউজার স্পিচ আপনার ডিভাইসে ব্রাউজারের মাধ্যমে চলে। ব্রাউজার ও ভয়েসের উপর নির্ভর করে এটি কোনো ভেন্ডর সেবার সাথে যোগাযোগ করতে পারে। Shobai সেই আচরণ নিয়ন্ত্রণ করে না।",
+  "The current public build may have no AI or server-speech provider configured. Check the reader status text before using those options.":
+    "বর্তমান পাবলিক বিল্ডে AI বা সার্ভার-স্পিচ প্রোভাইডার কনফিগার না থাকতে পারে। ওই অপশন ব্যবহারের আগে রিডারের স্ট্যাটাস লেখা দেখুন।",
+  "You can avoid optional AI and server speech by leaving those controls off. You can clear browser-stored preferences and custom communication cards through your browser's site-data controls. Because the app does not keep documents, there is no stored document to delete after a request finishes.":
+    "নিয়ন্ত্রণগুলো বন্ধ রেখে ঐচ্ছিক AI ও সার্ভার স্পিচ এড়াতে পারেন। ব্রাউজারের সাইট-ডেটা নিয়ন্ত্রণ দিয়ে ব্রাউজারে সংরক্ষিত পছন্দ ও নিজের যোগাযোগ কার্ড মুছতে পারেন। অ্যাপ নথি রাখে না, তাই অনুরোধ শেষ হলে মুছে ফেলার মতো সংরক্ষিত নথি থাকে না।",
+  "For privacy questions or a deletion request about deployment logs, use the repository issue tracker:":
+    "গোপনীয়তা সম্পর্কিত প্রশ্ন বা ডিপ্লয়মেন্ট লগ মুছে ফেলার অনুরোধের জন্য রিপোজিটরি ইস্যু ট্র্যাকার ব্যবহার করুন:",
+  "Do not post sensitive documents or personal data in a public issue.":
+    "পাবলিক ইস্যুতে সংবেদনশীল নথি বা ব্যক্তিগত তথ্য পোস্ট করবেন না।",
+  "This is not a legal opinion, a security audit, or a claim of WCAG conformance. The app has not completed a formal privacy review, provider retention-terms review, or live production deployment verification. See the":
+    "এটি আইনি মতামত, নিরাপত্তা নিরীক্ষা বা WCAG সামঞ্জস্যের দাবি নয়। অ্যাপটি আনুষ্ঠানিক গোপনীয়তা পর্যালোচনা, প্রোভাইডারের ধারণকাল শর্ত পর্যালোচনা বা লাইভ প্রোডাকশন ডিপ্লয়মেন্ট যাচাই সম্পন্ন করেনি। দেখুন",
+  "reader limitations": "রিডারের সীমাবদ্ধতা",
+  "and the repository documentation for the current verified status.":
+    "এবং বর্তমান যাচাইকৃত অবস্থার জন্য রিপোজিটরি ডকুমেন্টেশন।",
+};
+
+export function translateUi(language: UiLanguage, text: string): string {
+  if (language !== "bn") return text;
+  return BN_STRINGS[text] ?? text;
+}
+
 export type UiMessages = {
   skipToMain: string;
   brandTagline: string;

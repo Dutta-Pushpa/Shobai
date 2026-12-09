@@ -159,28 +159,42 @@ function AdaptationNotice({
 function GeneratedBlock({
   label,
   text,
+  language,
 }: {
   label: string;
   text: string;
+  language: ProcessedDocument["language"];
 }) {
   return (
     <div className="generated-block">
       <h4>{label}</h4>
-      <div className="source-text adapted-text">{text}</div>
+      <div className="source-text adapted-text" lang={language}>
+        {text}
+      </div>
     </div>
   );
 }
 
-function SourceView({ sections }: { sections: ContentSection[] }) {
+function SourceView({
+  sections,
+  language,
+}: {
+  sections: ContentSection[];
+  language: ProcessedDocument["language"];
+}) {
   return (
     <div className="section-list">
       {sections.map((section, index) => (
         <article className="source-section" key={section.id}>
           <div className="section-meta">
-            <h3>{section.heading ?? `Section ${index + 1}`}</h3>
+            <h3 lang={section.heading ? language : undefined}>
+              {section.heading ?? `Section ${index + 1}`}
+            </h3>
             <SourceRefs references={section.sourceRefs} />
           </div>
-          <div className="source-text">{section.originalText}</div>
+          <div className="source-text" lang={language}>
+            {section.originalText}
+          </div>
           <Uncertainties notes={section.uncertainties} />
         </article>
       ))}
@@ -188,7 +202,13 @@ function SourceView({ sections }: { sections: ContentSection[] }) {
   );
 }
 
-function ReadingView({ sections }: { sections: ContentSection[] }) {
+function ReadingView({
+  sections,
+  language,
+}: {
+  sections: ContentSection[];
+  language: ProcessedDocument["language"];
+}) {
   const hasGenerated = sections.some(
     (section) =>
       Boolean(section.simpleText) || section.keyPoints.length > 0,
@@ -215,7 +235,10 @@ function ReadingView({ sections }: { sections: ContentSection[] }) {
         <ol className="reading-nav">
           {sections.map((section, index) => (
             <li key={section.id}>
-              <a href={`#reading-${section.id}`}>
+              <a
+                href={`#reading-${section.id}`}
+                lang={section.heading ? language : undefined}
+              >
                 {section.heading ?? `Section ${index + 1}`}
               </a>
             </li>
@@ -236,19 +259,22 @@ function ReadingView({ sections }: { sections: ContentSection[] }) {
             key={section.id}
           >
             <div className="section-meta">
-              <h3>{section.heading ?? `Section ${index + 1}`}</h3>
+              <h3 lang={section.heading ? language : undefined}>
+                {section.heading ?? `Section ${index + 1}`}
+              </h3>
               <SourceRefs references={section.sourceRefs} />
             </div>
             {section.simpleText ? (
               <GeneratedBlock
                 label="Generated adaptation (AI)"
                 text={section.simpleText}
+                language={language}
               />
             ) : null}
             {section.keyPoints.length > 0 ? (
               <div className="key-sentences">
                 <h4>Key points (AI-generated)</h4>
-                <ul>
+                <ul lang={language}>
                   {section.keyPoints.map((point) => (
                     <li key={point}>{point}</li>
                   ))}
@@ -257,14 +283,16 @@ function ReadingView({ sections }: { sections: ContentSection[] }) {
             ) : showKeySentences ? (
               <div className="key-sentences">
                 <h4>Key sentences (extracted)</h4>
-                <ul>
+                <ul lang={language}>
                   {keySentences.map((sentence) => (
                     <li key={sentence}>{sentence}</li>
                   ))}
                 </ul>
               </div>
             ) : null}
-            <div className="source-text reading-text">{section.originalText}</div>
+            <div className="source-text reading-text" lang={language}>
+              {section.originalText}
+            </div>
             <Uncertainties notes={section.uncertainties} />
           </article>
         );
@@ -273,7 +301,13 @@ function ReadingView({ sections }: { sections: ContentSection[] }) {
   );
 }
 
-function CardsView({ sections }: { sections: ContentSection[] }) {
+function CardsView({
+  sections,
+  language,
+}: {
+  sections: ContentSection[];
+  language: ProcessedDocument["language"];
+}) {
   const [layout, setLayout] = useState<"grid" | "stepper">("grid");
   const [cardIndex, setCardIndex] = useState(0);
   const [stepAnnouncement, setStepAnnouncement] = useState("");
@@ -312,18 +346,22 @@ function CardsView({ sections }: { sections: ContentSection[] }) {
             : "Source card"}{" "}
           {index + 1}
         </p>
-        <h3>{section.heading ?? `Section ${index + 1}`}</h3>
+        <h3 lang={section.heading ? language : undefined}>
+          {section.heading ?? `Section ${index + 1}`}
+        </h3>
         {section.simpleText ? (
-          <p className="card-preview generated-card-text">
+          <p className="card-preview generated-card-text" lang={language}>
             {excerpt(section.simpleText, 320)}
           </p>
         ) : (
-          <p className="card-preview">{preview}</p>
+          <p className="card-preview" lang={language}>
+            {preview}
+          </p>
         )}
         {section.keyPoints.length > 0 ? (
           <div className="card-key-points">
             <h4>Key points (AI-generated)</h4>
-            <ul>
+            <ul lang={language}>
               {section.keyPoints.map((point) => (
                 <li key={point}>{point}</li>
               ))}
@@ -333,7 +371,7 @@ function CardsView({ sections }: { sections: ContentSection[] }) {
         {section.definitions.length > 0 ? (
           <div className="card-definitions">
             <h4>Definitions (AI-generated)</h4>
-            <dl>
+            <dl lang={language}>
               {section.definitions.map((definition) => (
                 <div key={`${definition.term}-${definition.explanation}`}>
                   <dt>{definition.term}</dt>
@@ -346,7 +384,7 @@ function CardsView({ sections }: { sections: ContentSection[] }) {
         {section.imageDescriptions.length > 0 ? (
           <div className="card-image-descriptions">
             <h4>Image descriptions (AI-generated)</h4>
-            <ul>
+            <ul lang={language}>
               {section.imageDescriptions.map((description) => (
                 <li key={description.description}>
                   {description.description}
@@ -451,7 +489,7 @@ export function ExtractionResult({
   document: ProcessedDocument;
   onReset: () => void;
 }) {
-  const { preferences, hydrated, setPreference } = usePreferences();
+  const { preferences, hydrated, setPreference, t } = usePreferences();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const appliedDefaultFor = useRef<string | null>(null);
@@ -469,9 +507,11 @@ export function ExtractionResult({
       .join("\n\n");
     try {
       await navigator.clipboard.writeText(plainText);
-      setCopyStatus("Extracted source text copied.");
+      setCopyStatus(t("Extracted source text copied."));
     } catch {
-      setCopyStatus("Could not access clipboard. Select text in the Source tab.");
+      setCopyStatus(
+        t("Could not access clipboard. Select text in the Source tab."),
+      );
     }
   };
 
@@ -511,18 +551,28 @@ export function ExtractionResult({
     <section className="reader-panel result-panel" aria-labelledby="result-title">
       <div className="result-header">
         <div>
-          <p className="eyebrow">Extracted source</p>
-          <h2 id="result-title" ref={headingRef} tabIndex={-1}>
-            {document.title ?? "Untitled source"}
+          <p className="eyebrow">{t("Extracted source")}</p>
+          <h2
+            id="result-title"
+            ref={headingRef}
+            tabIndex={-1}
+            lang={document.title ? document.language : undefined}
+          >
+            {document.title ?? t("Untitled source")}
           </h2>
           <p className="file-meta">
-            <span>{KIND_LABELS[document.source.kind]}</span>
+            <span>{t(KIND_LABELS[document.source.kind])}</span>
             <span aria-hidden="true"> · </span>
             <span>{LANGUAGE_LABELS[document.language]}</span>
             {document.source.pageCount ? (
               <>
                 <span aria-hidden="true"> · </span>
-                <span>{document.source.pageCount} pages</span>
+                <span>
+                  {t("{count} pages").replace(
+                    "{count}",
+                    String(document.source.pageCount),
+                  )}
+                </span>
               </>
             ) : null}
             {byteLabel ? (
@@ -541,16 +591,16 @@ export function ExtractionResult({
         </div>
         <p className={`badge badge-${document.report.extractionStatus}`}>
           {document.report.extractionStatus === "complete"
-            ? "Extraction complete"
+            ? t("Extraction complete")
             : document.report.extractionStatus === "partial"
-              ? "Partial extraction"
-              : "Extraction failed"}
+              ? t("Partial extraction")
+              : t("Extraction failed")}
         </p>
       </div>
 
       {document.report.warnings.length > 0 ? (
         <section className="warning-panel" aria-labelledby="warnings-title">
-          <h3 id="warnings-title">Processing warnings</h3>
+          <h3 id="warnings-title">{t("Processing warnings")}</h3>
           <ul>
             {document.report.warnings.map((warning) => (
               <li key={warning}>{warning}</li>
@@ -567,7 +617,7 @@ export function ExtractionResult({
       <div
         className="quick-adjust-bar"
         role="toolbar"
-        aria-label="Quick reading adjustments"
+        aria-label={t("Quick reading adjustments")}
       >
         <button
           type="button"
@@ -575,7 +625,7 @@ export function ExtractionResult({
           aria-pressed={preferences.largerText}
           onClick={() => setPreference("largerText", !preferences.largerText)}
         >
-          Larger text
+          {t("Larger text")}
         </button>
         <button
           type="button"
@@ -585,7 +635,7 @@ export function ExtractionResult({
             setPreference("increasedSpacing", !preferences.increasedSpacing)
           }
         >
-          Extra spacing
+          {t("Extra spacing")}
         </button>
         <button
           type="button"
@@ -595,21 +645,21 @@ export function ExtractionResult({
             setPreference("highContrast", !preferences.highContrast)
           }
         >
-          High contrast
+          {t("High contrast")}
         </button>
         <button
           type="button"
           className="button button-secondary button-small"
           onClick={() => void handleCopySource()}
         >
-          Copy source
+          {t("Copy source")}
         </button>
         <button
           type="button"
           className="button button-secondary button-small"
           onClick={() => window.print()}
         >
-          Print view
+          {t("Print view")}
         </button>
       </div>
       {copyStatus ? (
@@ -618,7 +668,7 @@ export function ExtractionResult({
         </p>
       ) : null}
 
-      <div className="mode-tabs" role="tablist" aria-label="Content views">
+      <div className="mode-tabs" role="tablist" aria-label={t("Content views")}>
         {MODES.map((item, index) => (
           <button
             key={item.id}
@@ -635,7 +685,7 @@ export function ExtractionResult({
             onClick={() => setMode(item.id)}
             onKeyDown={(event) => handleTabKeyDown(event, index)}
           >
-            {item.label}
+            {t(item.label)}
           </button>
         ))}
       </div>
@@ -647,11 +697,24 @@ export function ExtractionResult({
         tabIndex={0}
         className="mode-panel"
       >
-        {mode === "source" ? <SourceView sections={document.sections} /> : null}
-        {mode === "reading" ? (
-          <ReadingView sections={document.sections} />
+        {mode === "source" ? (
+          <SourceView
+            sections={document.sections}
+            language={document.language}
+          />
         ) : null}
-        {mode === "cards" ? <CardsView sections={document.sections} /> : null}
+        {mode === "reading" ? (
+          <ReadingView
+            sections={document.sections}
+            language={document.language}
+          />
+        ) : null}
+        {mode === "cards" ? (
+          <CardsView
+            sections={document.sections}
+            language={document.language}
+          />
+        ) : null}
         {mode === "audio" ? <AudioReader document={document} /> : null}
       </div>
 
@@ -668,7 +731,7 @@ export function ExtractionResult({
 
       <div className="form-actions">
         <button type="button" className="button button-secondary" onClick={onReset}>
-          Process different content
+          {t("Process different content")}
         </button>
       </div>
     </section>

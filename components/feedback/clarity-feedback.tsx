@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { usePreferences } from "@/components/preferences-provider";
 import {
   FEEDBACK_LIMITS,
   type FeedbackCategory,
@@ -37,6 +38,7 @@ function defaultCategoryForSurface(
 }
 
 export function ClarityFeedback({ context }: { context: FeedbackContext }) {
+  const { t } = usePreferences();
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState<number | null>(null);
   const [category, setCategory] = useState<FeedbackCategory>(() =>
@@ -72,18 +74,29 @@ export function ClarityFeedback({ context }: { context: FeedbackContext }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(buildPayload()),
       });
+      const body = (await response.json().catch(() => null)) as {
+        stored?: "webhook" | "aggregate" | "none";
+        error?: { message?: string };
+      } | null;
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as {
-          error?: { message?: string };
-        } | null;
         throw new Error(
-          body?.error?.message ?? "Could not record feedback right now.",
+          body?.error?.message ?? "Could not send feedback right now.",
         );
       }
       setStatus("sent");
-      setStatusMessage(
-        "Thank you. Your anonymous clarity feedback was recorded.",
-      );
+      if (body?.stored === "webhook") {
+        setStatusMessage(
+          "Thank you. Your feedback and optional note were sent to the configured feedback endpoint.",
+        );
+      } else if (body?.stored === "aggregate") {
+        setStatusMessage(
+          "Thank you. Your rating and area were recorded. The optional note and view metadata were not stored.",
+        );
+      } else {
+        setStatusMessage(
+          "Thank you. Feedback was accepted, but this build has no feedback store configured, so nothing was saved. Download the JSON if you want a copy.",
+        );
+      }
     } catch (error) {
       setStatus("error");
       setStatusMessage(
@@ -119,7 +132,7 @@ export function ClarityFeedback({ context }: { context: FeedbackContext }) {
     anchor.download = `shobai-feedback-${Date.now()}.json`;
     anchor.click();
     URL.revokeObjectURL(url);
-    setStatusMessage("Downloaded anonymous feedback JSON to your device.");
+    setStatusMessage("Downloaded feedback JSON to your device.");
   };
 
   return (
@@ -129,10 +142,9 @@ export function ClarityFeedback({ context }: { context: FeedbackContext }) {
     >
       <div className="feedback-header">
         <div>
-          <h3 id="clarity-feedback-title">Was this experience clear?</h3>
+          <h3 id="clarity-feedback-title">{t("Was this experience clear?")}</h3>
           <p className="field-hint">
-            Optional anonymous rating to help improve readability and
-            accessibility.
+            {t("Optional feedback to help improve readability and accessibility.")}
           </p>
         </div>
         <button
@@ -142,7 +154,7 @@ export function ClarityFeedback({ context }: { context: FeedbackContext }) {
           aria-controls="clarity-feedback-form"
           onClick={() => setOpen((current) => !current)}
         >
-          {open ? "Hide feedback form" : "Rate clarity"}
+          {open ? t("Hide feedback form") : t("Rate clarity")}
         </button>
       </div>
 
@@ -154,7 +166,7 @@ export function ClarityFeedback({ context }: { context: FeedbackContext }) {
           noValidate
         >
           <fieldset className="form-group">
-            <legend>Clarity rating (1 to 5)</legend>
+            <legend>{t("Clarity rating (1 to 5)")}</legend>
             <div className="rating-row">
               {RATING_OPTIONS.map((option) => (
                 <label
@@ -171,7 +183,7 @@ export function ClarityFeedback({ context }: { context: FeedbackContext }) {
                       if (status === "error") setStatus("idle");
                     }}
                   />
-                  <span>{option.label}</span>
+                  <span>{t(option.label)}</span>
                 </label>
               ))}
             </div>
@@ -179,7 +191,7 @@ export function ClarityFeedback({ context }: { context: FeedbackContext }) {
 
           <div className="form-row">
             <div className="form-group">
-              <label htmlFor="feedback-category">Area</label>
+              <label htmlFor="feedback-category">{t("Area")}</label>
               <select
                 id="feedback-category"
                 value={category}
@@ -189,7 +201,7 @@ export function ClarityFeedback({ context }: { context: FeedbackContext }) {
               >
                 {CATEGORY_OPTIONS.map((item) => (
                   <option key={item.value} value={item.value}>
-                    {item.label}
+                    {t(item.label)}
                   </option>
                 ))}
               </select>
@@ -198,8 +210,10 @@ export function ClarityFeedback({ context }: { context: FeedbackContext }) {
 
           <div className="form-group">
             <label htmlFor="feedback-comment">
-              Short note (optional, max {FEEDBACK_LIMITS.maxCommentChars}{" "}
-              characters)
+              {t("Short note (optional, max {count} characters)").replace(
+                "{count}",
+                String(FEEDBACK_LIMITS.maxCommentChars),
+              )}
             </label>
             <textarea
               id="feedback-comment"
@@ -207,17 +221,20 @@ export function ClarityFeedback({ context }: { context: FeedbackContext }) {
               maxLength={FEEDBACK_LIMITS.maxCommentChars}
               value={comment}
               onChange={(event) => setComment(event.target.value)}
-              placeholder="What worked well or felt confusing? Do not include personal details or document text."
+              placeholder={t(
+                "What worked well or felt confusing? Do not include personal details or document text.",
+              )}
             />
             <p className="field-hint">
-              {comment.length} / {FEEDBACK_LIMITS.maxCommentChars} characters
+              {comment.length} / {FEEDBACK_LIMITS.maxCommentChars}{" "}
+              {t("characters")}
             </p>
           </div>
 
           <p className="field-hint">
-            Privacy: only your rating, area, optional note, and non-identifying
-            view metadata (mode, language, status) are sent. Submitted document
-            text is never included.
+            {t(
+              "Privacy: your rating, area, optional note, and view metadata (mode, language, status) are sent. Submitted document text is never included. A note is free text, so do not include names, contact details, or other personal information.",
+            )}
           </p>
 
           <div className="form-actions">
@@ -227,17 +244,17 @@ export function ClarityFeedback({ context }: { context: FeedbackContext }) {
               disabled={status === "sending" || status === "sent"}
             >
               {status === "sending"
-                ? "Sending…"
+                ? t("Sending…")
                 : status === "sent"
-                  ? "Feedback sent"
-                  : "Submit feedback"}
+                  ? t("Feedback sent")
+                  : t("Submit feedback")}
             </button>
             <button
               type="button"
               className="button button-secondary button-small"
               onClick={handleDownloadJson}
             >
-              Download feedback JSON
+              {t("Download feedback JSON")}
             </button>
           </div>
 

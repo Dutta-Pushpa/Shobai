@@ -39,8 +39,21 @@ function getSpeechSupport(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
 }
 
+function saveCustomCards(cards: CommunicationCard[]): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    window.localStorage.setItem(
+      COMMUNICATION_STORAGE_KEY,
+      serializeCustomCards(cards),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function CommunicationBoard() {
-  const { preferences } = usePreferences();
+  const { preferences, t } = usePreferences();
   const [customCards, setCustomCards] = useState<CommunicationCard[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [filter, setFilter] = useState<CommunicationFilter>(
@@ -60,7 +73,10 @@ export function CommunicationBoard() {
   const draftLanguageTouched = useRef(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const closeDialogRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const returnFocusRef = useRef<HTMLButtonElement | null>(null);
+  const confirmDeleteRef = useRef<HTMLButtonElement | null>(null);
+  const deleteReturnFocusRef = useRef<HTMLButtonElement | null>(null);
   const supported = useSyncExternalStore<boolean | null>(
     subscribeToSpeechSupport,
     getSpeechSupport,
@@ -80,18 +96,6 @@ export function CommunicationBoard() {
     setHydrated(true);
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
-
-  useEffect(() => {
-    try {
-      if (!hydrated) return;
-      window.localStorage.setItem(
-        COMMUNICATION_STORAGE_KEY,
-        serializeCustomCards(customCards),
-      );
-    } catch {
-      // Storage can be unavailable; the board still works for this session.
-    }
-  }, [customCards, hydrated]);
 
   useEffect(() => {
     if (!hydrated || filterTouched.current) return;
@@ -155,15 +159,56 @@ export function CommunicationBoard() {
   useEffect(() => {
     if (!expandedCardId) return;
     closeDialogRef.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const focusableElements = () => {
+      const dialog = dialogRef.current;
+      if (!dialog) return [];
+      return Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+    };
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         setExpandedCardId(null);
         returnFocusRef.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const items = focusableElements();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      const focusIsInside = Boolean(
+        active && dialogRef.current?.contains(active),
+      );
+
+      if (event.shiftKey && (active === first || !focusIsInside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !focusIsInside)) {
+        event.preventDefault();
+        first.focus();
       }
     };
+
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
   }, [expandedCardId]);
+
+  useEffect(() => {
+    if (pendingDelete) confirmDeleteRef.current?.focus();
+  }, [pendingDelete]);
 
   const stopSpeaking = () => {
     utteranceRef.current = null;
@@ -228,16 +273,39 @@ export function CommunicationBoard() {
       return;
     }
 
-    setCustomCards((current) => [...current, card]);
+    const nextCards = [...customCards, card];
+    setCustomCards(nextCards);
     setDraft("");
-    setAnnouncement("Custom card added and saved in this browser.");
+    setAnnouncement(
+      saveCustomCards(nextCards)
+        ? "Custom card added and saved in this browser."
+        : "Custom card added for this session. Browser storage is unavailable, so it will not be saved.",
+    );
   };
 
   const deleteCard = (id: string) => {
     if (speakingId === id) stopSpeaking();
-    setCustomCards((current) => current.filter((card) => card.id !== id));
+    const card = customCards.find((item) => item.id === id);
+    const nextCards = customCards.filter((item) => item.id !== id);
+    setCustomCards(nextCards);
     setPendingDelete(null);
-    setAnnouncement("Custom card deleted.");
+    const saved = saveCustomCards(nextCards);
+    window.requestAnimationFrame(() => {
+      if (card) {
+        document.getElementById("communication-card-text")?.focus();
+      }
+    });
+    setAnnouncement(
+      saved
+        ? "Custom card deleted from this browser."
+        : "Custom card deleted for this session. Browser storage is unavailable, so other saved cards could not be updated.",
+    );
+  };
+
+  const cancelDelete = () => {
+    const target = deleteReturnFocusRef.current;
+    setPendingDelete(null);
+    window.requestAnimationFrame(() => target?.focus());
   };
 
   const applyFilter = (next: CommunicationFilter) => {
@@ -249,20 +317,18 @@ export function CommunicationBoard() {
   return (
     <div className="communication-layout">
       <p className="notice" role="note">
-        <strong>Quick communication, stored only in this browser.</strong> These
-        cards can help show a short message or read it aloud. They are not a
-        medical device, a complete AAC system, speech-to-text, or a sign-language
-        translation. Browser speech depends on the voices installed on this
-        device; some voices may use a network service. No card or custom text is
-        sent to the Shobai server.
+        <strong>{t("Quick communication, stored in this browser when available.")}</strong>{" "}
+        {t(
+          "These cards can help show a short message or read it aloud. They are not a medical device, a complete AAC system, speech-to-text, or a sign-language translation. Browser speech depends on the voices installed on this device; some voices may use a network service. No card or custom text is sent to the Shobai server.",
+        )}
       </p>
 
       <section className="communication-toolbar" aria-labelledby="card-filter-title">
-        <h2 id="card-filter-title">Choose cards</h2>
+        <h2 id="card-filter-title">{t("Choose cards")}</h2>
         <div
           className="communication-filter"
           role="group"
-          aria-label="Filter communication cards by language"
+          aria-label={t("Filter communication cards by language")}
         >
           {(
             [
@@ -280,20 +346,20 @@ export function CommunicationBoard() {
               aria-pressed={filter === option.value}
               onClick={() => applyFilter(option.value)}
             >
-              {option.label}
+              {t(option.label)}
             </button>
           ))}
         </div>
         <div className="communication-search">
           <label htmlFor="communication-search" className="visually-hidden">
-            Search cards
+            {t("Search cards")}
           </label>
           <input
             id="communication-search"
             type="text"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search phrases…"
+            placeholder={t("Search phrases…")}
             autoComplete="off"
           />
         </div>
@@ -303,21 +369,23 @@ export function CommunicationBoard() {
             className="button button-secondary button-small"
             onClick={stopSpeaking}
           >
-            Stop reading
+            {t("Stop reading")}
           </button>
         ) : null}
       </section>
 
       {supported && !voiceByLanguage.bn ? (
         <p className="field-hint" role="status">
-          No Bangla browser voice is installed. Bangla cards remain available to
-          show, but cannot be read aloud with browser speech on this device.
+          {t(
+            "No Bangla browser voice is installed. Bangla cards remain available to show, but cannot be read aloud with browser speech on this device.",
+          )}
         </p>
       ) : null}
       {supported && !voiceByLanguage.en ? (
         <p className="field-hint" role="status">
-          No English browser voice is installed. English cards remain available
-          to show, but cannot be read aloud with browser speech on this device.
+          {t(
+            "No English browser voice is installed. English cards remain available to show, but cannot be read aloud with browser speech on this device.",
+          )}
         </p>
       ) : null}
 
@@ -326,7 +394,7 @@ export function CommunicationBoard() {
       </p>
 
       {visibleCards.length > 0 ? (
-        <div className="communication-grid" aria-label="Communication cards">
+        <div className="communication-grid" aria-label={t("Communication cards")}>
           {visibleCards.map((card) => {
             const voice = voiceByLanguage[card.language];
             const isSpeaking = speakingId === card.id;
@@ -341,57 +409,59 @@ export function CommunicationBoard() {
                 </p>
                 <p className="communication-card-meta">
                   {LANGUAGE_LABELS[card.language]}
-                  {card.custom ? " · Your card" : ""}
+                  {card.custom ? ` · ${t("Your card")}` : ""}
                 </p>
                 <div className="communication-card-actions">
                   <button
                     type="button"
                     className="button button-secondary button-small"
-                    aria-label={`Read aloud: ${card.text}`}
+                    aria-label={`${t("Read aloud")}: ${card.text}`}
                     disabled={!supported || !voice || isSpeaking}
                     onClick={() => speak(card)}
                   >
-                    {isSpeaking ? "Reading…" : "Read aloud"}
+                    {isSpeaking ? t("Reading…") : t("Read aloud")}
                   </button>
                   <button
                     type="button"
                     className="button button-secondary button-small"
-                    aria-label={`Show large: ${card.text}`}
+                    aria-label={`${t("Show large")}: ${card.text}`}
                     onClick={(event) => {
                       returnFocusRef.current = event.currentTarget;
                       setExpandedCardId(card.id);
                     }}
                   >
-                    Show large
+                    {t("Show large")}
                   </button>
                   {card.custom ? (
                     pendingDelete === card.id ? (
                       <>
                         <button
+                          ref={confirmDeleteRef}
                           type="button"
                           className="button button-secondary button-small"
                           onClick={() => deleteCard(card.id)}
                         >
-                          Confirm delete
+                          {t("Confirm delete")}
                         </button>
                         <button
                           type="button"
                           className="button button-secondary button-small"
-                          onClick={() => setPendingDelete(null)}
+                          onClick={cancelDelete}
                         >
-                          Cancel
+                          {t("Cancel")}
                         </button>
                       </>
                     ) : (
                       <button
                         type="button"
                         className="button button-secondary button-small"
-                        onClick={() => {
+                        onClick={(event) => {
+                          deleteReturnFocusRef.current = event.currentTarget;
                           setPendingDelete(card.id);
-                          setAnnouncement("Confirm deleting this custom card.");
+                          setAnnouncement(t("Confirm deleting this custom card."));
                         }}
                       >
-                        Delete
+                        {t("Delete")}
                       </button>
                     )
                   ) : null}
@@ -402,20 +472,22 @@ export function CommunicationBoard() {
         </div>
       ) : (
         <p className="communication-empty" role="status">
-          No cards match this language filter.
+          {t("No cards match this language filter.")}
         </p>
       )}
 
       <section className="communication-add" aria-labelledby="add-card-title">
-        <h2 id="add-card-title">Add your own card</h2>
+        <h2 id="add-card-title">{t("Add your own card")}</h2>
         <p className="field-hint" id="add-card-help">
-          Up to {MAX_CARD_TEXT_CHARS} characters. Custom cards are stored in this
-          browser only and are not sent to the server. A maximum of{" "}
-          {MAX_CUSTOM_CARDS} custom cards can be saved.
+          {t(
+            "Up to {chars} characters. Custom cards are normally saved in this browser only and are not sent to the server. If browser storage is blocked, they last only for this session. A maximum of {cards} custom cards can be saved.",
+          )
+            .replace("{chars}", String(MAX_CARD_TEXT_CHARS))
+            .replace("{cards}", String(MAX_CUSTOM_CARDS))}
         </p>
         <form className="communication-form" onSubmit={addCard}>
           <div className="form-row">
-            <label htmlFor="communication-card-text">Card text</label>
+            <label htmlFor="communication-card-text">{t("Card text")}</label>
             <input
               id="communication-card-text"
               type="text"
@@ -427,7 +499,7 @@ export function CommunicationBoard() {
             />
           </div>
           <div className="form-row">
-            <label htmlFor="communication-card-language">Language</label>
+            <label htmlFor="communication-card-language">{t("Language")}</label>
             <select
               id="communication-card-language"
               value={draftLanguage}
@@ -436,8 +508,8 @@ export function CommunicationBoard() {
                 setDraftLanguage(event.target.value as CommunicationLanguage);
               }}
             >
-              <option value="bn">Bangla</option>
-              <option value="en">English</option>
+              <option value="bn">{t("Bangla")}</option>
+              <option value="en">{t("English")}</option>
             </select>
           </div>
           <button
@@ -445,7 +517,7 @@ export function CommunicationBoard() {
             className="button button-primary"
             disabled={customCards.length >= MAX_CUSTOM_CARDS}
           >
-            Add card
+            {t("Add card")}
           </button>
         </form>
         <p className="field-hint">{announcement}</p>
@@ -465,7 +537,7 @@ export function CommunicationBoard() {
           aria-modal="true"
           aria-labelledby="expanded-card-text"
         >
-          <div className="card-focus-dialog">
+          <div className="card-focus-dialog" ref={dialogRef}>
             <p className="communication-card-meta">
               {LANGUAGE_LABELS[expandedCard.language]}
             </p>
@@ -487,7 +559,7 @@ export function CommunicationBoard() {
                 }
                 onClick={() => speak(expandedCard)}
               >
-                {speakingId === expandedCard.id ? "Reading…" : "Read aloud"}
+                {speakingId === expandedCard.id ? t("Reading…") : t("Read aloud")}
               </button>
               <button
                 ref={closeDialogRef}
@@ -498,7 +570,7 @@ export function CommunicationBoard() {
                   returnFocusRef.current?.focus();
                 }}
               >
-                Close
+                {t("Close")}
               </button>
             </div>
           </div>

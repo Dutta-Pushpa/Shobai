@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { usePreferences } from "@/components/preferences-provider";
+import { translateUi } from "@/lib/i18n/messages";
 import type { AccessPreferences } from "@/types/preferences";
 
 const modes = [
@@ -65,23 +66,24 @@ export function SettingsForm() {
     setPreference,
     setUiLanguage,
     resetPreferences,
+    t,
   } = usePreferences();
   const [announcement, setAnnouncement] = useState("");
 
   const update = <Key extends keyof AccessPreferences>(
     key: Key,
     value: AccessPreferences[Key],
-    label: string,
   ) => {
     setPreference(key, value);
-    setAnnouncement(`${label} preference updated.`);
+    setAnnouncement(t("Preference updated."));
   };
 
   return (
     <div className="settings-layout">
       <p className="notice" role="note">
-        Preferences are optional, combinable, and stored only in this browser.
-        They are not a disability profile, and you can reset them at any time.
+        {t(
+          "Preferences are optional, combinable, and stored only in this browser. They are not a disability profile, and you can reset them at any time.",
+        )}
       </p>
 
       <form
@@ -90,10 +92,11 @@ export function SettingsForm() {
         aria-describedby="settings-storage-note"
       >
         <fieldset className="form-group">
-          <legend>Content language</legend>
+          <legend>{t("Content language")}</legend>
           <p className="field-hint" id="language-hint">
-            Used for extraction warnings and generated text when AI adaptation is
-            enabled.
+            {t(
+              "Used for extraction warnings and generated text when AI adaptation is enabled.",
+            )}
           </p>
           <div className="choice-row" aria-describedby="language-hint">
             {(
@@ -108,9 +111,7 @@ export function SettingsForm() {
                   name="language"
                   value={option.value}
                   checked={preferences.language === option.value}
-                  onChange={() =>
-                    update("language", option.value, "Content language")
-                  }
+                  onChange={() => update("language", option.value)}
                 />
                 <span>{option.label}</span>
               </label>
@@ -119,9 +120,9 @@ export function SettingsForm() {
         </fieldset>
 
         <fieldset className="form-group">
-          <legend>Interface language</legend>
+          <legend>{t("Interface language")}</legend>
           <p className="field-hint" id="ui-language-hint">
-            Changes navigation and landing page labels in this browser.
+            {t("Changes navigation and landing page labels in this browser.")}
           </p>
           <div className="choice-row" aria-describedby="ui-language-hint">
             <label className="choice">
@@ -132,7 +133,9 @@ export function SettingsForm() {
                 checked={uiLanguage === "en"}
                 onChange={() => {
                   setUiLanguage("en");
-                  setAnnouncement("Interface language set to English.");
+                  setAnnouncement(
+                    translateUi("en", "Interface language set to English."),
+                  );
                 }}
               />
               <span>EN (UI)</span>
@@ -145,7 +148,9 @@ export function SettingsForm() {
                 checked={uiLanguage === "bn"}
                 onChange={() => {
                   setUiLanguage("bn");
-                  setAnnouncement("Interface language set to Bangla.");
+                  setAnnouncement(
+                    translateUi("bn", "Interface language set to Bangla."),
+                  );
                 }}
               />
               <span>বাংলা (UI)</span>
@@ -154,9 +159,9 @@ export function SettingsForm() {
         </fieldset>
 
         <fieldset className="form-group">
-          <legend>Presentation</legend>
+          <legend>{t("Presentation")}</legend>
           <p className="field-hint">
-            These options apply immediately and are saved on this device.
+            {t("These options apply immediately and are saved on this device.")}
           </p>
           <div className="stack">
             {presentationOptions.map((option) => (
@@ -165,12 +170,14 @@ export function SettingsForm() {
                   type="checkbox"
                   checked={Boolean(preferences[option.key])}
                   onChange={(event) =>
-                    update(option.key, event.target.checked, option.label)
+                    update(option.key, event.target.checked)
                   }
                 />
                 <span>
-                  <strong>{option.label}</strong>
-                  <span className="choice-description">{option.description}</span>
+                  <strong>{t(option.label)}</strong>
+                  <span className="choice-description">
+                    {t(option.description)}
+                  </span>
                 </span>
               </label>
             ))}
@@ -178,11 +185,11 @@ export function SettingsForm() {
         </fieldset>
 
         <fieldset className="form-group">
-          <legend>Default reading mode</legend>
+          <legend>{t("Default reading mode")}</legend>
           <p className="field-hint">
-            Saved as a default for the reader. AI-generated content appears only
-            when a server provider is configured and you enable AI adaptation on
-            the reader.
+            {t(
+              "Saved as a default for the reader. AI-generated content appears only when a server provider is configured and you enable AI adaptation on the reader.",
+            )}
           </p>
           <div className="stack">
             {modes.map((mode) => (
@@ -192,13 +199,13 @@ export function SettingsForm() {
                   name="defaultMode"
                   value={mode.value}
                   checked={preferences.defaultMode === mode.value}
-                  onChange={() =>
-                    update("defaultMode", mode.value, "Default reading mode")
-                  }
+                  onChange={() => update("defaultMode", mode.value)}
                 />
                 <span>
-                  <strong>{mode.label}</strong>
-                  <span className="choice-description">{mode.description}</span>
+                  <strong>{t(mode.label)}</strong>
+                  <span className="choice-description">
+                    {t(mode.description)}
+                  </span>
                 </span>
               </label>
             ))}
@@ -206,32 +213,36 @@ export function SettingsForm() {
         </fieldset>
 
         <fieldset className="form-group" aria-describedby="later-features-note">
-          <legend>Available in later phases</legend>
+          <legend>{t("Available in later phases")}</legend>
           <p className="field-hint" id="later-features-note">
-            These controls are disabled because AI image descriptions and
-            editable synchronized captions are not implemented. Server speech is
-            optional; browser speech is available when the device has a matching
-            voice.
+            {t(
+              "These controls are disabled because AI image descriptions and editable synchronized captions are not implemented. Server speech is optional; browser speech is available when the device has a matching voice.",
+            )}
           </p>
           <div className="stack">
             <label className="choice choice-block choice-disabled">
               <input type="checkbox" checked={false} readOnly disabled />
               <span>
-                <strong>Image descriptions</strong>{" "}
-                <span className="status-chip-muted">Not implemented</span>
+                <strong>{t("Image descriptions")}</strong>{" "}
+                <span className="status-chip-muted">
+                  {t("Not implemented")}
+                </span>
                 <span className="choice-description">
-                  Requires the AI description phase. Not available.
+                  {t("Requires the AI description phase. Not available.")}
                 </span>
               </span>
             </label>
             <label className="choice choice-block choice-disabled">
               <input type="checkbox" checked={false} readOnly disabled />
               <span>
-                <strong>Captions</strong>{" "}
-                <span className="status-chip-muted">Not implemented</span>
+                <strong>{t("Captions")}</strong>{" "}
+                <span className="status-chip-muted">
+                  {t("Not implemented")}
+                </span>
                 <span className="choice-description">
-                  Editable captions and synchronized highlighting are not
-                  implemented. The transcript is available now.
+                  {t(
+                    "Editable captions and synchronized highlighting are not implemented. The transcript is available now.",
+                  )}
                 </span>
               </span>
             </label>
@@ -244,18 +255,20 @@ export function SettingsForm() {
             className="button button-secondary"
             onClick={() => {
               resetPreferences();
-              setAnnouncement("Preferences reset to defaults.");
+              setAnnouncement(t("Preferences reset to defaults."));
             }}
           >
-            Reset preferences
+            {t("Reset preferences")}
           </button>
         </div>
       </form>
 
       <section className="settings-preview" aria-labelledby="settings-preview-title">
-        <h2 id="settings-preview-title">Live readability preview</h2>
+        <h2 id="settings-preview-title">{t("Live readability preview")}</h2>
         <p className="field-hint">
-          Your typography, spacing, and contrast choices update this sample immediately.
+          {t(
+            "Your typography, spacing, and contrast choices update this sample immediately.",
+          )}
         </p>
         <div className="preview-sample">
           <p lang="en">
@@ -270,8 +283,10 @@ export function SettingsForm() {
 
       <p className="field-hint" id="settings-storage-note">
         {hydrated
-          ? "Preferences are stored in this browser only. Clearing site data removes them."
-          : "Loading saved preferences…"}
+          ? t(
+              "Preferences are stored in this browser only. Clearing site data removes them.",
+            )
+          : t("Loading saved preferences…")}
       </p>
       <p className="visually-hidden" role="status" aria-live="polite">
         {announcement}

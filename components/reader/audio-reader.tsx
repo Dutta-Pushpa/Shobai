@@ -39,10 +39,12 @@ function speechLanguage(language: ProcessedDocument["language"]): SpeechLanguage
 function Transcript({
   sections,
   activeSection,
+  language,
   onRead,
 }: {
   sections: ContentSection[];
   activeSection: number;
+  language: ProcessedDocument["language"];
   onRead?: (index: number) => void;
 }) {
   return (
@@ -55,7 +57,9 @@ function Transcript({
             key={section.id}
           >
             <div className="section-meta">
-              <h4>{section.heading ?? `Section ${index + 1}`}</h4>
+              <h4 lang={section.heading ? language : undefined}>
+                {section.heading ?? `Section ${index + 1}`}
+              </h4>
               {onRead ? (
                 <button
                   type="button"
@@ -67,7 +71,9 @@ function Transcript({
                 </button>
               ) : null}
             </div>
-            <div className="source-text">{section.originalText}</div>
+            <div className="source-text" lang={language}>
+              {section.originalText}
+            </div>
           </article>
         ))}
       </div>
@@ -85,7 +91,11 @@ function CheckingSpeech({ processed }: { processed: ProcessedDocument }) {
       <p className="status-region" role="status" aria-live="polite">
         Checking for a configured server voice…
       </p>
-      <Transcript sections={processed.sections} activeSection={0} />
+      <Transcript
+        sections={processed.sections}
+        activeSection={0}
+        language={processed.language}
+      />
     </div>
   );
 }
@@ -336,6 +346,7 @@ function BrowserAudioReader({
           <Transcript
             sections={processed.sections}
             activeSection={activeSection}
+            language={processed.language}
             onRead={speakFrom}
           />
         </div>
@@ -347,6 +358,7 @@ function BrowserAudioReader({
           <Transcript
             sections={processed.sections}
             activeSection={activeSection}
+            language={processed.language}
           />
         </>
       )}
@@ -722,6 +734,7 @@ function ServerAudioReader({
         <Transcript
           sections={processed.sections}
           activeSection={activeSection}
+          language={processed.language}
           onRead={(index) => void playAt(index, 0)}
         />
       </div>

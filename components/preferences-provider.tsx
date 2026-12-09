@@ -9,7 +9,12 @@ import {
   useState,
 } from "react";
 import { preferencesSchema } from "@/lib/validation/input";
-import { UI_MESSAGES, type UiLanguage, type UiMessages } from "@/lib/i18n/messages";
+import {
+  UI_MESSAGES,
+  translateUi,
+  type UiLanguage,
+  type UiMessages,
+} from "@/lib/i18n/messages";
 import {
   defaultAccessPreferences,
   type AccessPreferences,
@@ -22,6 +27,7 @@ type PreferencesContextValue = {
   preferences: AccessPreferences;
   uiLanguage: UiLanguage;
   messages: UiMessages;
+  t: (text: string) => string;
   hydrated: boolean;
   setPreference: <Key extends keyof AccessPreferences>(
     key: Key,
@@ -43,7 +49,7 @@ function applyPreferences(
   root.dataset.contrast = preferences.highContrast ? "high" : "default";
   root.dataset.clutter = preferences.reducedClutter ? "reduced" : "default";
   root.dataset.keyboardFirst = preferences.keyboardFirst ? "true" : "false";
-  root.lang = uiLanguage === "bn" ? "bn" : preferences.language;
+  root.lang = uiLanguage;
 }
 
 export function PreferencesProvider({ children }: { children: React.ReactNode }) {
@@ -106,11 +112,17 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     setUiLanguageState("en");
   }, []);
 
+  const t = useCallback(
+    (text: string) => translateUi(uiLanguage, text),
+    [uiLanguage],
+  );
+
   const value = useMemo(
     () => ({
       preferences,
       uiLanguage,
       messages: UI_MESSAGES[uiLanguage],
+      t,
       hydrated,
       setPreference,
       setUiLanguage,
@@ -119,6 +131,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     [
       preferences,
       uiLanguage,
+      t,
       hydrated,
       setPreference,
       setUiLanguage,
