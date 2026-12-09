@@ -5,6 +5,7 @@ const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
 const ENDPOINT = `${BASE_URL}/api/extract`;
 const SPEECH_ENDPOINT = `${BASE_URL}/api/speech`;
 const HEALTH_ENDPOINT = `${BASE_URL}/api/health`;
+const AI_ENDPOINT = `${BASE_URL}/api/ai`;
 const fixtures = path.join(process.cwd(), "tests", "fixtures");
 
 async function waitForServer() {
@@ -81,8 +82,22 @@ async function main() {
       !JSON.stringify(healthPayload).includes("key"),
   );
   check(
+    "health reports optional AI and speech capability without secrets",
+    typeof healthPayload.capabilities?.ai?.configured === "boolean" &&
+      typeof healthPayload.capabilities?.speech?.configured === "boolean",
+  );
+  check(
     "health response is not cached",
     health.headers.get("cache-control") === "no-store",
+  );
+
+  const aiStatusResponse = await fetch(AI_ENDPOINT);
+  const aiStatusPayload = await aiStatusResponse.json();
+  check(
+    "AI status reports configuration before opt-in",
+    aiStatusResponse.status === 200 &&
+      typeof aiStatusPayload.ai?.configured === "boolean" &&
+      !JSON.stringify(aiStatusPayload).includes("key"),
   );
 
   const crossOrigin = await fetch(ENDPOINT, {

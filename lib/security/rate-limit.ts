@@ -108,6 +108,10 @@ export type RateLimitResult = {
   retryAfterSeconds: number;
 };
 
+type RateLimitOptions = {
+  maxRequests?: number;
+};
+
 /**
  * In-memory by default. Set UPSTASH_REDIS_REST_URL and
  * UPSTASH_REDIS_REST_TOKEN to use a shared Redis-compatible store across
@@ -118,7 +122,9 @@ export type RateLimitResult = {
 export async function checkRateLimit(
   key: string,
   now = Date.now(),
+  options: RateLimitOptions = {},
 ): Promise<RateLimitResult> {
+  const maxRequests = options.maxRequests ?? RATE_LIMIT.maxRequests;
   const store = upstashStore() ?? memoryStore;
   const hashedKey = createHash("sha256").update(key).digest("hex").slice(0, 32);
 
@@ -129,7 +135,7 @@ export async function checkRateLimit(
     state = await memoryStore.increment(hashedKey, now);
   }
 
-  if (state.count > RATE_LIMIT.maxRequests) {
+  if (state.count > maxRequests) {
     return {
       allowed: false,
       remaining: 0,
@@ -139,7 +145,7 @@ export async function checkRateLimit(
 
   return {
     allowed: true,
-    remaining: RATE_LIMIT.maxRequests - state.count,
+    remaining: maxRequests - state.count,
     retryAfterSeconds: 0,
   };
 }

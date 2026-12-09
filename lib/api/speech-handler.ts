@@ -3,11 +3,12 @@ import {
   declaredContentLength,
   readBodyWithLimit,
 } from "@/lib/api/read-body";
-import { REQUEST_ID_HEADER, TTS_LIMITS } from "@/lib/config";
+import { REQUEST_ID_HEADER, RATE_LIMIT, TTS_LIMITS } from "@/lib/config";
 import { AppError, toErrorResult } from "@/lib/errors";
 import { assertAllowedRequestOrigin } from "@/lib/security/origin";
 import { checkRateLimit, getClientKey } from "@/lib/security/rate-limit";
 import { getConfiguredSpeechProvider } from "@/lib/tts/azure";
+import { getSpeechCapability } from "@/lib/tts/capability";
 import { speechRequestSchema } from "@/lib/validation/speech";
 import type { SpeechStatusSuccess } from "@/types/speech";
 
@@ -18,17 +19,11 @@ const SECURITY_HEADERS = {
 
 export function handleSpeechStatus(): Response {
   const requestId = randomUUID();
-  const provider = getConfiguredSpeechProvider();
+  const speech = getSpeechCapability();
   const body: SpeechStatusSuccess = {
     ok: true,
     requestId,
-    speech: provider
-      ? {
-          configured: true,
-          provider: provider.name,
-          voices: provider.voices,
-        }
-      : { configured: false },
+    speech,
   };
 
   return Response.json(body, {
@@ -42,10 +37,16 @@ export async function handleSpeech(request: Request): Promise<Response> {
 
   try {
     assertAllowedRequestOrigin(request);
-    const limit = await checkRateLimit(`speech:${getClientKey(request)}`);
+    const limit = await checkRateLimit(
+      `speech:${getClientKey(request)}`,
+      Date.now(),
+      { maxRequests: RATE_LIMIT.speechMaxRequests },
+    );
     if (!limit.allowed) {
       throw new AppError("RATE_LIMITED", {
         retryAfterSeconds: limit.retryAfterSeconds,
+        nextStep:
+          "Server speech has reached its request limit for now. Wait a few minutes, or switch to browser speech or the transcript.",
       });
     }
 

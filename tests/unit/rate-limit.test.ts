@@ -46,6 +46,24 @@ describe("checkRateLimit", () => {
     expect((await checkRateLimit("client-d", 1_000)).allowed).toBe(true);
   });
 
+  it("supports a separate higher limit for speech requests", async () => {
+    for (let index = 0; index < RATE_LIMIT.speechMaxRequests; index += 1) {
+      expect(
+        (
+          await checkRateLimit("speech-client", 1_000, {
+            maxRequests: RATE_LIMIT.speechMaxRequests,
+          })
+        ).allowed,
+      ).toBe(true);
+    }
+
+    const blocked = await checkRateLimit("speech-client", 1_000, {
+      maxRequests: RATE_LIMIT.speechMaxRequests,
+    });
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterSeconds).toBeGreaterThan(0);
+  });
+
   it("uses the shared store when it is configured", async () => {
     vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://example.test");
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "test-token");

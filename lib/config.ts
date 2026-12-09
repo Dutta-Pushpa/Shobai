@@ -53,7 +53,13 @@ export const OCR_LANGUAGES = {
 
 export const RATE_LIMIT = {
   windowMs: 10 * 60 * 1000,
+  /** Extraction/feedback limit per client per window. */
   maxRequests: 30,
+  /**
+   * Speech is chunked one section at a time so a long document can require
+   * many requests. This bucket stays separate from extraction and is higher.
+   */
+  speechMaxRequests: 120,
   /** Upper bound for a shared-store round trip in the rate limiter. */
   storeTimeoutMs: 3_000,
 } as const;

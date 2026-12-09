@@ -1,0 +1,8 @@
+import { handleAiStatus } from "@/lib/api/ai-handler";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(): Promise<Response> {
+  return handleAiStatus();
+}

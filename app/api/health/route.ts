@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { getAiCapability } from "@/lib/ai/capability";
 import { REQUEST_ID_HEADER } from "@/lib/config";
+import { getSpeechCapability } from "@/lib/tts/capability";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,6 +29,13 @@ export async function GET(): Promise<Response> {
   ]);
   const checks = { pdf, ocr, canvas };
   const healthy = Object.values(checks).every((status) => status === "ok");
+  // Readiness reports only whether optional adapters are configured. Provider
+  // names, models, voices, and endpoints stay behind their dedicated endpoints
+  // so the public health payload remains bounded.
+  const capabilities = {
+    ai: { configured: getAiCapability().configured },
+    speech: { configured: getSpeechCapability().configured },
+  };
 
   return Response.json(
     {
@@ -34,6 +43,7 @@ export async function GET(): Promise<Response> {
       service: "shobai",
       status: healthy ? "healthy" : "degraded",
       checks,
+      capabilities,
       requestId,
     },
     {

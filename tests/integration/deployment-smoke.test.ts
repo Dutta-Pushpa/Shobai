@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
+const BASE_URL = process.env.SHOBAI_BASE_URL || "http://localhost:3000";
 
 async function fetchJson(path: string, init?: RequestInit) {
   const response = await fetch(`${BASE_URL}${path}`, {
@@ -41,10 +41,16 @@ describe("Deployment smoke tests", () => {
       service: string;
       status: string;
       requestId: string;
+      capabilities: {
+        ai: { configured: boolean };
+        speech: { configured: boolean };
+      };
     };
     expect(payload.ok).toBe(true);
     expect(payload.service).toBe("shobai");
     expect(payload.status).toBe("healthy");
+    expect(typeof payload.capabilities.ai.configured).toBe("boolean");
+    expect(typeof payload.capabilities.speech.configured).toBe("boolean");
     expect(payload.requestId).toBeTruthy();
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
@@ -101,6 +107,22 @@ describe("Deployment smoke tests", () => {
     expect(payload.ok).toBe(true);
     expect(typeof payload.speech.configured).toBe("boolean");
     // No API keys or secrets should be in the response.
+    const body = JSON.stringify(payload);
+    expect(body).not.toMatch(/TTS_API_KEY|AI_API_KEY|secret|password/i);
+  });
+
+  it("GET /api/ai reports configured status without leaking secrets", async (ctx) => {
+    if (!(await ensureServer(ctx))) return;
+    const response = await fetchJson("/api/ai");
+    expect(response.status).toBe(200);
+    const payload = (await response.json()) as {
+      ok: boolean;
+      requestId: string;
+      ai: { configured: boolean; provider?: string; model?: string };
+    };
+    expect(payload.ok).toBe(true);
+    expect(typeof payload.ai.configured).toBe("boolean");
+    expect(response.headers.get("cache-control")).toContain("no-store");
     const body = JSON.stringify(payload);
     expect(body).not.toMatch(/TTS_API_KEY|AI_API_KEY|secret|password/i);
   });
