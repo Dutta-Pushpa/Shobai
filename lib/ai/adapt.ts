@@ -15,6 +15,40 @@ function numericTokens(text: string): string[] {
   return text.match(/\p{Nd}+(?:[.,]\p{Nd}+)*/gu) ?? [];
 }
 
+const NEGATION_PATTERNS = [
+  /\b(?:not|no|never|without|avoid|stop|cannot|can't|don't|doesn't|didn't|must not|should not|do not|does not)\b/giu,
+  /(?:না|নয়|নেই|কখনো|ছাড়া|নিষেধ|ভুলবেন না|করবেন না)/gu,
+];
+
+const MEASUREMENT_PATTERN =
+  /\b\p{Nd}+(?:[.,]\p{Nd}+)?\s?(?:mg|ml|mcg|µg|kg|g|%|hours?|hrs?|days?|weeks?|months?|minutes?|mins?|times?|doses?|tablets?|capsules?)\b/giu;
+
+const DATE_TIME_PATTERN =
+  /\b(?:\p{Nd}{1,4}[./-]\p{Nd}{1,2}[./-]\p{Nd}{1,4}|\p{Nd}{1,2}:\p{Nd}{2}(?:\s?[ap]\.?m\.?)?)\b/giu;
+
+const SAFETY_PATTERNS = [
+  /\b(?:warning|danger|emergency|urgent|allergic|allergy|reaction|side effect|overdose|hospital|doctor|clinic|call)\b/giu,
+  /(?:সতর্ক|জরুরি|বিপদ|অ্যালার্জি|প্রতিক্রিয়া|ওভারডোজ|হাসপাতাল|চিকিৎসক|ডাক্তার)/gu,
+];
+
+function matchedTerms(text: string, patterns: RegExp[]): string[] {
+  const terms = new Set<string>();
+  for (const pattern of patterns) {
+    for (const match of text.matchAll(pattern)) {
+      const term = match[0].trim().toLocaleLowerCase();
+      if (term) terms.add(term);
+    }
+  }
+  return [...terms];
+}
+
+function missingTerms(source: string, generated: string, patterns: RegExp[]): string[] {
+  const generatedLower = generated.toLocaleLowerCase();
+  return matchedTerms(source, patterns).filter(
+    (term) => !generatedLower.includes(term),
+  );
+}
+
 function generatedContentTexts(adapted: {
   simpleText?: string;
   keyPoints?: string[];
@@ -31,7 +65,13 @@ function generatedContentTexts(adapted: {
   return texts;
 }
 
-function numericPreservationNotes(
+/**
+ * Best-effort source-preservation checks. These are deliberately conservative:
+ * they cannot prove the adaptation is faithful, but they surface omissions of
+ * numbers, measurements, dates, negation, and safety-critical terms so the UI
+ * can warn instead of presenting generated text as equivalent to the source.
+ */
+function preservationNotes(
   originalText: string,
   adapted: {
     simpleText?: string;
@@ -40,19 +80,64 @@ function numericPreservationNotes(
     uncertainties?: string[];
   },
 ): string[] {
-  const generatedTexts = generatedContentTexts(adapted);
-  const generated = new Set(
-    generatedTexts.flatMap((text) => numericTokens(text)),
+  const generatedText = generatedContentTexts(adapted).join("\n");
+  const notes: string[] = [];
+
+  const generatedNumbers = new Set(numericTokens(generatedText));
+  const missingNumbers = unique(numericTokens(originalText)).filter(
+    (token) => !generatedNumbers.has(token),
   );
-  const missing = unique(numericTokens(originalText)).filter(
-    (token) => !generated.has(token),
+  if (missingNumbers.length > 0) {
+    notes.push(
+      `The generated output omits number${missingNumbers.length === 1 ? "" : "s"} from the source: ${missingNumbers
+        .slice(0, 5)
+        .join(", ")}. Check the source before relying on the adaptation.`,
+    );
+  }
+
+  const missingMeasurements = missingTerms(
+    originalText,
+    generatedText,
+    [MEASUREMENT_PATTERN],
   );
-  if (missing.length === 0) return [];
-  return [
-    `The generated output omits number${missing.length === 1 ? "" : "s"} from the source: ${missing
-      .slice(0, 5)
-      .join(", ")}. Check the source before relying on the adaptation.`,
-  ];
+  if (missingMeasurements.length > 0) {
+    notes.push(
+      `The generated output may have dropped measurement${missingMeasurements.length === 1 ? "" : "s"} or units: ${missingMeasurements
+        .slice(0, 5)
+        .join(", ")}. Verify doses, quantities, and units against the source.`,
+    );
+  }
+
+  const missingDates = missingTerms(originalText, generatedText, [
+    DATE_TIME_PATTERN,
+  ]);
+  if (missingDates.length > 0) {
+    notes.push(
+      `The generated output may have dropped date or time value${missingDates.length === 1 ? "" : "s"}: ${missingDates
+        .slice(0, 5)
+        .join(", ")}. Verify them against the source.`,
+    );
+  }
+
+  const missingNegations = missingTerms(originalText, generatedText, NEGATION_PATTERNS);
+  if (missingNegations.length > 0) {
+    notes.push(
+      `The generated output may have changed negation or a restriction (${missingNegations
+        .slice(0, 5)
+        .join(", ")}). Check warnings and instructions against the source.`,
+    );
+  }
+
+  const missingSafetyTerms = missingTerms(originalText, generatedText, SAFETY_PATTERNS);
+  if (missingSafetyTerms.length > 0) {
+    notes.push(
+      `The generated output may have omitted safety-critical wording (${missingSafetyTerms
+        .slice(0, 5)
+        .join(", ")}). Read the source warnings before relying on the adaptation.`,
+    );
+  }
+
+  return notes;
 }
 
 function sourceInput(document: ProcessedDocument): {
@@ -136,7 +221,7 @@ function mergeSection(
 
   const generatedNotes = [...(adapted.uncertainties ?? [])];
   generatedNotes.push(
-    ...numericPreservationNotes(section.originalText, adapted),
+    ...preservationNotes(section.originalText, adapted),
   );
   if (generatedNotes.length > 0) {
     next.uncertainties = unique([
@@ -210,8 +295,15 @@ export async function adaptDocument(
   >();
   const duplicateIds = new Set<string>();
   for (const item of parsed.data.sections) {
-    if (adaptedById.has(item.id)) duplicateIds.add(item.id);
-    adaptedById.set(item.id, item);
+    const existing = adaptedById.get(item.id);
+    if (existing) {
+      duplicateIds.add(item.id);
+      if (!hasGeneratedOutput(existing) || hasGeneratedOutput(item)) {
+        adaptedById.set(item.id, item);
+      }
+    } else {
+      adaptedById.set(item.id, item);
+    }
   }
 
   const requestedIds = new Set(input.sections.map((section) => section.id));

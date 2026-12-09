@@ -19,6 +19,17 @@ describe("OpenAI-compatible provider", () => {
     expect(getConfiguredAiProvider()).toBeNull();
   });
 
+  it("does not send the provider key to a non-HTTPS URL", () => {
+    vi.stubEnv("AI_API_URL", "http://ai.example/v1/chat/completions");
+    vi.stubEnv("AI_API_KEY", "test-secret");
+    vi.stubEnv("AI_MODEL", "test-model");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(getConfiguredAiProvider()).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("sends a bounded JSON request and parses fenced JSON content", async () => {
     vi.stubEnv(
       "AI_API_URL",

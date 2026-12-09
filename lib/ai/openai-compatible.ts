@@ -26,6 +26,67 @@ function configuredValue(name: string): string | null {
   return value ? value : null;
 }
 
+function configuredHttpsUrl(name: string): string | null {
+  const value = configuredValue(name);
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readResponseTextWithLimit(
+  response: Response,
+  maxBytes: number,
+): Promise<string> {
+  const declared = Number(response.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new Error("AI provider response exceeded the size limit.");
+  }
+
+  const body = response.body;
+  if (!body) {
+    const text = await response.text();
+    if (text.length > maxBytes) {
+      throw new Error("AI provider response exceeded the size limit.");
+    }
+    return text;
+  }
+
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error("AI provider response exceeded the size limit.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // The stream may already be released after cancellation.
+    }
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 function parseContent(content: unknown): unknown {
   if (typeof content === "object" && content !== null) return content;
   if (typeof content !== "string") {
@@ -41,7 +102,7 @@ function parseContent(content: unknown): unknown {
 }
 
 export function getConfiguredAiProvider(): AdaptationProvider | null {
-  const url = configuredValue("AI_API_URL");
+  const url = configuredHttpsUrl("AI_API_URL");
   const apiKey = configuredValue("AI_API_KEY");
   const model = configuredValue("AI_MODEL");
   if (!url || !apiKey || !model) return null;
@@ -77,17 +138,21 @@ export function getConfiguredAiProvider(): AdaptationProvider | null {
           cache: "no-store",
         });
 
-        const raw = await response.text();
         if (!response.ok) {
+          // Drain a bounded amount so the connection can close without keeping
+          // a very large error body in memory.
+          await response.body?.cancel().catch(() => undefined);
           throw new Error(`AI provider returned HTTP ${response.status}.`);
         }
         const responseContentType = response.headers.get("content-type") ?? "";
         if (!responseContentType.toLowerCase().includes("application/json")) {
+          await response.body?.cancel().catch(() => undefined);
           throw new Error("AI provider returned a non-JSON response.");
         }
-        if (raw.length > AI_LIMITS.maxResponseChars) {
-          throw new Error("AI provider response exceeded the size limit.");
-        }
+        const raw = await readResponseTextWithLimit(
+          response,
+          AI_LIMITS.maxResponseChars,
+        );
 
         const payload = JSON.parse(raw) as {
           choices?: Array<{ message?: { content?: unknown } }>;

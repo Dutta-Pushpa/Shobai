@@ -131,6 +131,26 @@ describe("adaptDocument", () => {
     expect(adapted.sections[0].originalText).toContain("42 mg");
   });
 
+  it("flags dropped negation and safety wording", async () => {
+    const original = documentWithSections();
+    const adapted = await adaptDocument(original, {
+      requested: true,
+      provider: providerReturning({
+        sections: [
+          {
+            id: "section-1",
+            simpleText: "The dose is 42 mg and may be taken freely.",
+          },
+        ],
+      }),
+    });
+
+    const notes = adapted.sections[0].uncertainties.join(" ").toLowerCase();
+    expect(notes).toContain("negation");
+    expect(notes).toContain("do not");
+    expect(adapted.sections[0].originalText).toContain("Do not exceed");
+  });
+
   it("leaves source-only views when adaptation is disabled or unavailable", async () => {
     const original = documentWithSections();
     const disabled = await adaptDocument(original, {

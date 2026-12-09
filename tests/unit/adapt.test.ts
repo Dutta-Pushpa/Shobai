@@ -181,4 +181,25 @@ describe("adaptDocument", () => {
     expect(result.sections[0].simpleText).toBe("Updated version at 100.");
     expect(result.adaptation?.warnings.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("keeps an earlier usable duplicate when the last duplicate has no generated output", async () => {
+    const provider = mockProvider(async () => ({
+      sections: [
+        { id: "section-1", simpleText: "Usable version at 100." },
+        { id: "section-1" },
+        { id: "section-2", simpleText: "Cool vapor forms clouds." },
+      ],
+    }));
+
+    const result = await adaptDocument(sampleDocument(), {
+      requested: true,
+      provider,
+    });
+
+    expect(result.adaptation?.status).toBe("partial");
+    expect(result.sections[0].simpleText).toBe("Usable version at 100.");
+    expect(result.adaptation?.warnings).toEqual(
+      expect.arrayContaining([expect.stringContaining("duplicate")]),
+    );
+  });
 });
