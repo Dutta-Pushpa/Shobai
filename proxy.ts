@@ -9,23 +9,88 @@ const NO_STORE_HEADERS = {
   "x-content-type-options": "nosniff",
 } as const;
 
+const isDevelopment = process.env.NODE_ENV !== "production";
+
+function buildContentSecurityPolicy(nonce: string, reportOnly: boolean): string {
+  const reportUri = process.env.CSP_REPORT_URI?.trim();
+  const directives = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDevelopment ? " 'unsafe-eval'" : ""}`,
+    reportOnly ? "style-src 'self'" : "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "media-src 'self' blob:",
+    `connect-src 'self'${isDevelopment ? " ws: wss:" : ""}`,
+    "worker-src 'self' blob:",
+    "child-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ];
+  if (reportOnly && reportUri) {
+    directives.push(`report-uri ${reportUri}`);
+  }
+  return directives.join("; ");
+}
+
+function applyCsp(response: NextResponse, nonce: string): NextResponse {
+  response.headers.set(
+    "Content-Security-Policy",
+    buildContentSecurityPolicy(nonce, false),
+  );
+  if (process.env.CSP_REPORT_URI?.trim()) {
+    response.headers.set(
+      "Content-Security-Policy-Report-Only",
+      buildContentSecurityPolicy(nonce, true),
+    );
+  }
+  return response;
+}
+
+function nextWithNonce(request: NextRequest, nonce: string): NextResponse {
+  const requestHeaders = new Headers(request.headers);
+  // Next.js reads the nonce from the request's CSP header when rendering its
+  // own script tags. Set it before the response is produced, then send the same
+  // policy back to the browser.
+  requestHeaders.set(
+    "content-security-policy",
+    buildContentSecurityPolicy(nonce, false),
+  );
+  // Overwrite any client-supplied value so app code can trust this header.
+  requestHeaders.set("x-nonce", nonce);
+  return applyCsp(
+    NextResponse.next({ request: { headers: requestHeaders } }),
+    nonce,
+  );
+}
+
 export function proxy(request: NextRequest) {
+  const nonce = crypto.randomUUID().replace(/-/g, "");
+
   // Keep the health check available to the hosting platform without exposing
   // any application data. All other paths are gated when basic auth is enabled.
   if (request.nextUrl.pathname === "/api/health") {
-    return NextResponse.next();
+    return nextWithNonce(request, nonce);
   }
 
   const status = getBasicAuthStatus();
-  if (status.state === "disabled") return NextResponse.next();
+  if (status.state === "disabled") return nextWithNonce(request, nonce);
 
   if (status.state === "misconfigured") {
-    return new NextResponse(
-      "Access control is misconfigured. Set both SHOBAI_BASIC_AUTH_USER and SHOBAI_BASIC_AUTH_PASSWORD, or neither.",
-      {
-        status: 503,
-        headers: { ...NO_STORE_HEADERS, "content-type": "text/plain; charset=utf-8" },
-      },
+    return applyCsp(
+      new NextResponse(
+        "Access control is misconfigured. Set both SHOBAI_BASIC_AUTH_USER and SHOBAI_BASIC_AUTH_PASSWORD, or neither.",
+        {
+          status: 503,
+          headers: {
+            ...NO_STORE_HEADERS,
+            "content-type": "text/plain; charset=utf-8",
+          },
+        },
+      ),
+      nonce,
     );
   }
 
@@ -35,17 +100,20 @@ export function proxy(request: NextRequest) {
       status.credentials,
     )
   ) {
-    return new NextResponse("Authentication required.", {
-      status: 401,
-      headers: {
-        ...NO_STORE_HEADERS,
-        "content-type": "text/plain; charset=utf-8",
-        "www-authenticate": 'Basic realm="Shobai", charset="UTF-8"',
-      },
-    });
+    return applyCsp(
+      new NextResponse("Authentication required.", {
+        status: 401,
+        headers: {
+          ...NO_STORE_HEADERS,
+          "content-type": "text/plain; charset=utf-8",
+          "www-authenticate": 'Basic realm="Shobai", charset="UTF-8"',
+        },
+      }),
+      nonce,
+    );
   }
 
-  return NextResponse.next();
+  return nextWithNonce(request, nonce);
 }
 
 export const config = {

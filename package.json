@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "test:ui": "node scripts/smoke-ui.mjs",
     "test:api": "node scripts/smoke-api.mjs",
+    "check-secrets": "node scripts/check-secrets.mjs",
     "eval:live": "node scripts/evaluate-live.mjs",
     "fixtures:generate": "node scripts/generate-fixtures.mjs"
   },

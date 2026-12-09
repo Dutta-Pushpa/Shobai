@@ -29,7 +29,9 @@ const SECRET_PATTERNS: Array<{ rule: string; pattern: RegExp }> = [
   },
   {
     rule: "Secret assignment",
-    pattern: /(secret|password|token)[\s=:]+['"]?[A-Za-z0-9_\-\.]{12,}['"]?/gi,
+    // Only quoted literals. Environment references and variable names are code,
+    // not committed credentials.
+    pattern: /(secret|password|token)[\s=:]+['"][A-Za-z0-9_\-\.]{12,}['"]/gi,
   },
 ];
 

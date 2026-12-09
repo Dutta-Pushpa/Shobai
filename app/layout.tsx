@@ -24,6 +24,10 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
 };
 
+// A per-request CSP nonce must be present in the rendered HTML. Rendering pages
+// dynamically lets Next.js attach the nonce it receives from proxy.ts.
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {

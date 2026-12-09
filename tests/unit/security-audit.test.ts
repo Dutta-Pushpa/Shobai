@@ -53,11 +53,18 @@ describe("auditSecretsInText", () => {
   it("reports correct line numbers", () => {
     const matches = auditSecretsInText(
       "config.ts",
-      "line one\nconst secret = process.env.NEXT_PUBLIC_KEY;\nline three",
+      'line one\nconst secret = "abcdefghijklmnop";\nline three',
     );
-    expect(matches.length).toBe(2);
+    expect(matches.length).toBe(1);
     expect(matches[0].line).toBe(2);
-    expect(matches[1].line).toBe(2);
+  });
+
+  it("does not flag environment references as hard-coded secrets", () => {
+    const matches = auditSecretsInText(
+      "lib/security/basic-auth.ts",
+      "const password = process.env.SHOBAI_BASIC_AUTH_PASSWORD;",
+    );
+    expect(matches).toEqual([]);
   });
 });
 

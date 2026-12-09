@@ -38,13 +38,30 @@ const memoryStore: RateLimitStore = {
 
 const UPSTASH_KEY_PREFIX = "shobai:rate:";
 
+function httpsBaseUrl(value: string | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return null;
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    return null;
+  }
+}
+
+function windowStart(now: number): number {
+  return Math.floor(now / RATE_LIMIT.windowMs) * RATE_LIMIT.windowMs;
+}
+
 function upstashStore(): RateLimitStore | null {
-  const url = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/$/, "");
+  const url = httpsBaseUrl(process.env.UPSTASH_REDIS_REST_URL);
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) return null;
 
   return {
     async increment(key, now) {
+      const bucketStart = windowStart(now);
+      const bucketKey = `${UPSTASH_KEY_PREFIX}${key}:${bucketStart}`;
       const response = await fetch(`${url}/pipeline`, {
         method: "POST",
         headers: {
@@ -52,11 +69,12 @@ function upstashStore(): RateLimitStore | null {
           "content-type": "application/json",
         },
         body: JSON.stringify([
-          ["INCR", `${UPSTASH_KEY_PREFIX}${key}`],
-          ["PEXPIRE", `${UPSTASH_KEY_PREFIX}${key}`, RATE_LIMIT.windowMs],
-          ["PTTL", `${UPSTASH_KEY_PREFIX}${key}`],
+          ["INCR", bucketKey],
+          ["PEXPIRE", bucketKey, RATE_LIMIT.windowMs],
+          ["PTTL", bucketKey],
         ]),
         cache: "no-store",
+        signal: AbortSignal.timeout(RATE_LIMIT.storeTimeoutMs),
       });
 
       if (!response.ok) {
@@ -72,14 +90,13 @@ function upstashStore(): RateLimitStore | null {
       }
 
       const count = Number(payload[0]?.result);
-      const ttl = Number(payload[2]?.result);
       if (!Number.isFinite(count) || count <= 0) {
         throw new Error("Rate-limit store returned an invalid count.");
       }
 
       return {
         count,
-        resetAt: now + (Number.isFinite(ttl) && ttl > 0 ? ttl : RATE_LIMIT.windowMs),
+        resetAt: bucketStart + RATE_LIMIT.windowMs,
       };
     },
   };
@@ -127,15 +144,99 @@ export async function checkRateLimit(
   };
 }
 
-export function resetRateLimits(): void {
+async function resetSharedRateLimits(): Promise<void> {
+  const url = httpsBaseUrl(process.env.UPSTASH_REDIS_REST_URL);
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) return;
+
+  let cursor = "0";
+  for (let page = 0; page < 50; page += 1) {
+    const scanResponse = await fetch(`${url}/pipeline`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify([
+        ["SCAN", cursor, "MATCH", `${UPSTASH_KEY_PREFIX}*`, "COUNT", 100],
+      ]),
+      cache: "no-store",
+      signal: AbortSignal.timeout(RATE_LIMIT.storeTimeoutMs),
+    });
+    if (!scanResponse.ok) {
+      throw new Error(`Rate-limit store returned ${scanResponse.status}.`);
+    }
+
+    const payload = (await scanResponse.json()) as Array<{
+      result?: unknown;
+      error?: string;
+    }>;
+    const result = payload[0]?.result;
+    if (payload[0]?.error || !Array.isArray(result)) {
+      throw new Error("Rate-limit store rejected the scan command.");
+    }
+
+    const [nextCursor, keys] = result as [string, string[]];
+    if (Array.isArray(keys) && keys.length > 0) {
+      const deleteResponse = await fetch(`${url}/pipeline`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(keys.map((key) => ["DEL", key])),
+        cache: "no-store",
+        signal: AbortSignal.timeout(RATE_LIMIT.storeTimeoutMs),
+      });
+      if (!deleteResponse.ok) {
+        throw new Error(`Rate-limit store returned ${deleteResponse.status}.`);
+      }
+    }
+
+    cursor = String(nextCursor ?? "0");
+    if (cursor === "0") break;
+  }
+}
+
+export type RateLimitResetResult = {
+  sharedStore: "cleared" | "not_configured" | "failed";
+};
+
+/**
+ * Clears local buckets synchronously and, when configured, removes shared
+ * buckets from the Upstash store. The returned promise settles after the remote
+ * cleanup attempt so an admin can report whether the shared store was actually
+ * cleared.
+ */
+export async function resetRateLimits(): Promise<RateLimitResetResult> {
   buckets.clear();
+  const url = httpsBaseUrl(process.env.UPSTASH_REDIS_REST_URL);
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) return { sharedStore: "not_configured" };
+  try {
+    await resetSharedRateLimits();
+    return { sharedStore: "cleared" };
+  } catch {
+    return { sharedStore: "failed" };
+  }
 }
 
 export function getClientKey(request: Request): string {
+  // x-real-ip is typically set by the nearest trusted proxy. For
+  // x-forwarded-for, prefer the right-most value because a client can prepend
+  // spoofed addresses before a trusted proxy appends the observed address.
+  // Deployments must strip untrusted forwarding headers at the edge.
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+    const values = forwarded
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+    const observed = values.at(-1);
+    if (observed) return observed;
   }
-  return request.headers.get("x-real-ip")?.trim() || "local";
+  return "local";
 }

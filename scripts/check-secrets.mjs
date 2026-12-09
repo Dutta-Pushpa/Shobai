@@ -10,9 +10,24 @@
  *   node scripts/check-secrets.mjs --paths .next/standalone
  */
 
-import { readdir } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 
-const DEFAULT_PATHS = ["app", "components", "lib", "types", "scripts", "tests"];
+const DEFAULT_PATHS = [
+  "app",
+  "components",
+  "lib",
+  "types",
+  "scripts",
+  "tests",
+  "public",
+  "next.config.ts",
+  "proxy.ts",
+  ".env.example",
+];
+
+// This unit test intentionally contains fake credentials so it can verify the
+// audit helper. It is not shipped and is excluded from the release scan.
+const SKIP_FILES = new Set(["tests/unit/security-audit.test.ts"]);
 
 const SECRET_PATTERNS = [
   {
@@ -33,7 +48,9 @@ const SECRET_PATTERNS = [
   },
   {
     rule: "Secret assignment",
-    pattern: /(secret|password|token)[\s=:]+['"]?[A-Za-z0-9_\-\.]{12,}['"]?/gi,
+    // Only quoted literals. `password = process.env.PASSWORD` and similar
+    // references are code, not committed credentials.
+    pattern: /(secret|password|token)[\s=:]+['"][A-Za-z0-9_\-\.]{12,}['"]/gi,
   },
 ];
 
@@ -55,21 +72,45 @@ function isTextFile(filePath) {
   return TEXT_EXTENSIONS.has(ext);
 }
 
+function normalizePath(filePath) {
+  return filePath.replaceAll("\\", "/");
+}
+
+function shouldSkipFile(filePath) {
+  return SKIP_FILES.has(normalizePath(filePath));
+}
+
 async function readDirectoryRecursive(dir) {
   const results = [];
   const entries = await readdir(dir, { withFileTypes: true });
   for (const entry of entries) {
     const fullPath = `${dir}/${entry.name}`;
     if (entry.isDirectory()) {
-      if (entry.name === "node_modules" || entry.name === ".git") {
+      if (
+        entry.name === "node_modules" ||
+        entry.name === ".git" ||
+        entry.name === ".next"
+      ) {
         continue;
       }
       results.push(...(await readDirectoryRecursive(fullPath)));
-    } else if (entry.isFile() && isTextFile(fullPath)) {
+    } else if (
+      entry.isFile() &&
+      isTextFile(fullPath) &&
+      !shouldSkipFile(fullPath)
+    ) {
       results.push(fullPath);
     }
   }
   return results;
+}
+
+async function filesForPath(scanPath) {
+  const info = await stat(scanPath);
+  if (info.isFile()) {
+    return isTextFile(scanPath) && !shouldSkipFile(scanPath) ? [scanPath] : [];
+  }
+  return readDirectoryRecursive(scanPath);
 }
 
 function auditSecretsInText(file, contents) {
@@ -98,12 +139,11 @@ async function main() {
   const files = [];
   for (const scanPath of scanPaths) {
     try {
-      const filePaths = await readDirectoryRecursive(scanPath);
+      const filePaths = await filesForPath(scanPath);
       for (const filePath of filePaths) {
         try {
-          const fs = await import("node:fs/promises");
-          const contents = await fs.readFile(filePath, "utf8");
-          files.push({ path: filePath, contents });
+          const contents = await readFile(filePath, "utf8");
+          files.push({ path: normalizePath(filePath), contents });
         } catch {
           // Skip unreadable files.
         }

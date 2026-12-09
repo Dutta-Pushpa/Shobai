@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RATE_LIMIT } from "@/lib/config";
 import {
   checkRateLimit,
+  getClientKey,
   resetRateLimits,
 } from "@/lib/security/rate-limit";
 
@@ -67,7 +68,67 @@ describe("checkRateLimit", () => {
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     const body = JSON.parse(String(init.body)) as Array<Array<string | number>>;
     expect(body[0][0]).toBe("INCR");
-    expect(body[0][1]).toMatch(/^shobai:rate:[a-f0-9]{32}$/);
+    expect(body[0][1]).toMatch(/^shobai:rate:[a-f0-9]{32}:0$/);
+  });
+
+  it("uses a fixed window key so blocked requests cannot extend the lockout", async () => {
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://example.test");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "test-token");
+    const fetchMock = vi.fn(async (_input: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Array<Array<string | number>>;
+      const currentKey = String(body[0][1]);
+      return Response.json([
+        { result: currentKey.endsWith(":0") ? RATE_LIMIT.maxRequests + 1 : 1 },
+        { result: 1 },
+        { result: RATE_LIMIT.windowMs },
+      ]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const first = await checkRateLimit("fixed-window-client", 1_000);
+    const retry = await checkRateLimit("fixed-window-client", 2_000);
+    const nextWindow = await checkRateLimit(
+      "fixed-window-client",
+      1_000 + RATE_LIMIT.windowMs,
+    );
+
+    expect(first.allowed).toBe(false);
+    expect(retry.allowed).toBe(false);
+    expect(retry.retryAfterSeconds).toBeLessThan(first.retryAfterSeconds);
+    expect(nextWindow.allowed).toBe(true);
+    const lastBody = JSON.parse(
+      String((fetchMock.mock.calls.at(-1)?.[1] as RequestInit).body),
+    ) as Array<Array<string | number>>;
+    expect(lastBody[0][1]).toMatch(/:600000$/);
+  });
+
+  it("prefers x-real-ip and uses the proxy-appended X-Forwarded-For value", () => {
+    const realIpRequest = new Request("http://localhost", {
+      headers: {
+        "x-real-ip": "203.0.113.10",
+        "x-forwarded-for": "198.51.100.1, 203.0.113.10",
+      },
+    });
+    expect(getClientKey(realIpRequest)).toBe("203.0.113.10");
+
+    const forwardedRequest = new Request("http://localhost", {
+      headers: {
+        "x-forwarded-for": "198.51.100.1, 203.0.113.10",
+      },
+    });
+    expect(getClientKey(forwardedRequest)).toBe("203.0.113.10");
+  });
+
+  it("does not send credentials to a non-HTTPS shared store", async () => {
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "http://example.test");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "test-token");
+    const fetchMock = vi.fn(async () => new Response("unexpected"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await checkRateLimit("http-store-client", 1_000);
+
+    expect(result.allowed).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("falls back to the in-memory store when the shared store fails", async () => {
@@ -84,5 +145,36 @@ describe("checkRateLimit", () => {
 
     expect(result.allowed).toBe(true);
     expect(result.remaining).toBe(RATE_LIMIT.maxRequests - 1);
+  });
+
+  it("scans and deletes shared buckets when rate limits are reset", async () => {
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://example.test");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "test-token");
+    const fetchMock = vi.fn(async (_input: string, init?: RequestInit) => {
+      const commands = JSON.parse(String(init?.body)) as Array<
+        Array<string | number>
+      >;
+      if (commands[0][0] === "SCAN") {
+        return Response.json([
+          { result: ["0", ["shobai:rate:a:0", "shobai:rate:b:0"]] },
+        ]);
+      }
+      if (commands[0][0] === "DEL") {
+        return Response.json(commands.map(() => ({ result: 1 })));
+      }
+      throw new Error("unexpected command");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await resetRateLimits();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const deleteBody = JSON.parse(
+      String((fetchMock.mock.calls[1]?.[1] as RequestInit).body),
+    ) as Array<Array<string>>;
+    expect(deleteBody).toEqual([
+      ["DEL", "shobai:rate:a:0"],
+      ["DEL", "shobai:rate:b:0"],
+    ]);
   });
 });

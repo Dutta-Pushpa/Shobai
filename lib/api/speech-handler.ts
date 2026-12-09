@@ -42,7 +42,7 @@ export async function handleSpeech(request: Request): Promise<Response> {
 
   try {
     assertAllowedRequestOrigin(request);
-    const limit = await checkRateLimit(getClientKey(request));
+    const limit = await checkRateLimit(`speech:${getClientKey(request)}`);
     if (!limit.allowed) {
       throw new AppError("RATE_LIMITED", {
         retryAfterSeconds: limit.retryAfterSeconds,

@@ -4,6 +4,7 @@ import {
   getBasicAuthStatus,
   isBasicAuthAuthorized,
 } from "@/lib/security/basic-auth";
+import { isAllowedRequestOrigin } from "@/lib/security/origin";
 
 const NO_STORE_HEADERS = {
   "cache-control": "no-store",
@@ -51,13 +52,30 @@ export async function POST(request: Request): Promise<Response> {
     return unauthorized();
   }
 
-  resetRateLimits();
+  if (!isAllowedRequestOrigin(request)) {
+    return new Response("Forbidden origin.", {
+      status: 403,
+      headers: {
+        ...NO_STORE_HEADERS,
+        "content-type": "text/plain; charset=utf-8",
+        "x-request-id": requestId,
+      },
+    });
+  }
+
+  const reset = await resetRateLimits();
 
   return Response.json(
     {
       ok: true,
       requestId,
-      message: "In-memory rate limits reset.",
+      sharedStore: reset.sharedStore,
+      message:
+        reset.sharedStore === "cleared"
+          ? "Local and shared rate limits reset."
+          : reset.sharedStore === "failed"
+            ? "Local rate limits reset, but shared-store cleanup failed."
+            : "Local rate limits reset; no shared store is configured.",
     },
     {
       status: 200,

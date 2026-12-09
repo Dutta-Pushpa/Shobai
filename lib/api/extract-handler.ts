@@ -165,7 +165,7 @@ export async function handleExtract(request: Request): Promise<Response> {
 
   try {
     assertAllowedRequestOrigin(request);
-    const limit = await checkRateLimit(getClientKey(request));
+    const limit = await checkRateLimit(`extract:${getClientKey(request)}`);
     if (!limit.allowed) {
       throw new AppError("RATE_LIMITED", {
         retryAfterSeconds: limit.retryAfterSeconds,

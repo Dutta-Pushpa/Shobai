@@ -18,45 +18,59 @@ const JSON_HEADERS = {
   "x-content-type-options": "nosniff",
 } as const;
 
+export type FeedbackStorage = "webhook" | "aggregate" | "none";
+
 function errorResponse(error: unknown, requestId: string): Response {
   const mapped = toErrorResult(error, requestId);
   return Response.json(mapped.body, {
     status: mapped.status,
-    headers: mapped.headers,
+    headers: {
+      ...JSON_HEADERS,
+      ...mapped.headers,
+      [REQUEST_ID_HEADER]: requestId,
+    },
   });
 }
 
-async function persistFeedbackAggregate(
+function httpsBaseUrl(value: string | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return null;
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    return null;
+  }
+}
+
+async function persistFeedback(
   payload: FeedbackRequest,
   requestId: string,
-): Promise<"redis" | "webhook" | "acknowledged"> {
-  const webhookUrl = process.env.FEEDBACK_WEBHOOK_URL?.trim();
+): Promise<FeedbackStorage> {
+  const webhookUrl = httpsBaseUrl(process.env.FEEDBACK_WEBHOOK_URL);
   if (webhookUrl) {
     try {
-      const parsed = new URL(webhookUrl);
-      if (parsed.protocol === "https:") {
-        const response = await fetch(webhookUrl, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            requestId,
-            rating: payload.rating,
-            category: payload.category,
-            comment: payload.comment || undefined,
-            context: payload.context,
-            submittedAt: new Date().toISOString(),
-          }),
-          signal: AbortSignal.timeout(5_000),
-          cache: "no-store",
-        });
-        if (response.ok) return "webhook";
-      }
+      const response = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          requestId,
+          rating: payload.rating,
+          category: payload.category,
+          comment: payload.comment || undefined,
+          context: payload.context,
+          submittedAt: new Date().toISOString(),
+        }),
+        signal: AbortSignal.timeout(5_000),
+        cache: "no-store",
+      });
+      if (response.ok) return "webhook";
     } catch {
-      // Fall through to aggregate store or acknowledgement without failing UX.
+      // Fall through to the aggregate store without failing the user request.
     }
   }
 
-  const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/$/, "");
+  const redisUrl = httpsBaseUrl(process.env.UPSTASH_REDIS_REST_URL);
   const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (redisUrl && redisToken) {
     try {
@@ -73,13 +87,25 @@ async function persistFeedbackAggregate(
         signal: AbortSignal.timeout(5_000),
         cache: "no-store",
       });
-      if (response.ok) return "redis";
+      if (response.ok) {
+        const results = (await response.json()) as Array<{
+          result?: unknown;
+          error?: string;
+        }>;
+        if (
+          Array.isArray(results) &&
+          results.length >= 2 &&
+          results.every((item) => !item.error)
+        ) {
+          return "aggregate";
+        }
+      }
     } catch {
-      // Non-fatal; return acknowledged without failing the user request.
+      // Non-fatal; report that nothing was stored without failing the request.
     }
   }
 
-  return "acknowledged";
+  return "none";
 }
 
 export async function handleFeedback(request: Request): Promise<Response> {
@@ -87,7 +113,7 @@ export async function handleFeedback(request: Request): Promise<Response> {
 
   try {
     assertAllowedRequestOrigin(request);
-    const limit = await checkRateLimit(getClientKey(request));
+    const limit = await checkRateLimit(`feedback:${getClientKey(request)}`);
     if (!limit.allowed) {
       throw new AppError("RATE_LIMITED", {
         retryAfterSeconds: limit.retryAfterSeconds,
@@ -131,7 +157,7 @@ export async function handleFeedback(request: Request): Promise<Response> {
       });
     }
 
-    const stored = await persistFeedbackAggregate(parsed.data, requestId);
+    const stored = await persistFeedback(parsed.data, requestId);
 
     return Response.json(
       {
