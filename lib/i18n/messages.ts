@@ -105,8 +105,8 @@ export const BN_STRINGS: Record<string, string> = {
   "Adaptive reader": "অভিযোজিত রিডার",
   "Provide pasted text, a text-layer PDF, or a PNG/JPEG image. This build extracts the source, keeps page and section references, and reports what it could not read. Reading and Cards can use an opt-in AI adaptation when configured; audio uses a configured server voice or the browser. AI image descriptions are not implemented.":
     "পেস্ট করা টেক্সট, টেক্সট-লেয়ার PDF বা PNG/JPEG ছবি দিন। এই বিল্ড উৎস বের করে, পৃষ্ঠা ও অংশের রেফারেন্স রাখে এবং যা পড়তে পারেনি তা জানায়। কনফিগার থাকলে Reading ও Cards ঐচ্ছিক AI রূপান্তর ব্যবহার করতে পারে; অডিও কনফিগার করা সার্ভার ভয়েস বা ব্রাউজার ব্যবহার করে। AI ছবির বর্ণনা এখনো যুক্ত হয়নি।",
-  "Provide pasted text, a text-layer PDF, or a PNG/JPEG image. This build accepts text, PDF, and image input only; it does not transcribe audio or video, generate captions, or translate sign language. It extracts the source, keeps page and section references, and reports what it could not read. Reading and Cards can use an opt-in AI adaptation when configured; audio uses a configured server voice or the browser.":
-    "পেস্ট করা টেক্সট, টেক্সট-লেয়ার PDF বা PNG/JPEG ছবি দিন। এই বিল্ড শুধু টেক্সট, PDF ও ছবি ইনপুট নেয়; অডিও বা ভিডিও ট্রান্সক্রাইব করে না, ক্যাপশন তৈরি করে না, বা সাইন ল্যাঙ্গুয়েজ অনুবাদ করে না। এটি উৎস বের করে, পৃষ্ঠা ও অংশের রেফারেন্স রাখে এবং যা পড়তে পারেনি তা জানায়। কনফিগার থাকলে Reading ও Cards ঐচ্ছিক AI রূপান্তর ব্যবহার করতে পারে; অডিও কনফিগার করা সার্ভার ভয়েস বা ব্রাউজার ব্যবহার করে।",
+  "Paste text, upload a PDF or photo, or upload an audio file. Shobai keeps the original source and its page and section references visible, and tells you what it could not read. Reading and Cards can use opt-in AI adaptation when it is configured. It does not handle video, synchronized captions, or sign language.":
+    "টেক্সট পেস্ট করুন, PDF বা ছবি আপলোড করুন, অথবা অডিও ফাইল আপলোড করুন। Shobai মূল উৎস এবং এর পৃষ্ঠা ও অংশের রেফারেন্স দৃশ্যমান রাখে, আর যা পড়তে পারেনি তা জানায়। কনফিগার করা থাকলে Reading ও Cards ঐচ্ছিক AI রূপান্তর ব্যবহার করতে পারে। এটি ভিডিও, সিঙ্ক্রোনাইজড ক্যাপশন বা সাইন ল্যাঙ্গুয়েজ সমর্থন করে না।",
   "Provide content": "বিষয়বস্তু দিন",
   "Paste text or choose a supported file. Extraction happens on the server; nothing is saved after the response.":
     "টেক্সট পেস্ট করুন বা সমর্থিত ফাইল বেছে নিন। এক্সট্র্যাকশন সার্ভারে হয়; উত্তর দেওয়ার পর কিছুই সংরক্ষিত হয় না।",
@@ -410,22 +410,92 @@ export const BN_STRINGS: Record<string, string> = {
   "Showing: {name}": "সেটিং: {name}",
   "Suggestion": "সুজgestion",
   "Thank you for answering.": "আপনারanswered করার জন্য ধন্যবাদ",
-  "Thank you. This build has no feedback store configured, so nothing was saved. Download the file if you want a copy.": "Thank you. This build has no feedback store configured, so nothing was saved. Download the file if you want a copy.",
-  "Thank you. Your feedback was sent to the team.": "Thank you. Your feedback was sent to the team.",
-  "Thank you. Your rating and area were counted. Notes are not stored in this setup.": "Thank you. Your rating and area were counted. Notes are not stored in this setup.",
-  "The file is larger than the {size} limit. Choose a smaller file, or paste the important text instead.": "The file is larger than the {size} limit. Choose a smaller file, or paste the important text instead.",
-  "The server returned an unexpected response.": "The server returned an unexpected response.",
-  "The text is longer than the {count}-character limit. Shorten it, or split it into smaller parts.": "The text is longer than the {count}-character limit. Shorten it, or split it into smaller parts.",
-  "Try again. If the problem continues, paste the text instead.": "Try again. If the problem continues, paste the text instead.",
-  "Two quick questions?": "Two quick questions?",
-  "Type of feedback": "Type of feedback",
-  "Very easy": "Very easy",
-  "Very hard": "Very hard",
-  "What almost stopped you? (optional)": "What almost stopped you? (optional)",
-  "What do you have?": "What do you have?",
-  "What went wrong? What did you expect?": "What went wrong? What did you expect?",
-  "What would you like Shobai to do?": "What would you like Shobai to do?",
-  "Your suggestion": "Your suggestion"
+  "Thank you. This build has no feedback store configured, so nothing was saved. Download the file if you want a copy.": "ধন্যবাদ। এই সংস্করণে কোনো মতামত সংরক্ষণের ব্যবস্থা নেই, তাই কিছু সংরক্ষিত হয়নি। কপি চাইলে ফাইলটি ডাউনলোড করুন।",
+  "Thank you. Your feedback was sent to the team.": "ধন্যবাদ। আপনার মতামত দলের কাছে পাঠানো হয়েছে।",
+  "Thank you. Your rating and area were counted. Notes are not stored in this setup.": "ধন্যবাদ। আপনার রেটিং ও বিষয় গণনা করা হয়েছে। এই ব্যবস্থায় মন্তব্য সংরক্ষণ করা হয় না।",
+  "The file is larger than the {size} limit. Choose a smaller file, or paste the important text instead.": "ফাইলটি {size} সীমার চেয়ে বড়। ছোট ফাইল বেছে নিন, অথবা জরুরি টেক্সটটুকু পেস্ট করুন।",
+  "The server returned an unexpected response.": "সার্ভার থেকে অপ্রত্যাশিত উত্তর এসেছে।",
+  "The text is longer than the {count}-character limit. Shorten it, or split it into smaller parts.": "টেক্সটটি {count} অক্ষরের সীমার চেয়ে লম্বা। ছোট করুন, অথবা কয়েক ভাগে ভাগ করুন।",
+  "Try again. If the problem continues, paste the text instead.": "আবার চেষ্টা করুন। সমস্যা থাকলে টেক্সট পেস্ট করুন।",
+  "Two quick questions?": "ছোট্ট দুটি প্রশ্ন?",
+  "Type of feedback": "মতামতের ধরন",
+  "Very easy": "খুব সহজ",
+  "Very hard": "খুব কঠিন",
+  "What almost stopped you? (optional)": "কোন বিষয়টি আপনাকে প্রায় থামিয়ে দিয়েছিল? (ঐচ্ছিক)",
+  "What do you have?": "আপনার কাছে কী আছে?",
+  "What went wrong? What did you expect?": "কী ভুল হয়েছে? আপনি কী আশা করেছিলেন?",
+  "What would you like Shobai to do?": "আপনি Shobai-কে দিয়ে কী করাতে চান?",
+  "Your suggestion": "আপনার পরামর্শ",
+  "Processing with AI adaptation took longer than a minute. Try a shorter passage, or turn off AI adaptation.":
+    "AI রূপান্তরসহ প্রক্রিয়াকরণে এক মিনিটের বেশি সময় লেগেছে। ছোট অংশ দিয়ে চেষ্টা করুন, অথবা AI রূপান্তর বন্ধ করুন।",
+  "Saved on this device.":
+    "এই ডিভাইসে সংরক্ষিত হয়েছে।",
+  "Coming later":
+    "পরে আসছে",
+  "How the reader works":
+    "রিডার কীভাবে কাজ করে",
+  "Choose what you have: text, a PDF or photo, or audio.":
+    "আপনার কাছে যা আছে তা বেছে নিন: টেক্সট, PDF বা ছবি, অথবা অডিও।",
+  "Add it and press the button. Nothing is stored.":
+    "সেটি যোগ করে বোতাম চাপুন। কিছুই সংরক্ষণ করা হয় না।",
+  "Switch between Source, Reading, Cards, and Audio-first views.":
+    "উৎস, পাঠ, কার্ড ও অডিও-প্রথম ভিউয়ের মধ্যে বদলান।",
+  "Got it":
+    "বুঝেছি",
+  "In short":
+    "সংক্ষেপে",
+  "No account. Documents and audio are processed in memory and not stored.":
+    "কোনো অ্যাকাউন্ট লাগে না। ডকুমেন্ট ও অডিও মেমরিতে প্রক্রিয়া করা হয়, সংরক্ষণ করা হয় না।",
+  "AI, server speech, and server transcription only run if you turn them on.":
+    "AI, সার্ভার স্পিচ ও সার্ভার ট্রান্সক্রিপশন কেবল আপনি চালু করলে চলে।",
+  "On this page":
+    "এই পৃষ্ঠায়",
+  "AI reading level":
+    "AI পাঠের স্তর",
+  "Used only when you turn on AI adaptation in the reader. The original source is always shown as well.":
+    "রিডারে AI রূপান্তর চালু করলেই কেবল এটি ব্যবহার হয়। মূল উৎসও সবসময় দেখানো হয়।",
+  "Simple":
+    "সহজ",
+  "Very simple":
+    "খুব সহজ",
+  "Short sentences and everyday words.":
+    "ছোট বাক্য ও দৈনন্দিন শব্দ।",
+  "One idea per sentence, about 8 to 10 words each.":
+    "প্রতি বাক্যে একটি ভাবনা, প্রায় ৮ থেকে ১০টি শব্দ।",
+  "Reduce motion":
+    "গতি কমান",
+  "Turns off animations and transitions. Your device's reduce-motion setting is always respected.":
+    "অ্যানিমেশন ও ট্রানজিশন বন্ধ করে। আপনার ডিভাইসের গতি-কমানোর সেটিং সবসময় মানা হয়।",
+  "Nothing was recorded. Check your microphone and try again.":
+    "কিছুই রেকর্ড হয়নি। মাইক্রোফোন পরীক্ষা করে আবার চেষ্টা করুন।",
+  "Microphone access was blocked. Allow it in your browser's site settings, or upload a file instead.":
+    "মাইক্রোফোন ব্যবহারের অনুমতি বন্ধ আছে। ব্রাউজারের সাইট সেটিংসে অনুমতি দিন, অথবা ফাইল আপলোড করুন।",
+  "No microphone was found. Connect one, or upload a file instead.":
+    "কোনো মাইক্রোফোন পাওয়া যায়নি। একটি সংযুক্ত করুন, অথবা ফাইল আপলোড করুন।",
+  "Recording could not start. Upload a file instead.":
+    "রেকর্ডিং শুরু করা যায়নি। ফাইল আপলোড করুন।",
+  "Recording is not available in this browser. Upload an audio file instead.":
+    "এই ব্রাউজারে রেকর্ডিং করা যায় না। অডিও ফাইল আপলোড করুন।",
+  "Stop recording":
+    "রেকর্ডিং থামান",
+  "Waiting for microphone…":
+    "মাইক্রোফোনের অপেক্ষায়…",
+  "Record with microphone":
+    "মাইক্রোফোনে রেকর্ড করুন",
+  "Recording":
+    "রেকর্ড হচ্ছে",
+  "Sharing did not work. Use Copy source instead.":
+    "শেয়ার করা যায়নি। এর বদলে উৎস কপি করুন।",
+  "Share":
+    "শেয়ার করুন",
+  "You can also paste a screenshot with Ctrl+V or ⌘V.":
+    "Ctrl+V বা ⌘V চেপে স্ক্রিনশট পেস্টও করতে পারেন।",
+  "Transcription is not available":
+    "ট্রান্সক্রিপশন পাওয়া যাচ্ছে না",
+  "This deployment has no audio transcription. Paste the text, or upload a PDF or image instead.":
+    "এই সংস্করণে অডিও ট্রান্সক্রিপশন নেই। টেক্সট পেস্ট করুন, অথবা PDF বা ছবি আপলোড করুন।",
+  "Microphone recordings stay in your browser until you choose to transcribe them. The microphone is released when you press Stop.":
+    "মাইক্রোফোনের রেকর্ডিং আপনি ট্রান্সক্রাইব করতে না চাওয়া পর্যন্ত আপনার ব্রাউজারেই থাকে। Stop চাপলেই মাইক্রোফোন ছেড়ে দেওয়া হয়।",
 };
 
 export function translateUi(language: UiLanguage, text: string): string {
@@ -488,7 +558,7 @@ export const UI_MESSAGES: Record<UiLanguage, UiMessages> = {
     home: {
       eyebrow: "Accessibility, shaped around you",
       title: "One world. Different ways to access it.",
-      lede: "Shobai (সবাই) turns supported text, PDFs, and images into alternative presentations chosen by you—while keeping the original source visible and never hiding limits.",
+      lede: "Shobai (সবাই) turns supported text, PDFs, images, and recorded speech into alternative presentations chosen by you—while keeping the original source visible and never hiding limits.",
       statusTitle: "Extraction, source-first views, and local cards are ready",
       statusBody:
         "Paste text, upload a text-layer or scanned PDF (up to 10 OCR'd pages), or upload a PNG/JPEG image. Inspect Source, Reading, Cards, and Audio-first views, or use local Communication cards. AI adaptation and server speech are optional and off unless this deployment configures them. This build does not accept audio or video and does not provide speech-to-text, captions, or sign-language translation. AI image descriptions are not implemented.",
@@ -518,6 +588,7 @@ export const UI_MESSAGES: Record<UiLanguage, UiMessages> = {
         { label: "Text", detail: "Up to 60,000 characters" },
         { label: "PDF", detail: "Text-layer & scanned (10 MB, 50 pages)" },
         { label: "Images", detail: "PNG & JPEG with Bangla/English OCR" },
+        { label: "Audio", detail: "Upload or record, up to 10 minutes" },
       ],
       pillars: [
         {
@@ -556,7 +627,7 @@ export const UI_MESSAGES: Record<UiLanguage, UiMessages> = {
     home: {
       eyebrow: "আপনার প্রয়োজন অনুযায়ী প্রবেশযোগ্যতা",
       title: "একই পৃথিবী। প্রবেশের ভিন্ন ভিন্ন পথ।",
-      lede: "সবাই (Shobai) লেখা, পিডিএফ এবং ছবিকে আপনার পছন্দের উপস্থাপনায় রূপান্তর করে—মূল উৎস স্পষ্টভাবে আলাদা রেখে এবং সীমাবদ্ধতা না লুকিয়ে।",
+      lede: "সবাই (Shobai) লেখা, পিডিএফ, ছবি ও রেকর্ড করা কথাকে আপনার পছন্দের উপস্থাপনায় রূপান্তর করে—মূল উৎস স্পষ্টভাবে আলাদা রেখে এবং সীমাবদ্ধতা না লুকিয়ে।",
       statusTitle: "টেক্সট এক্সট্র্যাকশন, উৎস-প্রথম ভিউ এবং লোকাল কার্ড প্রস্তুত",
       statusBody:
         "বাংলা বা ইংরেজি লেখা পেস্ট করুন, পিডিএফ (স্ক্যান করা সর্বোচ্চ ১০ পাতার ওসিআরসহ) বা PNG/JPEG ছবি আপলোড করুন। Source, Reading, Cards ও Audio-first ভিউ ব্যবহার করুন অথবা লোকাল যোগাযোগ কার্ড খুলুন। AI রূপান্তর ও সার্ভার স্পিচ ঐচ্ছিক এবং এই ডিপ্লয়মেন্ট কনফিগার না করলে বন্ধ থাকে। এই বিল্ড অডিও বা ভিডিও নেয় না এবং স্পিচ-টু-টেক্সট, ক্যাপশন বা সাইন-ল্যাঙ্গুয়েজ অনুবাদ দেয় না। AI ছবির বর্ণনা এখনো যুক্ত হয়নি।",
@@ -586,6 +657,7 @@ export const UI_MESSAGES: Record<UiLanguage, UiMessages> = {
         { label: "টেক্সট", detail: "সর্বোচ্চ ৬০,০০০ অক্ষর" },
         { label: "পিডিএফ", detail: "টেক্সট ও স্ক্যান (১০ মেগাবাইট, ৫০ পাতা)" },
         { label: "ছবি", detail: "বাংলা/ইংরেজি ওসিআরসহ PNG ও JPEG" },
+        { label: "অডিও", detail: "আপলোড বা রেকর্ড, সর্বোচ্চ ১০ মিনিট" },
       ],
       pillars: [
         {

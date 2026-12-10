@@ -30,4 +30,14 @@ describe("Bangla UI translation coverage", () => {
     const missing = uiKeys().filter((key) => !(key in BN_STRINGS));
     expect(missing).toEqual([]);
   });
+
+  it("does not use English text as a Bangla translation", () => {
+    // Keys that are legitimately the same in both languages.
+    const allowed = new Set(["English", "EN (UI)"]);
+    const untranslated = uiKeys().filter((key) => {
+      const value = BN_STRINGS[key];
+      return value !== undefined && !allowed.has(key) && !/[\u0980-\u09ff]/u.test(value);
+    });
+    expect(untranslated).toEqual([]);
+  });
 });
