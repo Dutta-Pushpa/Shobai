@@ -11,8 +11,17 @@ function unique(values: string[]): string[] {
   return Array.from(new Set(values));
 }
 
+const BANGLA_DIGIT_ZERO = 0x09e6;
+
+/** Maps Bangla digits (০–৯) to ASCII so "১০১" and "101" compare as equal. */
+export function normalizeDigits(text: string): string {
+  return text.replace(/[\u09E6-\u09EF]/gu, (digit) =>
+    String(digit.codePointAt(0)! - BANGLA_DIGIT_ZERO),
+  );
+}
+
 function numericTokens(text: string): string[] {
-  return text.match(/\p{Nd}+(?:[.,]\p{Nd}+)*/gu) ?? [];
+  return normalizeDigits(text).match(/\p{Nd}+(?:[.,]\p{Nd}+)*/gu) ?? [];
 }
 
 const NEGATION_PATTERNS = [
@@ -22,6 +31,10 @@ const NEGATION_PATTERNS = [
 
 const MEASUREMENT_PATTERN =
   /\b\p{Nd}+(?:[.,]\p{Nd}+)?\s?(?:mg|ml|mcg|µg|kg|g|%|hours?|hrs?|days?|weeks?|months?|minutes?|mins?|times?|doses?|tablets?|capsules?)\b/giu;
+
+// Bangla script has no \b word boundaries in JS regex, so match unit words directly.
+const BANGLA_MEASUREMENT_PATTERN =
+  /\p{Nd}+(?:[.,]\p{Nd}+)?\s?(?:মিলিগ্রাম|মিগ্রা|মিলি|গ্রাম|কেজি|শতাংশ|ঘণ্টা|ঘন্টা|দিন|সপ্তাহ|মাস|মিনিট|বার|ডোজ|ট্যাবলেট|ক্যাপসুল|গ্লাস|ডিগ্রি|চামচ)/gu;
 
 const DATE_TIME_PATTERN =
   /\b(?:\p{Nd}{1,4}[./-]\p{Nd}{1,2}[./-]\p{Nd}{1,4}|\p{Nd}{1,2}:\p{Nd}{2}(?:\s?[ap]\.?m\.?)?)\b/giu;
@@ -34,7 +47,7 @@ const SAFETY_PATTERNS = [
 function matchedTerms(text: string, patterns: RegExp[]): string[] {
   const terms = new Set<string>();
   for (const pattern of patterns) {
-    for (const match of text.matchAll(pattern)) {
+    for (const match of normalizeDigits(text).matchAll(pattern)) {
       const term = match[0].trim().toLocaleLowerCase();
       if (term) terms.add(term);
     }
@@ -43,7 +56,7 @@ function matchedTerms(text: string, patterns: RegExp[]): string[] {
 }
 
 function missingTerms(source: string, generated: string, patterns: RegExp[]): string[] {
-  const generatedLower = generated.toLocaleLowerCase();
+  const generatedLower = normalizeDigits(generated).toLocaleLowerCase();
   return matchedTerms(source, patterns).filter(
     (term) => !generatedLower.includes(term),
   );
@@ -98,7 +111,7 @@ function preservationNotes(
   const missingMeasurements = missingTerms(
     originalText,
     generatedText,
-    [MEASUREMENT_PATTERN],
+    [MEASUREMENT_PATTERN, BANGLA_MEASUREMENT_PATTERN],
   );
   if (missingMeasurements.length > 0) {
     notes.push(

@@ -203,3 +203,33 @@ describe("adaptDocument", () => {
     );
   });
 });
+
+describe("Bangla preservation checks", () => {
+  function banglaDocument(): ProcessedDocument {
+    const doc = sampleDocument();
+    doc.language = "bn";
+    doc.sections = [
+      {
+        ...doc.sections[0],
+        originalText: "প্রতিদিন ২টি ট্যাবলেট ৫ দিন সেবন করুন।",
+      },
+    ];
+    return doc;
+  }
+
+  it("treats Bangla and ASCII digits as the same number", async () => {
+    const provider = mockProvider(async () => ({
+      sections: [{ id: "section-1", simpleText: "প্রতিদিন 2টি ট্যাবলেট 5 দিন খান।" }],
+    }));
+    const result = await adaptDocument(banglaDocument(), { requested: true, provider });
+    expect(result.sections[0].uncertainties.join(" ")).not.toMatch(/omits number/);
+  });
+
+  it("flags a dropped Bangla measurement", async () => {
+    const provider = mockProvider(async () => ({
+      sections: [{ id: "section-1", simpleText: "প্রতিদিন ২টি ট্যাবলেট খান।" }],
+    }));
+    const result = await adaptDocument(banglaDocument(), { requested: true, provider });
+    expect(result.sections[0].uncertainties.join(" ")).toMatch(/measurement/);
+  });
+});
