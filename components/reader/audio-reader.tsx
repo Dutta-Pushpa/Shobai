@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { usePreferences } from "@/components/preferences-provider";
 import { LANGUAGE_LABELS, TTS_LIMITS } from "@/lib/config";
 import { splitSpeechText } from "@/lib/processing/speech";
 import type { ContentSection, ProcessedDocument } from "@/types/content";
@@ -47,18 +48,40 @@ function Transcript({
   language: ProcessedDocument["language"];
   onRead?: (index: number) => void;
 }) {
+  const { t } = usePreferences();
+  const itemRefs = useRef<Array<HTMLElement | null>>([]);
+  const firstRun = useRef(true);
+
+  // Keep the section being read in view, without animation when the user
+  // prefers reduced motion. Skip the initial render so the page doesn't jump.
+  useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    itemRefs.current[activeSection]?.scrollIntoView({
+      block: "nearest",
+      behavior: reduce ? "auto" : "smooth",
+    });
+  }, [activeSection]);
+
   return (
     <section aria-labelledby="audio-transcript-title">
-      <h3 id="audio-transcript-title">Transcript</h3>
+      <h3 id="audio-transcript-title">{t("Transcript")}</h3>
       <div className="section-list">
         {sections.map((section, index) => (
           <article
+            ref={(element) => {
+              itemRefs.current[index] = element;
+            }}
             className={`source-section${index === activeSection ? " is-current" : ""}`}
+            aria-current={index === activeSection ? "step" : undefined}
             key={section.id}
           >
             <div className="section-meta">
               <h4 lang={section.heading ? language : undefined}>
-                {section.heading ?? `Section ${index + 1}`}
+                {section.heading ?? t("Section {n}").replace("{n}", String(index + 1))}
               </h4>
               {onRead ? (
                 <button
@@ -67,7 +90,7 @@ function Transcript({
                   onClick={() => onRead(index)}
                   disabled={!section.originalText.trim()}
                 >
-                  Read from here
+                  {t("Read from here")}
                 </button>
               ) : null}
             </div>

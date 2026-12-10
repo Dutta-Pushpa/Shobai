@@ -52,6 +52,19 @@ export const BN_STRINGS: Record<string, string> = {
   "Keyboard-first hints": "কীবোর্ড-প্রথম সংকেত",
   "Shows keyboard tips on the reader and strengthens focus rings.":
     "রিডারে কীবোর্ডের টিপস দেখায় এবং ফোকাস রিং আরও স্পষ্ট করে।",
+  "Appearance": "থিম ও রঙ",
+  "Choose how Shobai looks. System follows this device's light or dark setting. High contrast takes precedence over the color theme.":
+    "Shobai কেমন দেখাবে তা বেছে নিন। সিস্টেম এই ডিভাইসের হালকা বা গাঢ় সেটিং অনুসরণ করে। উচ্চ কনট্রাস্ট রঙের থিমের চেয়ে অগ্রাধিকার পায়।",
+  "System": "সিস্টেম",
+  "Follow this device's light or dark appearance.":
+    "এই ডিভাইসের হালকা বা গাঢ় রূপ অনুসরণ করুন।",
+  "Light": "হালকা",
+  "Light surfaces with dark text.": "হালকা পৃষ্ঠা ও গাঢ় লেখা।",
+  "Dark": "গাঢ়",
+  "Dark surfaces with light text, useful in low light.":
+    "গাঢ় পৃষ্ঠা ও হালকা লেখা, কম আলোতে উপযোগী।",
+  "Switch to light theme": "হালকা থিমে যান",
+  "Switch to dark theme": "গাঢ় থিমে যান",
   "Default reading mode": "ডিফল্ট পড়ার মোড",
   "Saved as a default for the reader. AI-generated content appears only when a server provider is configured and you enable AI adaptation on the reader.":
     "রিডারের ডিফল্ট হিসেবে সংরক্ষিত। সার্ভার প্রোভাইডার কনফিগার থাকলে এবং রিডারে AI রূপান্তর চালু করলে AI-তৈরি বিষয়বস্তু দেখা যায়।",
@@ -286,6 +299,133 @@ export const BN_STRINGS: Record<string, string> = {
   "reader limitations": "রিডারের সীমাবদ্ধতা",
   "and the repository documentation for the current verified status.":
     "এবং বর্তমান যাচাইকৃত অবস্থার জন্য রিপোজিটরি ডকুমেন্টেশন।",
+  "Audio file":
+    "অডিও ফাইল",
+  "Audio file is too large":
+    "অডিও ফাইলটি অনেক বড়",
+  "Bangla transcription is not available":
+    "বাংলা ট্রান্সক্রিপশন পাওয়া যাচ্ছে না",
+  "Choose an audio file before transcribing.":
+    "ট্রান্সক্রাইব করার আগে একটি অডিও ফাইল বেছে নিন।",
+  "Choose an audio file under 25 MB and 10 minutes, or paste the text instead.":
+    "২৫ MB ও ১০ মিনিটের কম একটি অডিও ফাইল বেছে নিন, অথবা টেক্সট পেস্ট করুন।",
+  "Consent needed":
+    "সম্মতি প্রয়োজন",
+  "Download Markdown":
+    "Markdown ডাউনলোড করুন",
+  "Download SRT":
+    "SRT ডাউনলোড করুন",
+  "Download TXT":
+    "TXT ডাউনলোড করুন",
+  "Download VTT":
+    "VTT ডাউনলোড করুন",
+  "Download source text":
+    "উৎস টেক্সট ডাউনলোড করুন",
+  "Extraction complete":
+    "এক্সট্র্যাকশন সম্পন্ন",
+  "MP3, WAV, M4A, OGG, WebM, FLAC, or AAC, up to 25 MB and 10 minutes. Machine transcripts can be wrong, especially for Bangla; check the text before using it.":
+    "MP3, WAV, M4A, OGG, WebM, FLAC বা AAC, সর্বোচ্চ ২৫ MB ও ১০ মিনিট। যন্ত্রে তৈরি ট্রান্সক্রিপ্ট ভুল হতে পারে, বিশেষ করে বাংলায়; ব্যবহারের আগে টেক্সটটি যাচাই করুন।",
+  "Machine transcript":
+    "যন্ত্রে তৈরি ট্রান্সক্রিপ্ট",
+  "Made by {model} ({device}). Check it against the audio before relying on it.":
+    "{model} ({device}) দিয়ে তৈরি। ভরসা করার আগে অডিওর সঙ্গে মিলিয়ে দেখুন।",
+  "No audio selected":
+    "কোনো অডিও নির্বাচন করা হয়নি",
+  "On-device transcription only supports English, so there is no Bangla fallback. Paste the text, or upload a PDF or image instead.":
+    "ডিভাইসে ট্রান্সক্রিপশন শুধু ইংরেজি সমর্থন করে, তাই বাংলার বিকল্প নেই। টেক্সট পেস্ট করুন, অথবা PDF বা ছবি আপলোড করুন।",
+  "Preferences are optional, combinable, and stored only in this browser. They are not a disability profile, and you can reset them at any time.":
+    "পছন্দগুলো ঐচ্ছিক, একসঙ্গে ব্যবহারযোগ্য এবং শুধু এই ব্রাউজারে সংরক্ষিত। এগুলো কোনো প্রতিবন্ধিতা প্রোফাইল নয়, এবং যেকোনো সময় রিসেট করা যায়।",
+  "Send this audio to Groq for transcription":
+    "ট্রান্সক্রিপশনের জন্য এই অডিও Groq-এ পাঠান",
+  "Server transcription is available (Groq). If it fails, English audio can be transcribed on your device instead.":
+    "সার্ভার ট্রান্সক্রিপশন (Groq) পাওয়া যাচ্ছে। এটি ব্যর্থ হলে ইংরেজি অডিও আপনার ডিভাইসে ট্রান্সক্রাইব করা যাবে।",
+  "Server transcription is not configured. English audio is transcribed on your device (experimental); Bangla audio is not supported on-device.":
+    "সার্ভার ট্রান্সক্রিপশন কনফিগার করা নেই। ইংরেজি অডিও আপনার ডিভাইসে ট্রান্সক্রাইব হয় (পরীক্ষামূলক); ডিভাইসে বাংলা অডিও সমর্থিত নয়।",
+  "Take a photo":
+    "ছবি তুলুন",
+  "The audio leaves your device and is processed by Groq, a third party whose terms apply. Shobai does not store the audio or the transcript.":
+    "অডিওটি আপনার ডিভাইস থেকে Groq নামের তৃতীয় পক্ষের কাছে যায় এবং তাদের শর্ত প্রযোজ্য। Shobai অডিও বা ট্রান্সক্রিপ্ট সংরক্ষণ করে না।",
+  "The transcription server could not be reached.":
+    "ট্রান্সক্রিপশন সার্ভারে পৌঁছানো যায়নি।",
+  "This deployment has no server transcription, and on-device transcription only supports English. Paste the text, or upload a PDF or image instead.":
+    "এই ডিপ্লয়মেন্টে সার্ভার ট্রান্সক্রিপশন নেই, আর ডিভাইসে ট্রান্সক্রিপশন শুধু ইংরেজি সমর্থন করে। টেক্সট পেস্ট করুন, অথবা PDF বা ছবি আপলোড করুন।",
+  "Tick the box to confirm you agree to send this audio to Groq for transcription.":
+    "ট্রান্সক্রিপশনের জন্য অডিও Groq-এ পাঠাতে সম্মত হলে বক্সে টিক দিন।",
+  "Timestamped segments":
+    "সময়চিহ্নিত অংশ",
+  "Transcribe audio":
+    "অডিও ট্রান্সক্রাইব করুন",
+  "Transcribing audio. This can take a minute.":
+    "অডিও ট্রান্সক্রাইব হচ্ছে। এক মিনিট লাগতে পারে।",
+  "Transcribing…":
+    "ট্রান্সক্রাইব হচ্ছে…",
+  "Transcript (you can correct it)":
+    "ট্রান্সক্রিপ্ট (আপনি সংশোধন করতে পারেন)",
+  "Transcription did not complete":
+    "ট্রান্সক্রিপশন সম্পন্ন হয়নি",
+  "Transcription failed. Try pasting the text instead.":
+    "ট্রান্সক্রিপশন ব্যর্থ হয়েছে। টেক্সট পেস্ট করে চেষ্টা করুন।",
+  "Upload audio":
+    "অডিও আপলোড করুন",
+  "Use transcript as source text":
+    "ট্রান্সক্রিপ্টকে উৎস টেক্সট হিসেবে ব্যবহার করুন",
+  "Audio transcription.":
+    "অডিও ট্রান্সক্রিপশন।",
+  "If you upload audio, tick the consent box, and Groq is configured, the audio file is sent to Groq for speech-to-text. Groq may process it under its own terms. Shobai does not store the audio or the transcript. Without Groq, English audio is transcribed on your device and is not uploaded; the speech model is downloaded once and cached by your browser.":
+    "আপনি অডিও আপলোড করে সম্মতির বক্সে টিক দিলে এবং Groq কনফিগার করা থাকলে, অডিও ফাইলটি স্পিচ-টু-টেক্সটের জন্য Groq-এ পাঠানো হয়। Groq নিজস্ব শর্তে এটি প্রক্রিয়া করতে পারে। Shobai অডিও বা ট্রান্সক্রিপ্ট সংরক্ষণ করে না। Groq না থাকলে ইংরেজি অডিও আপনার ডিভাইসেই ট্রান্সক্রাইব হয় এবং আপলোড হয় না; স্পিচ মডেলটি একবার ডাউনলোড হয়ে ব্রাউজারে ক্যাশ থাকে।",
+  "These controls are disabled because AI image descriptions and editable synchronized captions are not implemented. Audio transcription is available from the reader's Upload audio option. Server speech is optional; browser speech is available when the device has a matching voice.":
+    "এই নিয়ন্ত্রণগুলো নিষ্ক্রিয় কারণ AI ছবির বর্ণনা এবং সম্পাদনাযোগ্য সিঙ্ক্রোনাইজড ক্যাপশন এখনো তৈরি হয়নি। রিডারের \"অডিও আপলোড করুন\" অপশন থেকে অডিও ট্রান্সক্রিপশন পাওয়া যায়। সার্ভার স্পিচ ঐচ্ছিক; ডিভাইসে মিলে যাওয়া ভয়েস থাকলে ব্রাউজার স্পিচ ব্যবহার করা যায়।",
+  "Attach technical details": "টেকনিক্যাল ডিটেইলস জড়ানো",
+  "Change input": "ইনপুট تغییر করুন",
+  "Check your connection and try again.": "সংযোগ পরীক্ষা করুন আবার চেষ্টা করুন",
+  "Nothing is stored. No account needed. Privacy details.": "কোনো কিছু সংরক্ষিত হয় না। অ্যাকাউন্ট প্রয়োজন নেই। গোপনীয়তা বিবরণ",
+  "Nothing is stored. No account needed. Privacy details": "কোনো কিছু সংরক্ষিত হয় না। অ্যাকাউন্ট প্রয়োজন নেই। গোপনীয়তা বিবরণ",
+  "Add a short description before sending.": "পাঠানmadan আগে সংক্ষিপ্ত বর্ণনা যোগ করুন",
+  "Add your content": "আপনার contenido যোগ করুন",
+  "Audio": "অডিও",
+  "Choose a clarity rating from 1 to 5 before sending.": "পাঠানmadan আগে স্পষ্টতা রেটিং ১ থেকে ৫ নির্বাচন করুন",
+  "Choose how easy Shobai was to use.": "Shobai কতটা সহজ ব্যবহার দরিয়াছে?",
+  "Could not send feedback right now. You can still download it as a file.": "এখন feedback পাঠানো সম্ভব না। আপনি কেউ ডাউনলোড করতে পারেন এটি ফাইল হিসেবে",
+  "Do not include names, contact details, or document text.": "নাম, যোগাযোগের বিবরণ বা নথির টেক্সট অন্তর্ভুক্ত না করুন",
+  "Don't ask again": " আবার জিজ্ঞেস করুন না",
+  "Download or print": "ডাউনলোড বা প্রিন্ট করুন",
+  "Downloaded feedback file to your device.": "ডিভাইসে ডাউনলোডされた feedback ফাইল",
+  "Feedback": "ফিডব্যাক",
+  "Give feedback": "ফিডব্যাক দিন",
+  "Help improve Shobai": "Shobai উন্নত সহ",
+  "Hide input": "ইনপুট লুকান",
+  "How easy was Shobai to use?": "Shobai কি কিনে কিনে ব্যবহার কিন?",
+  "Menu": "মেনু",
+  "Options": "অপশন",
+  "PDF or photo": "PDF বা ছবি",
+  "Page {page}, browser {browser}, screen {viewport}, interface {lang}. Nothing else is attached.": "{page}, {browser}, স্কreen {viewport}, ইন্টারফেস {lang}. কিছু অadded নাহি",
+  "Processing took longer than 45 seconds. Try a smaller file or a shorter passage.": "45 সেকেন্ডের প schleppen। ছোট ফাইল বা ছোট পSSAGE চেষ্টা করুন",
+  "Rate clarity, suggest an idea, or report a problem. It takes under a minute.": "স্পষ্টতা রেট করুন, ötademia সুজgestion, ya রپور্ট a probleem। It takes under a minute.",
+  "Read from here": "এখান থেকে পড়ুন",
+  "Report a problem": "সমস্যা রিপোর্ট করুন",
+  "Request a feature": "feature অনুরোধ করুন",
+  "Section {n}": "সেকশন {n}",
+  "Send answers": "জবাব sends",
+  "Short note (optional)": "সংক্ষিপ্ত নোট (অনselected)",
+  "Showing: {name}": "সেটিং: {name}",
+  "Suggestion": "সুজgestion",
+  "Thank you for answering.": "আপনারanswered করার জন্য ধন্যবাদ",
+  "Thank you. This build has no feedback store configured, so nothing was saved. Download the file if you want a copy.": "Thank you. This build has no feedback store configured, so nothing was saved. Download the file if you want a copy.",
+  "Thank you. Your feedback was sent to the team.": "Thank you. Your feedback was sent to the team.",
+  "Thank you. Your rating and area were counted. Notes are not stored in this setup.": "Thank you. Your rating and area were counted. Notes are not stored in this setup.",
+  "The file is larger than the {size} limit. Choose a smaller file, or paste the important text instead.": "The file is larger than the {size} limit. Choose a smaller file, or paste the important text instead.",
+  "The server returned an unexpected response.": "The server returned an unexpected response.",
+  "The text is longer than the {count}-character limit. Shorten it, or split it into smaller parts.": "The text is longer than the {count}-character limit. Shorten it, or split it into smaller parts.",
+  "Try again. If the problem continues, paste the text instead.": "Try again. If the problem continues, paste the text instead.",
+  "Two quick questions?": "Two quick questions?",
+  "Type of feedback": "Type of feedback",
+  "Very easy": "Very easy",
+  "Very hard": "Very hard",
+  "What almost stopped you? (optional)": "What almost stopped you? (optional)",
+  "What do you have?": "What do you have?",
+  "What went wrong? What did you expect?": "What went wrong? What did you expect?",
+  "What would you like Shobai to do?": "What would you like Shobai to do?",
+  "Your suggestion": "Your suggestion"
 };
 
 export function translateUi(language: UiLanguage, text: string): string {
