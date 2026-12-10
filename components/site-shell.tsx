@@ -2,18 +2,49 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { FeedbackLauncher } from "@/components/feedback/feedback-dialog";
 import { usePreferences } from "@/components/preferences-provider";
+import { Icon, type IconName } from "@/components/ui/icons";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
-const NAV_ITEMS = [
-  { href: "/reader", key: "reader" as const },
-  { href: "/communication", key: "communication" as const },
-  { href: "/settings", key: "preferences" as const },
-  { href: "/privacy", key: "privacy" as const },
+const NAV_ITEMS: Array<{
+  href: string;
+  key: "reader" | "communication" | "preferences" | "privacy";
+  icon: IconName;
+}> = [
+  { href: "/reader", key: "reader", icon: "reader" },
+  { href: "/communication", key: "communication", icon: "chat" },
+  { href: "/settings", key: "preferences", icon: "settings" },
+  { href: "/privacy", key: "privacy", icon: "privacy" },
 ];
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { uiLanguage, setUiLanguage, messages } = usePreferences();
+  const { uiLanguage, setUiLanguage, messages, t } = usePreferences();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+
+  // Close the mobile menu whenever the route changes.
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    setMenuOpen(false);
+  }
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    navRef.current?.querySelector<HTMLElement>("a")?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
 
   return (
     <>
@@ -32,33 +63,15 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
             </span>
           </Link>
           <div className="site-header-controls">
-            <nav aria-label="Main navigation">
-              {NAV_ITEMS.map((item) => {
-                const active = pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={active ? "is-active" : undefined}
-                  >
-                    {messages.nav[item.key]}
-                  </Link>
-                );
-              })}
-            </nav>
+            <ThemeToggle />
             <button
               type="button"
               className="button button-secondary button-small lang-toggle"
               aria-pressed={uiLanguage === "bn"}
-              onClick={() =>
-                setUiLanguage(uiLanguage === "en" ? "bn" : "en")
-              }
+              onClick={() => setUiLanguage(uiLanguage === "en" ? "bn" : "en")}
             >
               <span>
-                {uiLanguage === "en"
-                  ? messages.nav.switchToBn
-                  : messages.nav.switchToEn}
+                {uiLanguage === "en" ? messages.nav.switchToBn : messages.nav.switchToEn}
               </span>
               <span className="visually-hidden">
                 {` — ${messages.nav.languageToggleLabel}: ${
@@ -66,7 +79,39 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                 }`}
               </span>
             </button>
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="button button-secondary button-small menu-toggle"
+              aria-expanded={menuOpen}
+              aria-controls="main-nav"
+              onClick={() => setMenuOpen((value) => !value)}
+            >
+              <Icon name={menuOpen ? "close" : "menu"} size={18} />
+              <span>{menuOpen ? t("Close") : t("Menu")}</span>
+            </button>
           </div>
+          <nav
+            id="main-nav"
+            ref={navRef}
+            aria-label={t("Main navigation")}
+            className={`main-nav${menuOpen ? " is-open" : ""}`}
+          >
+            {NAV_ITEMS.map((item) => {
+              const active = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={active ? "is-active" : undefined}
+                >
+                  <Icon name={item.icon} size={18} />
+                  <span>{messages.nav[item.key]}</span>
+                </Link>
+              );
+            })}
+          </nav>
         </div>
       </header>
       <main id="main-content" tabIndex={-1}>
@@ -79,6 +124,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
             {messages.footer.note}{" "}
             <Link href="/privacy">{messages.footer.privacyLink}</Link>.
           </p>
+          <FeedbackLauncher className="button button-secondary button-small" />
         </div>
       </footer>
     </>

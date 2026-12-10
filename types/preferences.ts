@@ -1,5 +1,6 @@
 export type ReadingMode = "audio-first" | "simplified-reading" | "visual-cards";
 export type ContentLanguage = "bn" | "en";
+export type ThemePreference = "system" | "light" | "dark";
 
 export type AccessPreferences = {
   language: ContentLanguage;
@@ -11,6 +12,7 @@ export type AccessPreferences = {
   imageDescriptions: boolean;
   captions: boolean;
   keyboardFirst: boolean;
+  theme: ThemePreference;
 };
 
 export const defaultAccessPreferences: AccessPreferences = {
@@ -23,4 +25,5 @@ export const defaultAccessPreferences: AccessPreferences = {
   imageDescriptions: false,
   captions: false,
   keyboardFirst: false,
+  theme: "system",
 };

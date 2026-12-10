@@ -58,6 +58,24 @@ const presentationOptions: Array<{
   },
 ];
 
+const themeOptions = [
+  {
+    value: "system",
+    label: "System",
+    description: "Follow this device's light or dark appearance.",
+  },
+  {
+    value: "light",
+    label: "Light",
+    description: "Light surfaces with dark text.",
+  },
+  {
+    value: "dark",
+    label: "Dark",
+    description: "Dark surfaces with light text, useful in low light.",
+  },
+] as const;
+
 export function SettingsForm() {
   const {
     preferences,
@@ -158,6 +176,34 @@ export function SettingsForm() {
           </div>
         </fieldset>
 
+        <fieldset className="form-group" aria-describedby="theme-hint">
+          <legend>{t("Appearance")}</legend>
+          <p className="field-hint" id="theme-hint">
+            {t(
+              "Choose how Shobai looks. System follows this device's light or dark setting. High contrast takes precedence over the color theme.",
+            )}
+          </p>
+          <div className="stack">
+            {themeOptions.map((option) => (
+              <label className="choice choice-block" key={option.value}>
+                <input
+                  type="radio"
+                  name="theme"
+                  value={option.value}
+                  checked={preferences.theme === option.value}
+                  onChange={() => update("theme", option.value)}
+                />
+                <span>
+                  <strong>{t(option.label)}</strong>
+                  <span className="choice-description">
+                    {t(option.description)}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
         <fieldset className="form-group">
           <legend>{t("Presentation")}</legend>
           <p className="field-hint">
@@ -216,7 +262,7 @@ export function SettingsForm() {
           <legend>{t("Available in later phases")}</legend>
           <p className="field-hint" id="later-features-note">
             {t(
-              "These controls are disabled because AI image descriptions, audio/video transcription, and editable synchronized captions are not implemented. Server speech is optional; browser speech is available when the device has a matching voice.",
+              "These controls are disabled because AI image descriptions and editable synchronized captions are not implemented. Audio transcription is available from the reader's Upload audio option. Server speech is optional; browser speech is available when the device has a matching voice.",
             )}
           </p>
           <div className="stack">
@@ -229,20 +275,6 @@ export function SettingsForm() {
                 </span>
                 <span className="choice-description">
                   {t("Requires the AI description phase. Not available.")}
-                </span>
-              </span>
-            </label>
-            <label className="choice choice-block choice-disabled">
-              <input type="checkbox" checked={false} readOnly disabled />
-              <span>
-                <strong>{t("Audio/video transcription")}</strong>{" "}
-                <span className="status-chip-muted">
-                  {t("Not implemented")}
-                </span>
-                <span className="choice-description">
-                  {t(
-                    "Speech-to-text, voice input, and captions for audio or video are not implemented. Use pasted text, PDF, or image input.",
-                  )}
                 </span>
               </span>
             </label>

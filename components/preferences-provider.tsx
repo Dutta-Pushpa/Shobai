@@ -49,6 +49,7 @@ function applyPreferences(
   root.dataset.contrast = preferences.highContrast ? "high" : "default";
   root.dataset.clutter = preferences.reducedClutter ? "reduced" : "default";
   root.dataset.keyboardFirst = preferences.keyboardFirst ? "true" : "false";
+  root.dataset.theme = preferences.theme;
   root.lang = uiLanguage;
 }
 
@@ -83,8 +84,10 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
-    applyPreferences(preferences, uiLanguage);
+    // Wait for the stored preferences to load so the pre-paint theme script is
+    // not overwritten with defaults for one frame.
     if (!hydrated) return;
+    applyPreferences(preferences, uiLanguage);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
       window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, uiLanguage);

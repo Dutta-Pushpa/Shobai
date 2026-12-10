@@ -23,4 +23,6 @@ export const preferencesSchema = z.strictObject({
   imageDescriptions: z.boolean(),
   captions: z.boolean(),
   keyboardFirst: z.boolean(),
+  // Older stored preferences have no theme; default keeps them valid.
+  theme: z.enum(["system", "light", "dark"]).default("system"),
 });
