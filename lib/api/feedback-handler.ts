@@ -43,10 +43,93 @@ function httpsBaseUrl(value: string | undefined): string | null {
   }
 }
 
+/**
+ * Per-process counts of kinds, ratings, and areas (never comments). They give
+ * the admin summary something to show when no shared store is configured.
+ */
+const localCounts = {
+  kinds: new Map<string, number>(),
+  ratings: new Map<string, number>(),
+  categories: new Map<string, number>(),
+};
+
+function bump(map: Map<string, number>, key: string): void {
+  map.set(key, (map.get(key) ?? 0) + 1);
+}
+
+export type FeedbackSummary = {
+  source: "shared" | "local";
+  kinds: Record<string, number>;
+  ratings: Record<string, number>;
+  categories: Record<string, number>;
+};
+
+export function resetLocalFeedbackCounts(): void {
+  localCounts.kinds.clear();
+  localCounts.ratings.clear();
+  localCounts.categories.clear();
+}
+
+function pairsToRecord(value: unknown): Record<string, number> {
+  const record: Record<string, number> = {};
+  if (!Array.isArray(value)) return record;
+  for (let index = 0; index + 1 < value.length; index += 2) {
+    record[String(value[index])] = Number(value[index + 1]) || 0;
+  }
+  return record;
+}
+
+/** Aggregate counts for the admin view; reads the shared store when present. */
+export async function getFeedbackSummary(): Promise<FeedbackSummary> {
+  const redisUrl = httpsBaseUrl(process.env.UPSTASH_REDIS_REST_URL);
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (redisUrl && redisToken) {
+    try {
+      const response = await fetch(`${redisUrl}/pipeline`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${redisToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify([
+          ["HGETALL", "shobai:feedback:kinds"],
+          ["HGETALL", "shobai:feedback:ratings"],
+          ["HGETALL", "shobai:feedback:categories"],
+        ]),
+        signal: AbortSignal.timeout(5_000),
+        cache: "no-store",
+      });
+      if (response.ok) {
+        const [kinds, ratings, categories] = (await response.json()) as Array<{
+          result?: unknown;
+        }>;
+        return {
+          source: "shared",
+          kinds: pairsToRecord(kinds?.result),
+          ratings: pairsToRecord(ratings?.result),
+          categories: pairsToRecord(categories?.result),
+        };
+      }
+    } catch {
+      // Fall back to local counts.
+    }
+  }
+  return {
+    source: "local",
+    kinds: Object.fromEntries(localCounts.kinds),
+    ratings: Object.fromEntries(localCounts.ratings),
+    categories: Object.fromEntries(localCounts.categories),
+  };
+}
+
 async function persistFeedback(
   payload: FeedbackRequest,
   requestId: string,
 ): Promise<FeedbackStorage> {
+  bump(localCounts.kinds, payload.kind);
+  bump(localCounts.categories, payload.category);
+  if (payload.rating) bump(localCounts.ratings, String(payload.rating));
+
   const webhookUrl = httpsBaseUrl(process.env.FEEDBACK_WEBHOOK_URL);
   if (webhookUrl) {
     try {
@@ -55,8 +138,10 @@ async function persistFeedback(
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           requestId,
+          kind: payload.kind,
           rating: payload.rating,
           category: payload.category,
+          environment: payload.environment,
           comment: payload.comment || undefined,
           context: payload.context,
           submittedAt: new Date().toISOString(),
@@ -81,8 +166,11 @@ async function persistFeedback(
           "content-type": "application/json",
         },
         body: JSON.stringify([
-          ["HINCRBY", "shobai:feedback:ratings", String(payload.rating), 1],
+          ["HINCRBY", "shobai:feedback:kinds", payload.kind, 1],
           ["HINCRBY", "shobai:feedback:categories", payload.category, 1],
+          ...(payload.rating
+            ? [["HINCRBY", "shobai:feedback:ratings", String(payload.rating), 1]]
+            : []),
         ]),
         signal: AbortSignal.timeout(5_000),
         cache: "no-store",
@@ -153,7 +241,7 @@ export async function handleFeedback(request: Request): Promise<Response> {
     const parsed = feedbackRequestSchema.safeParse(rawJson);
     if (!parsed.success) {
       throw new AppError("INVALID_REQUEST", {
-        nextStep: `Choose a rating from 1 to 5 and keep notes under ${FEEDBACK_LIMITS.maxCommentChars} characters.`,
+        nextStep: `Choose a rating from 1 to 5 for ratings, describe the issue or idea for reports, and keep notes under ${FEEDBACK_LIMITS.maxCommentChars} characters.`,
       });
     }
 

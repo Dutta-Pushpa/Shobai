@@ -1,34 +1,20 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { usePreferences } from "@/components/preferences-provider";
+import { Icon } from "@/components/ui/icons";
+import { collectEnvironment } from "@/lib/feedback/environment";
 import {
   FEEDBACK_LIMITS,
   type FeedbackCategory,
   type FeedbackContext,
+  type FeedbackEnvironment,
+  type FeedbackKind,
 } from "@/lib/validation/feedback";
 
-const RATING_OPTIONS = [
-  { value: 1, label: "1 — Hard to use" },
-  { value: 2, label: "2 — Needs work" },
-  { value: 3, label: "3 — Okay" },
-  { value: 4, label: "4 — Helpful" },
-  { value: 5, label: "5 — Very clear" },
-] as const;
+type PanelKind = Exclude<FeedbackKind, "survey">;
 
-const CATEGORY_OPTIONS: Array<{ value: FeedbackCategory; label: string }> = [
-  { value: "reading-clarity", label: "Reading clarity" },
-  { value: "extraction", label: "Text / PDF / OCR extraction" },
-  { value: "cards", label: "Learning cards" },
-  { value: "audio", label: "Audio & speech" },
-  { value: "accessibility", label: "Keyboard / accessibility" },
-  { value: "communication", label: "Communication cards" },
-  { value: "general", label: "General experience" },
-];
-
-function defaultCategoryForSurface(
-  context: FeedbackContext,
-): FeedbackCategory {
+function defaultCategoryForSurface(context: FeedbackContext): FeedbackCategory {
   if (context.surface === "communication") return "communication";
   if (context.mode === "cards") return "cards";
   if (context.mode === "audio") return "audio";
@@ -37,93 +23,144 @@ function defaultCategoryForSurface(
   return "general";
 }
 
-export function ClarityFeedback({ context }: { context: FeedbackContext }) {
-  const { t } = usePreferences();
-  const [open, setOpen] = useState(false);
+type SubmitResult = { ok: true; stored?: string } | { ok: false; message: string };
+
+/** Sends one feedback item. Shared by the panel and the survey prompt. */
+export async function sendFeedback(payload: unknown): Promise<SubmitResult> {
+  try {
+    const response = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = (await response.json().catch(() => null)) as {
+      stored?: string;
+      error?: { message?: string };
+    } | null;
+    if (!response.ok) {
+      return { ok: false, message: body?.error?.message ?? "" };
+    }
+    return { ok: true, stored: body?.stored };
+  } catch {
+    return { ok: false, message: "" };
+  }
+}
+
+/**
+ * Feedback form with four kinds: a clarity rating, a suggestion, a bug report,
+ * and a feature request. Used inline after results and inside the site-wide
+ * feedback dialog. It never sends document text.
+ */
+export function FeedbackPanel({
+  context,
+  initialKind = "rating",
+  startOpen = false,
+  headingLevel = 3,
+  onDone,
+}: {
+  context: FeedbackContext;
+  initialKind?: PanelKind;
+  startOpen?: boolean;
+  headingLevel?: 2 | 3;
+  onDone?: () => void;
+}) {
+  const { t, uiLanguage } = usePreferences();
+  const id = useId();
+  const [open, setOpen] = useState(startOpen);
+  const [kind, setKind] = useState<PanelKind>(initialKind);
   const [rating, setRating] = useState<number | null>(null);
   const [category, setCategory] = useState<FeedbackCategory>(() =>
     defaultCategoryForSurface(context),
   );
   const [comment, setComment] = useState("");
-  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">(
-    "idle",
+  const [attachEnvironment, setAttachEnvironment] = useState(true);
+  const [environment] = useState<FeedbackEnvironment | null>(() =>
+    typeof window === "undefined" ? null : collectEnvironment(uiLanguage),
   );
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [statusMessage, setStatusMessage] = useState("");
 
+  const kinds: Array<{ value: PanelKind; label: string }> = [
+    { value: "rating", label: t("Rate clarity") },
+    { value: "suggestion", label: t("Suggestion") },
+    { value: "bug", label: t("Report a problem") },
+    { value: "feature", label: t("Request a feature") },
+  ];
+  const ratings = [
+    { value: 1, label: t("1 — Hard to use") },
+    { value: 2, label: t("2 — Needs work") },
+    { value: 3, label: t("3 — Okay") },
+    { value: 4, label: t("4 — Helpful") },
+    { value: 5, label: t("5 — Very clear") },
+  ];
+  const categories: Array<{ value: FeedbackCategory; label: string }> = [
+    { value: "reading-clarity", label: t("Reading clarity") },
+    { value: "extraction", label: t("Text / PDF / OCR extraction") },
+    { value: "cards", label: t("Learning cards") },
+    { value: "audio", label: t("Audio & speech") },
+    { value: "accessibility", label: t("Keyboard / accessibility") },
+    { value: "communication", label: t("Communication cards") },
+    { value: "general", label: t("General experience") },
+  ];
+
+  const commentLabel =
+    kind === "bug"
+      ? t("What went wrong? What did you expect?")
+      : kind === "feature"
+        ? t("What would you like Shobai to do?")
+        : kind === "suggestion"
+          ? t("Your suggestion")
+          : t("Short note (optional)");
+
   const buildPayload = () => ({
-    rating: rating ?? 5,
+    kind,
+    rating: kind === "rating" ? rating ?? undefined : undefined,
     category,
     comment: comment.trim() || undefined,
     context,
+    environment: kind === "bug" && attachEnvironment && environment ? environment : undefined,
   });
+
+  const validationMessage = (): string | null => {
+    if (kind === "rating" && !rating) return t("Choose a clarity rating from 1 to 5 before sending.");
+    if (kind !== "rating" && !comment.trim()) return t("Add a short description before sending.");
+    return null;
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!rating) {
+    const problem = validationMessage();
+    if (problem) {
       setStatus("error");
-      setStatusMessage("Choose a clarity rating from 1 to 5 before sending.");
+      setStatusMessage(problem);
       return;
     }
-
     setStatus("sending");
     setStatusMessage("");
-
-    try {
-      const response = await fetch("/api/feedback", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(buildPayload()),
-      });
-      const body = (await response.json().catch(() => null)) as {
-        stored?: "webhook" | "aggregate" | "none";
-        error?: { message?: string };
-      } | null;
-      if (!response.ok) {
-        throw new Error(
-          body?.error?.message ?? "Could not send feedback right now.",
-        );
-      }
-      setStatus("sent");
-      if (body?.stored === "webhook") {
-        setStatusMessage(
-          "Thank you. Your feedback and optional note were sent to the configured feedback endpoint.",
-        );
-      } else if (body?.stored === "aggregate") {
-        setStatusMessage(
-          "Thank you. Your rating and area were recorded. The optional note and view metadata were not stored.",
-        );
-      } else {
-        setStatusMessage(
-          "Thank you. Feedback was accepted, but this build has no feedback store configured, so nothing was saved. Download the JSON if you want a copy.",
-        );
-      }
-    } catch (error) {
+    const result = await sendFeedback(buildPayload());
+    if (!result.ok) {
       setStatus("error");
       setStatusMessage(
-        error instanceof Error && error.message
-          ? `${error.message} You can still download the feedback JSON locally.`
-          : "Could not reach the feedback endpoint. You can still download the feedback JSON locally.",
+        `${result.message ? `${result.message} ` : ""}${t(
+          "Could not send feedback right now. You can still download it as a file.",
+        )}`,
       );
+      return;
     }
+    setStatus("sent");
+    setStatusMessage(
+      result.stored === "webhook"
+        ? t("Thank you. Your feedback was sent to the team.")
+        : result.stored === "aggregate"
+          ? t("Thank you. Your rating and area were counted. Notes are not stored in this setup.")
+          : t("Thank you. This build has no feedback store configured, so nothing was saved. Download the file if you want a copy."),
+    );
+    onDone?.();
   };
 
   const handleDownloadJson = () => {
-    if (!rating) {
-      setStatus("error");
-      setStatusMessage("Choose a clarity rating from 1 to 5 before exporting.");
-      return;
-    }
     const blob = new Blob(
-      [
-        JSON.stringify(
-          {
-            ...buildPayload(),
-            exportedAt: new Date().toISOString(),
-          },
-          null,
-          2,
-        ),
-      ],
+      [JSON.stringify({ ...buildPayload(), exportedAt: new Date().toISOString() }, null, 2)],
       { type: "application/json" },
     );
     const url = URL.createObjectURL(blob);
@@ -132,110 +169,140 @@ export function ClarityFeedback({ context }: { context: FeedbackContext }) {
     anchor.download = `shobai-feedback-${Date.now()}.json`;
     anchor.click();
     URL.revokeObjectURL(url);
-    setStatusMessage("Downloaded feedback JSON to your device.");
+    setStatusMessage(t("Downloaded feedback file to your device."));
   };
 
+  const Heading = headingLevel === 2 ? "h2" : "h3";
+  const titleId = `${id}-title`;
+  const formId = `${id}-form`;
+
   return (
-    <section
-      className="feedback-panel"
-      aria-labelledby="clarity-feedback-title"
-    >
+    <section className="feedback-panel" aria-labelledby={titleId}>
       <div className="feedback-header">
         <div>
-          <h3 id="clarity-feedback-title">{t("Was this experience clear?")}</h3>
+          <Heading id={titleId}>
+            <Icon name="feedback" /> {t("Help improve Shobai")}
+          </Heading>
           <p className="field-hint">
-            {t("Optional feedback to help improve readability and accessibility.")}
+            {t("Rate clarity, suggest an idea, or report a problem. It takes under a minute.")}
           </p>
         </div>
-        <button
-          type="button"
-          className="button button-secondary button-small"
-          aria-expanded={open}
-          aria-controls="clarity-feedback-form"
-          onClick={() => setOpen((current) => !current)}
-        >
-          {open ? t("Hide feedback form") : t("Rate clarity")}
-        </button>
+        {startOpen ? null : (
+          <button
+            type="button"
+            className="button button-secondary button-small"
+            aria-expanded={open}
+            aria-controls={formId}
+            onClick={() => setOpen((current) => !current)}
+          >
+            {open ? t("Hide feedback form") : t("Give feedback")}
+          </button>
+        )}
       </div>
 
       {open ? (
-        <form
-          id="clarity-feedback-form"
-          className="feedback-form"
-          onSubmit={handleSubmit}
-          noValidate
-        >
+        <form id={formId} className="feedback-form" onSubmit={handleSubmit} noValidate>
           <fieldset className="form-group">
-            <legend>{t("Clarity rating (1 to 5)")}</legend>
-            <div className="rating-row">
-              {RATING_OPTIONS.map((option) => (
+            <legend>{t("Type of feedback")}</legend>
+            <div className="segmented" role="radiogroup">
+              {kinds.map((option) => (
                 <label
                   key={option.value}
-                  className={`rating-pill${rating === option.value ? " is-selected" : ""}`}
+                  className={`segment${kind === option.value ? " is-selected" : ""}`}
                 >
                   <input
                     type="radio"
-                    name="clarity-rating"
+                    name={`${id}-kind`}
                     value={option.value}
-                    checked={rating === option.value}
+                    checked={kind === option.value}
                     onChange={() => {
-                      setRating(option.value);
-                      if (status === "error") setStatus("idle");
+                      setKind(option.value);
+                      setStatus("idle");
+                      setStatusMessage("");
                     }}
                   />
-                  <span>{t(option.label)}</span>
+                  <span>{option.label}</span>
                 </label>
               ))}
             </div>
           </fieldset>
 
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="feedback-category">{t("Area")}</label>
-              <select
-                id="feedback-category"
-                value={category}
-                onChange={(event) =>
-                  setCategory(event.target.value as FeedbackCategory)
-                }
-              >
-                {CATEGORY_OPTIONS.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {t(item.label)}
-                  </option>
+          {kind === "rating" ? (
+            <fieldset className="form-group">
+              <legend>{t("Clarity rating (1 to 5)")}</legend>
+              <div className="rating-row">
+                {ratings.map((option) => (
+                  <label
+                    key={option.value}
+                    className={`rating-pill${rating === option.value ? " is-selected" : ""}`}
+                  >
+                    <input
+                      type="radio"
+                      name={`${id}-rating`}
+                      value={option.value}
+                      checked={rating === option.value}
+                      onChange={() => {
+                        setRating(option.value);
+                        if (status === "error") setStatus("idle");
+                      }}
+                    />
+                    <span>{option.label}</span>
+                  </label>
                 ))}
-              </select>
-            </div>
+              </div>
+            </fieldset>
+          ) : null}
+
+          <div className="form-group">
+            <label htmlFor={`${id}-category`}>{t("Area")}</label>
+            <select
+              id={`${id}-category`}
+              value={category}
+              onChange={(event) => setCategory(event.target.value as FeedbackCategory)}
+            >
+              {categories.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="form-group">
-            <label htmlFor="feedback-comment">
-              {t("Short note (optional, max {count} characters)").replace(
-                "{count}",
-                String(FEEDBACK_LIMITS.maxCommentChars),
-              )}
-            </label>
+            <label htmlFor={`${id}-comment`}>{commentLabel}</label>
             <textarea
-              id="feedback-comment"
+              id={`${id}-comment`}
               rows={3}
               maxLength={FEEDBACK_LIMITS.maxCommentChars}
               value={comment}
+              aria-describedby={`${id}-comment-hint`}
               onChange={(event) => setComment(event.target.value)}
-              placeholder={t(
-                "What worked well or felt confusing? Do not include personal details or document text.",
-              )}
             />
-            <p className="field-hint">
-              {comment.length} / {FEEDBACK_LIMITS.maxCommentChars}{" "}
-              {t("characters")}
+            <p className="field-hint" id={`${id}-comment-hint`}>
+              {t("Do not include names, contact details, or document text.")}{" "}
+              {comment.length} / {FEEDBACK_LIMITS.maxCommentChars} {t("characters")}
             </p>
           </div>
 
-          <p className="field-hint">
-            {t(
-              "Privacy: your rating, area, optional note, and view metadata (mode, language, status) are sent. Submitted document text is never included. A note is free text, so do not include names, contact details, or other personal information.",
-            )}
-          </p>
+          {kind === "bug" && environment ? (
+            <label className="choice choice-block">
+              <input
+                type="checkbox"
+                checked={attachEnvironment}
+                onChange={(event) => setAttachEnvironment(event.target.checked)}
+              />
+              <span>
+                <strong>{t("Attach technical details")}</strong>
+                <span className="choice-description">
+                  {t("Page {page}, browser {browser}, screen {viewport}, interface {lang}. Nothing else is attached.")
+                    .replace("{page}", environment.page)
+                    .replace("{browser}", environment.browser)
+                    .replace("{viewport}", t(environment.viewport))
+                    .replace("{lang}", environment.uiLanguage)}
+                </span>
+              </span>
+            </label>
+          ) : null}
 
           <div className="form-actions">
             <button
@@ -258,11 +325,20 @@ export function ClarityFeedback({ context }: { context: FeedbackContext }) {
             </button>
           </div>
 
-          <p className="status-region" role="status" aria-live="polite">
+          <p
+            className={`status-region${status === "error" ? " status-error" : status === "sent" ? " status-success" : ""}`}
+            role="status"
+            aria-live="polite"
+          >
             {statusMessage}
           </p>
         </form>
       ) : null}
     </section>
   );
+}
+
+/** Backwards-compatible inline entry point used after results and on pages. */
+export function ClarityFeedback({ context }: { context: FeedbackContext }) {
+  return <FeedbackPanel context={context} />;
 }
