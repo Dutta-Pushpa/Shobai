@@ -248,9 +248,13 @@ async function main() {
   );
 
   await page.getByRole("tab", { name: "Source" }).click();
-  await page.getByRole("button", { name: "Rate clarity" }).click();
-  await page.getByRole("radio", { name: /5 — Very clear/ }).check();
-  await page.getByRole("button", { name: "Submit feedback" }).click();
+  // The in-result feedback panel opens with "Give feedback"; "Rate clarity" is
+  // the default feedback type.
+  const resultFeedback = page.locator(".result-panel .feedback-panel, .feedback-panel").first();
+  await resultFeedback.getByRole("button", { name: "Give feedback" }).click();
+  await resultFeedback.getByRole("radio", { name: "Rate clarity" }).check();
+  await resultFeedback.getByRole("radio", { name: /5 — Very clear/ }).check();
+  await resultFeedback.getByRole("button", { name: "Submit feedback" }).click();
   await page.getByText(/Thank you\./).waitFor();
   const feedbackStatus = (await page
     .locator(".feedback-panel .status-region")
@@ -350,7 +354,7 @@ async function main() {
       (await page.evaluate(() => document.activeElement?.getAttribute("role"))) === "alert",
   );
 
-  await page.getByRole("radio", { name: "Upload a file" }).check();
+  await page.getByRole("radio", { name: "PDF or photo" }).check();
   await page.locator("#source-file").setInputFiles(
     path.join(process.cwd(), "tests", "fixtures", "text.pdf"),
   );
@@ -409,6 +413,8 @@ async function main() {
       spacingPreference.scrollWidth <= spacingPreference.innerWidth + 1,
     JSON.stringify(spacingPreference),
   );
+  // Later-phase controls sit in a collapsed "Coming later" disclosure.
+  await page.getByText("Coming later", { exact: true }).click();
   check(
     "unavailable preferences are disabled and unchecked",
     (await page.getByRole("checkbox", { name: "Image descriptions" }).isDisabled()) &&
@@ -766,11 +772,26 @@ async function main() {
   const layout = await mobilePage.evaluate(() => {
     const controls = Array.from(
       document.querySelectorAll('button, select, input[type="text"], input[type="file"], textarea'),
-    ).map((element) => element.getBoundingClientRect().height);
+    )
+      // Only rendered controls: closed menus and hidden inputs have no box.
+      .filter((element) => element.getClientRects().length > 0)
+      .map((element) => ({
+        height: element.getBoundingClientRect().height,
+        label:
+          element.getAttribute("aria-label") ||
+          element.textContent?.trim().slice(0, 40) ||
+          element.getAttribute("name") ||
+          element.tagName,
+      }));
+    const smallest = controls.reduce(
+      (min, control) => (control.height < min.height ? control : min),
+      { height: Infinity, label: "" },
+    );
     return {
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
-      smallestControl: Math.min(...controls),
+      smallestControl: smallest.height,
+      smallestLabel: smallest.label,
     };
   });
   check(
@@ -781,7 +802,7 @@ async function main() {
   check(
     "mobile primary controls meet the 44px touch target",
     layout.smallestControl >= 44,
-    `${layout.smallestControl}px`,
+    `${layout.smallestControl}px (${layout.smallestLabel})`,
   );
   await mobilePage.locator("#source-text").focus();
   await mobilePage.keyboard.insertText("Mobile paragraph with number 42.");
@@ -814,7 +835,9 @@ async function main() {
   const communicationMobile = await mobilePage.evaluate(() => {
     const controls = Array.from(
       document.querySelectorAll('button, select, input[type="text"]'),
-    ).map((element) => element.getBoundingClientRect().height);
+    )
+      .filter((element) => element.getClientRects().length > 0)
+      .map((element) => element.getBoundingClientRect().height);
     return {
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,

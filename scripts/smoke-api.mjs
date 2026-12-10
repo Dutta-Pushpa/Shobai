@@ -62,9 +62,18 @@ async function main() {
       csp.includes("object-src 'none'") &&
       csp.includes("frame-ancestors 'none'"),
   );
+  const permissionsPolicy = home.headers.get("permissions-policy") ?? "";
   check(
     "permissions policy disables unused device access",
-    (home.headers.get("permissions-policy") ?? "").includes("microphone=()"),
+    ["camera=()", "geolocation=()", "payment=()"].every((rule) =>
+      permissionsPolicy.includes(rule),
+    ),
+    permissionsPolicy,
+  );
+  check(
+    "microphone is limited to this origin (in-browser recording)",
+    permissionsPolicy.includes("microphone=(self)"),
+    permissionsPolicy,
   );
   check(
     "HSTS is absent unless explicitly enabled",

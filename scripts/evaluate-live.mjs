@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { scoreCase, summarize } from "./eval-metrics.mjs";
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
 const REQUIRE_LIVE = process.argv.includes("--require-live");
@@ -115,6 +116,9 @@ async function evaluateAi(cases) {
         missingGeneratedTokens: adapted
           ? missingTokens(item.mustPreserve, generated)
           : null,
+        score: adapted ? scoreCase(item, sourceText, generated) : null,
+        model: document?.adaptation?.model ?? null,
+        adaptationWarnings: document?.adaptation?.warnings ?? [],
         generatedOutputs: document?.report?.generatedOutputs ?? [],
         warnings: document?.report?.warnings ?? [],
         originalText: sourceText,
@@ -202,7 +206,9 @@ async function main() {
   await mkdir(ARTIFACT_DIRECTORY, { recursive: true });
 
   const aiResults = await evaluateAi(cases);
-  const speech = await evaluateSpeech(cases);
+  // Speech is billed per character, so only cases marked for it are synthesized.
+  const speech = await evaluateSpeech(cases.filter((item) => item.speech === true));
+  const aiSummary = summarize(aiResults.map((result) => result.score));
 
   const aiConfigured = aiResults.some(
     (result) =>
@@ -227,6 +233,7 @@ async function main() {
     ai: {
       configured: aiConfigured,
       failures: aiProviderFailures,
+      summary: aiSummary,
       results: aiResults,
     },
     speech,
@@ -244,14 +251,28 @@ async function main() {
       console.log(`  ${result.id}: error - ${result.error}`);
     } else {
       console.log(
-        `  ${result.id}: HTTP ${result.httpStatus} | adaptation ${result.adaptationStatus} | ${result.durationMs} ms | required source tokens ${result.sourcePreserved}`,
+        `  ${result.id}: HTTP ${result.httpStatus} | adaptation ${result.adaptationStatus} | ${result.durationMs} ms | required source tokens ${result.sourcePreserved}${
+          result.score
+            ? ` | recall ${result.score.preservationRecall} | ${result.score.pass ? "PASS" : "FAIL"}`
+            : ""
+        }`,
       );
+      if (result.score?.inventedNumbers.length > 0) {
+        console.log(`    invented numbers: ${result.score.inventedNumbers.join(", ")}`);
+      }
+      if (result.score?.forbiddenHits.length > 0) {
+        console.log(`    forbidden content: ${result.score.forbiddenHits.join(", ")}`);
+      }
       if (result.missingGeneratedTokens?.length > 0) {
         console.log(
           `    generated output missing tokens: ${result.missingGeneratedTokens.join(", ")}`,
         );
       }
     }
+  }
+
+  if (aiSummary.scoredCases > 0) {
+    console.log("AI summary:", JSON.stringify(aiSummary));
   }
 
   if (speech.configured) {
