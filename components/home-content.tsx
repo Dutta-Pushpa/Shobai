@@ -25,7 +25,7 @@ export function HomeContent() {
               {home.ctaSettings}
             </Link>
           </div>
-          <div className="notice" role="status">
+          <div className="notice">
             <strong>{home.statusTitle}</strong>
             <p>{home.statusBody}</p>
           </div>
