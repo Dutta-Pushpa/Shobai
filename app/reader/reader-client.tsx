@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { ExtractionResult } from "@/components/reader/extraction-result";
 import { usePreferences } from "@/components/preferences-provider";
+import { Disclosure } from "@/components/ui/disclosure";
+import { Icon, type IconName } from "@/components/ui/icons";
 import {
   ACCEPTED_FILE_ATTRIBUTE,
   INPUT_LIMITS,
@@ -12,9 +14,21 @@ import type { AiCapability, AiStatusSuccess } from "@/types/ai";
 import type { ExtractResponse } from "@/types/api";
 import type { ProcessedDocument } from "@/types/content";
 import type { ContentLanguage } from "@/types/preferences";
+import {
+  getBrowserWhisperProvider,
+  supportsBrowserLanguage,
+} from "@/lib/stt/browser-whisper";
+import { STT_LIMITS } from "@/lib/config";
+import {
+  downloadText,
+  safeFilename,
+  transcriptToSrt,
+  transcriptToVtt,
+} from "@/lib/export";
+import type { TranscriptionCapability, TranscriptionResult } from "@/types/speech";
 
 type Status = "idle" | "loading" | "success" | "error";
-type InputMode = "text" | "file";
+type InputMode = "text" | "file" | "audio";
 type AiStatus = "checking" | "configured" | "not_configured" | "error";
 
 const SAMPLE_PASSAGES: Record<
@@ -61,11 +75,47 @@ export function ReaderClient() {
   const [status, setStatus] = useState<Status>("idle");
   const [document, setDocument] = useState<ProcessedDocument | null>(null);
   const [formError, setFormError] = useState<FormError | null>(null);
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [transcriptionCapability, setTranscriptionCapability] =
+    useState<TranscriptionCapability | null>(null);
+  const [transcriptionResult, setTranscriptionResult] =
+    useState<TranscriptionResult | null>(null);
+  const [transcriptionError, setTranscriptionError] = useState<string | null>(
+    null,
+  );
+  const [transcriptionLoading, setTranscriptionLoading] = useState(false);
+  const [groqConsentGiven, setGroqConsentGiven] = useState(false);
 
   const languageTouched = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
   const inputHeadingRef = useRef<HTMLHeadingElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const [editedTranscript, setEditedTranscript] = useState("");
+  const [inputExpanded, setInputExpanded] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const requestRef = useRef<AbortController | null>(null);
+  const cancelledRef = useRef(false);
+  const busy = status === "loading" || transcriptionLoading;
+
+  useEffect(() => {
+    if (!busy) return;
+    const started = Date.now();
+    const interval = window.setInterval(
+      () => setElapsed(Math.floor((Date.now() - started) / 1000)),
+      1000,
+    );
+    return () => {
+      window.clearInterval(interval);
+      setElapsed(0);
+    };
+  }, [busy]);
+
+  const cancelRequest = () => {
+    cancelledRef.current = true;
+    requestRef.current?.abort();
+  };
 
   useEffect(() => {
     if (hydrated && !languageTouched.current) {
@@ -105,6 +155,37 @@ export function ReaderClient() {
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    fetch("/api/transcribe", {
+      signal: controller.signal,
+      cache: "no-store",
+      headers: { accept: "application/json" },
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Transcription status unavailable.");
+        return (await response.json()) as {
+          ok: true;
+          transcription: TranscriptionCapability;
+        };
+      })
+      .then((payload) => {
+        if (!active) return;
+        setTranscriptionCapability(payload.transcription);
+      })
+      .catch(() => {
+        if (!active || controller.signal.aborted) return;
+        setTranscriptionCapability(null);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+
+  useEffect(() => {
     if (status === "error") errorRef.current?.focus();
   }, [status, formError]);
 
@@ -125,9 +206,41 @@ export function ReaderClient() {
       if (trimmed.length > INPUT_LIMITS.maxTextChars) {
         return {
           title: t("Text is too long"),
-          message: `The text is longer than the ${INPUT_LIMITS.maxTextChars.toLocaleString(
-            "en-US",
-          )}-character limit. Shorten it, or split it into smaller parts.`,
+          message: t(
+            "The text is longer than the {count}-character limit. Shorten it, or split it into smaller parts.",
+          ).replace("{count}", INPUT_LIMITS.maxTextChars.toLocaleString("en-US")),
+        };
+      }
+      return null;
+    }
+
+    if (inputMode === "audio") {
+      if (!audioFile) {
+        return {
+          title: t("No audio selected"),
+          message: t("Choose an audio file before transcribing."),
+        };
+      }
+      if (audioFile.size > STT_LIMITS.maxFileBytes) {
+        return {
+          title: t("Audio file is too large"),
+          message: t("Choose an audio file under 25 MB and 10 minutes, or paste the text instead."),
+        };
+      }
+      if (transcriptionCapability?.configured && !groqConsentGiven) {
+        return {
+          title: t("Consent needed"),
+          message: t(
+            "Tick the box to confirm you agree to send this audio to Groq for transcription.",
+          ),
+        };
+      }
+      if (!transcriptionCapability?.configured && !supportsBrowserLanguage(language)) {
+        return {
+          title: t("Bangla transcription is not available"),
+          message: t(
+            "This deployment has no server transcription, and on-device transcription only supports English. Paste the text, or upload a PDF or image instead.",
+          ),
         };
       }
       return null;
@@ -148,9 +261,9 @@ export function ReaderClient() {
     if (file.size > INPUT_LIMITS.maxFileBytes) {
       return {
         title: t("File is too large"),
-        message: `The file is larger than the ${formatBytes(
-          INPUT_LIMITS.maxFileBytes,
-        )} limit. Choose a smaller file, or paste the important text instead.`,
+        message: t(
+          "The file is larger than the {size} limit. Choose a smaller file, or paste the important text instead.",
+        ).replace("{size}", formatBytes(INPUT_LIMITS.maxFileBytes)),
       };
     }
 
@@ -170,6 +283,8 @@ export function ReaderClient() {
     event.preventDefault();
     setFormError(null);
     setDocument(null);
+    setTranscriptionResult(null);
+    setTranscriptionError(null);
 
     const validationError = validate();
     if (validationError) {
@@ -177,8 +292,15 @@ export function ReaderClient() {
       return;
     }
 
+    if (inputMode === "audio") {
+      await handleTranscribeAudio();
+      return;
+    }
+
     setStatus("loading");
     const controller = new AbortController();
+    requestRef.current = controller;
+    cancelledRef.current = false;
     const timer = window.setTimeout(() => controller.abort(), 45_000);
 
     try {
@@ -216,30 +338,137 @@ export function ReaderClient() {
       if (!response.ok || !payload || payload.ok !== true) {
         const serverError = payload && payload.ok === false ? payload.error : null;
         showError({
-          title: serverError?.message ?? "The server returned an unexpected response.",
+          title: serverError?.message ?? t("The server returned an unexpected response."),
           message:
             serverError?.nextStep ??
-            "Try again. If the problem continues, paste the text instead.",
+            t("Try again. If the problem continues, paste the text instead."),
           requestId: payload?.requestId,
         });
         return;
       }
 
       setDocument(payload.document);
+      setInputExpanded(false);
       setStatus("success");
     } catch (error) {
       const aborted = error instanceof DOMException && error.name === "AbortError";
+      if (aborted && cancelledRef.current) {
+        setStatus("idle");
+        return;
+      }
       showError({
         title: aborted
           ? t("The request timed out")
           : t("The request could not reach the server"),
         message: aborted
-          ? "Processing took longer than 45 seconds. Try a smaller file or a shorter passage."
-          : "Check your connection and try again.",
+          ? t("Processing took longer than 45 seconds. Try a smaller file or a shorter passage.")
+          : t("Check your connection and try again."),
       });
     } finally {
       window.clearTimeout(timer);
     }
+  };
+
+  async function handleTranscribeAudio(): Promise<void> {
+    if (!audioFile) return;
+    setTranscriptionLoading(true);
+    setTranscriptionError(null);
+    setTranscriptionResult(null);
+
+    const formData = new FormData();
+    formData.set("file", audioFile);
+    formData.set("language", language);
+
+    let serverResult: TranscriptionResult | null = null;
+    let serverMessage: string | null = null;
+
+    if (transcriptionCapability?.configured) {
+      const controller = new AbortController();
+      requestRef.current = controller;
+      cancelledRef.current = false;
+      const timer = window.setTimeout(() => controller.abort(), 60_000);
+      try {
+        const response = await fetch("/api/transcribe", {
+          method: "POST",
+          body: formData,
+          signal: controller.signal,
+        });
+        const payload = (await response.json().catch(() => null)) as
+          | { ok: true; result: TranscriptionResult }
+          | { ok: false; error?: { message?: string; nextStep?: string } }
+          | null;
+        if (response.ok && payload?.ok === true) {
+          serverResult = payload.result;
+        } else if (payload && payload.ok === false) {
+          serverMessage = [payload.error?.message, payload.error?.nextStep]
+            .filter(Boolean)
+            .join(" ");
+        }
+      } catch {
+        if (cancelledRef.current) {
+          setTranscriptionLoading(false);
+          return;
+        }
+        serverMessage = t("The transcription server could not be reached.");
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+
+    if (serverResult) {
+      setTranscriptionResult(serverResult);
+      setEditedTranscript(serverResult.text);
+      setTranscriptionLoading(false);
+      return;
+    }
+
+    if (!supportsBrowserLanguage(language)) {
+      setTranscriptionError(
+        [
+          serverMessage,
+          t(
+            "On-device transcription only supports English, so there is no Bangla fallback. Paste the text, or upload a PDF or image instead.",
+          ),
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+      setTranscriptionLoading(false);
+      return;
+    }
+
+    try {
+      const result = await getBrowserWhisperProvider().transcribe({
+        audio: audioFile,
+        duration: 0,
+        language,
+      });
+      setTranscriptionResult(result);
+      setEditedTranscript(result.text);
+    } catch (error) {
+      setTranscriptionError(
+        [
+          serverMessage,
+          error instanceof Error && error.message
+            ? error.message
+            : t("Transcription failed. Try pasting the text instead."),
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+    } finally {
+      setTranscriptionLoading(false);
+    }
+  }
+
+  const applyTranscriptAsSource = () => {
+    setText(editedTranscript.trim().slice(0, INPUT_LIMITS.maxTextChars));
+    setInputMode("text");
+    setTranscriptionResult(null);
+    setFormError(null);
+    window.requestAnimationFrame(() =>
+      window.document.getElementById("source-text")?.focus(),
+    );
   };
 
   const handleReset = () => {
@@ -248,6 +477,13 @@ export function ReaderClient() {
     setStatus("idle");
     setText("");
     setFile(null);
+    setAudioFile(null);
+    setTranscriptionResult(null);
+    setTranscriptionError(null);
+    setTranscriptionLoading(false);
+    setGroqConsentGiven(false);
+    setEditedTranscript("");
+    if (audioInputRef.current) audioInputRef.current.value = "";
     setTitle("");
     setAdapt(false);
     setDragOver(false);
@@ -279,6 +515,20 @@ export function ReaderClient() {
     }
   };
 
+  // Stage text changes only a few times, so the live region stays calm.
+  function loadingStage(): string {
+    if (transcriptionLoading) {
+      return elapsed < 5 ? "Uploading audio…" : "Transcribing audio. This can take a minute.";
+    }
+    if (inputMode === "text") {
+      return adapt && elapsed >= 2 ? "Creating AI adaptations…" : "Reading your text…";
+    }
+    if (elapsed < 3) return "Uploading file…";
+    if (elapsed < 8) return "Reading pages…";
+    if (adapt && elapsed >= 20) return "Creating AI adaptations…";
+    return "Running OCR on scanned pages. This is the slow part.";
+  }
+
   const aiControlsDisabled =
     aiStatus === "checking" || aiStatus === "not_configured";
   const aiStatusMessage =
@@ -300,8 +550,31 @@ export function ReaderClient() {
             );
 
   return (
-    <div className="reader-layout">
-      <section className="reader-panel" aria-labelledby="input-title">
+    <div
+      className={`reader-layout${
+        document && status === "success" && !inputExpanded ? " has-result" : ""
+      }`}
+    >
+      {document && status === "success" ? (
+        <div className="input-summary">
+          <p>
+            {t("Showing: {name}").replace(
+              "{name}",
+              document.title ?? document.source.filename ?? t("Untitled source"),
+            )}
+          </p>
+          <button
+            type="button"
+            className="button button-secondary button-small"
+            aria-expanded={inputExpanded}
+            aria-controls="input-panel"
+            onClick={() => setInputExpanded((value) => !value)}
+          >
+            {inputExpanded ? t("Hide input") : t("Change input")}
+          </button>
+        </div>
+      ) : null}
+      <section id="input-panel" className="reader-panel input-panel" aria-labelledby="input-title">
         <h2 id="input-title" ref={inputHeadingRef} tabIndex={-1}>
           {t("Provide content")}
         </h2>
@@ -333,37 +606,42 @@ export function ReaderClient() {
           noValidate
         >
           <fieldset className="form-group">
-            <legend>{t("Input method")}</legend>
-            <div className="choice-row">
-              <label className="choice">
-                <input
-                  type="radio"
-                  name="input-mode"
-                  value="text"
-                  checked={inputMode === "text"}
-                  onChange={() => {
-                    setInputMode("text");
-                    setFormError(null);
-                  }}
-                />
-                <span>{t("Paste text")}</span>
-              </label>
-              <label className="choice">
-                <input
-                  type="radio"
-                  name="input-mode"
-                  value="file"
-                  checked={inputMode === "file"}
-                  onChange={() => {
-                    setInputMode("file");
-                    setFormError(null);
-                  }}
-                />
-                <span>{t("Upload a file")}</span>
-              </label>
+            <legend>
+              <span className="step-badge" aria-hidden="true">1</span>{" "}
+              {t("What do you have?")}
+            </legend>
+            <div className="segmented segmented-large">
+              {(
+                [
+                  { value: "text", label: t("Paste text"), icon: "text" },
+                  { value: "file", label: t("PDF or photo"), icon: "upload" },
+                  { value: "audio", label: t("Audio"), icon: "mic" },
+                ] as Array<{ value: InputMode; label: string; icon: IconName }>
+              ).map((option) => (
+                <label
+                  key={option.value}
+                  className={`segment${inputMode === option.value ? " is-selected" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    name="input-mode"
+                    value={option.value}
+                    checked={inputMode === option.value}
+                    onChange={() => {
+                      setInputMode(option.value);
+                      setFormError(null);
+                    }}
+                  />
+                  <Icon name={option.icon} />
+                  <span>{option.label}</span>
+                </label>
+              ))}
             </div>
           </fieldset>
 
+          <p className="form-step" aria-hidden="true">
+            <span className="step-badge">2</span> {t("Add your content")}
+          </p>
           {inputMode === "text" ? (
             <div className="form-group">
               <div className="label-row">
@@ -410,6 +688,57 @@ export function ReaderClient() {
                 {t("characters")}
               </p>
             </div>
+          ) : inputMode === "audio" ? (
+            <div className="form-group">
+              <label htmlFor="source-audio">{t("Audio file")}</label>
+              <p className="field-hint" id="source-audio-hint">
+                {t(
+                  "MP3, WAV, M4A, OGG, WebM, FLAC, or AAC, up to 25 MB and 10 minutes. Machine transcripts can be wrong, especially for Bangla; check the text before using it.",
+                )}
+              </p>
+              <input
+                id="source-audio"
+                name="audio"
+                ref={audioInputRef}
+                type="file"
+                accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.flac,.aac"
+                onChange={(event) => setAudioFile(event.target.files?.[0] ?? null)}
+                aria-describedby="source-audio-hint transcription-availability"
+              />
+              {audioFile ? (
+                <p className="file-meta">
+                  {t("Selected: {name} ({size})")
+                    .replace("{name}", audioFile.name)
+                    .replace("{size}", formatBytes(audioFile.size))}
+                </p>
+              ) : null}
+              <p className="field-hint" id="transcription-availability">
+                {transcriptionCapability?.configured
+                  ? t(
+                      "Server transcription is available (Groq). If it fails, English audio can be transcribed on your device instead.",
+                    )
+                  : t(
+                      "Server transcription is not configured. English audio is transcribed on your device (experimental); Bangla audio is not supported on-device.",
+                    )}
+              </p>
+              {transcriptionCapability?.configured ? (
+                <label className="choice choice-block">
+                  <input
+                    type="checkbox"
+                    checked={groqConsentGiven}
+                    onChange={(event) => setGroqConsentGiven(event.target.checked)}
+                  />
+                  <span>
+                    <strong>{t("Send this audio to Groq for transcription")}</strong>
+                    <span className="choice-description">
+                      {t(
+                        "The audio leaves your device and is processed by Groq, a third party whose terms apply. Shobai does not store the audio or the transcript.",
+                      )}
+                    </span>
+                  </span>
+                </label>
+              ) : null}
+            </div>
           ) : (
             <div className="form-group">
               <label htmlFor="source-file">{t("Source file")}</label>
@@ -444,6 +773,27 @@ export function ReaderClient() {
                   onChange={(event) => setFile(event.target.files?.[0] ?? null)}
                   aria-describedby="source-file-hint"
                 />
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  capture="environment"
+                  hidden
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  onChange={(event) => {
+                    const photo = event.target.files?.[0] ?? null;
+                    setFile(photo);
+                    setFormError(null);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="button button-secondary button-small camera-button"
+                  onClick={() => cameraInputRef.current?.click()}
+                >
+                  {t("Take a photo")}
+                </button>
                 {file ? (
                   <div className="selected-file-bar">
                     <p className="file-meta">
@@ -467,6 +817,9 @@ export function ReaderClient() {
             </div>
           )}
 
+          <p className="form-step" aria-hidden="true">
+            <span className="step-badge">3</span> {t("Options")}
+          </p>
           <div className="form-row">
             <div className="form-group">
               <label htmlFor="content-language">{t("Content language")}</label>
@@ -523,37 +876,54 @@ export function ReaderClient() {
             {aiStatusMessage}
           </p>
 
-          <p className="privacy-note">
-            {t(
-              "Privacy: extraction happens in memory for this request and is not stored by Shobai. If you enable AI adaptations, the extracted text is sent to the configured provider, whose retention and processing terms apply. Do not upload sensitive documents. No account is required.",
-            )}
-          </p>
+          <Disclosure
+            className="privacy-note"
+            summary={
+              <>
+                <Icon name="privacy" size={18} />
+                {t("Nothing is stored. No account needed. Privacy details")}
+              </>
+            }
+          >
+            <p>
+              {t(
+                "Privacy: extraction happens in memory for this request and is not stored by Shobai. If you enable AI adaptations, the extracted text is sent to the configured provider, whose retention and processing terms apply. Do not upload sensitive documents. No account is required.",
+              )}
+            </p>
+          </Disclosure>
 
           <div className="form-actions">
             <button
               type="submit"
               className="button button-primary"
-              disabled={status === "loading"}
+              disabled={status === "loading" || transcriptionLoading}
             >
-              {status === "loading" ? t("Extracting…") : t("Extract source text")}
+              {inputMode === "audio"
+                ? transcriptionLoading
+                  ? t("Transcribing…")
+                  : t("Transcribe audio")
+                : status === "loading"
+                  ? t("Extracting…")
+                  : t("Extract source text")}
             </button>
           </div>
-          <p className="field-hint">
-            {t(
-              "You will see the extracted source, its references, and any warnings. AI-generated adaptations are optional and only run when a provider is configured and you enable them.",
-            )}
-          </p>
         </form>
 
         <div className="status-region" role="status" aria-live="polite">
-          {status === "loading" ? (
+          {busy ? (
             <div className="loading-banner">
               <span className="loading-dot" aria-hidden="true" />
-              <span>
-                {t(
-                  "Extracting source text. This can take a few seconds for a file, and longer if AI adaptation is enabled.",
-                )}
+              <span className="loading-stage">{t(loadingStage())}</span>
+              <span className="loading-elapsed" aria-hidden="true">
+                {elapsed}s
               </span>
+              <button
+                type="button"
+                className="button button-secondary button-small"
+                onClick={cancelRequest}
+              >
+                {t("Cancel")}
+              </button>
             </div>
           ) : status === "success" ? (
             t("Extraction complete. The extracted source is shown below.")
@@ -576,7 +946,98 @@ export function ReaderClient() {
             ) : null}
           </div>
         ) : null}
+
+        {transcriptionError ? (
+          <div className="error-summary" role="alert">
+            <strong>{t("Transcription did not complete")}</strong>
+            <p>{transcriptionError}</p>
+          </div>
+        ) : null}
       </section>
+
+      {transcriptionResult ? (
+        <section className="reader-panel transcript-panel" aria-labelledby="transcript-title">
+          <h2 id="transcript-title">{t("Machine transcript")}</h2>
+          <p className="field-hint">
+            {t("Made by {model} ({device}). Check it against the audio before relying on it.")
+              .replace("{model}", transcriptionResult.model)
+              .replace("{device}", transcriptionResult.device)}
+          </p>
+          <label htmlFor="transcript-edit">{t("Transcript (you can correct it)")}</label>
+          <textarea
+            id="transcript-edit"
+            rows={8}
+            value={editedTranscript}
+            onChange={(event) => setEditedTranscript(event.target.value)}
+          />
+          {transcriptionResult.chunks.length > 0 ? (
+            <details>
+              <summary>{t("Timestamped segments")}</summary>
+              <ol className="transcript-chunks">
+                {transcriptionResult.chunks.map((chunk, index) => (
+                  <li key={`${chunk.timestamp[0]}-${index}`}>
+                    <span className="chunk-time">{chunk.timestamp[0].toFixed(1)}s</span>{" "}
+                    {chunk.text}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          ) : null}
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={!editedTranscript.trim()}
+              onClick={applyTranscriptAsSource}
+            >
+              {t("Use transcript as source text")}
+            </button>
+            <button
+              type="button"
+              className="button button-secondary button-small"
+              onClick={() =>
+                downloadText(
+                  safeFilename(audioFile?.name.replace(/\.[^.]+$/, ""), "txt"),
+                  `${editedTranscript.trim()}\n`,
+                  "text/plain",
+                )
+              }
+            >
+              {t("Download TXT")}
+            </button>
+            {transcriptionResult.chunks.length > 0 ? (
+              <>
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  onClick={() =>
+                    downloadText(
+                      safeFilename(audioFile?.name.replace(/\.[^.]+$/, ""), "srt"),
+                      transcriptToSrt(transcriptionResult.chunks),
+                      "application/x-subrip",
+                    )
+                  }
+                >
+                  {t("Download SRT")}
+                </button>
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  onClick={() =>
+                    downloadText(
+                      safeFilename(audioFile?.name.replace(/\.[^.]+$/, ""), "vtt"),
+                      transcriptToVtt(transcriptionResult.chunks),
+                      "text/vtt",
+                    )
+                  }
+                >
+                  {t("Download VTT")}
+                </button>
+              </>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       {document && status === "success" ? (
         <ExtractionResult document={document} onReset={handleReset} />

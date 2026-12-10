@@ -1,12 +1,20 @@
 "use client";
 
 import {
+  documentToMarkdown,
+  documentToPlainText,
+  downloadText,
+  safeFilename,
+} from "@/lib/export";
+import {
   useEffect,
   useRef,
   useState,
   type KeyboardEvent,
 } from "react";
 import { ClarityFeedback } from "@/components/feedback/clarity-feedback";
+import { SurveyPrompt } from "@/components/feedback/survey-prompt";
+import { Icon } from "@/components/ui/icons";
 import { usePreferences } from "@/components/preferences-provider";
 import { AudioReader } from "@/components/reader/audio-reader";
 import { LANGUAGE_LABELS } from "@/lib/config";
@@ -614,53 +622,88 @@ export function ExtractionResult({
         generatedOutputs={document.report.generatedOutputs}
       />
 
-      <div
-        className="quick-adjust-bar"
-        role="toolbar"
-        aria-label={t("Quick reading adjustments")}
-      >
-        <button
-          type="button"
-          className={`button button-secondary button-small${preferences.largerText ? " is-selected" : ""}`}
-          aria-pressed={preferences.largerText}
-          onClick={() => setPreference("largerText", !preferences.largerText)}
-        >
-          {t("Larger text")}
-        </button>
-        <button
-          type="button"
-          className={`button button-secondary button-small${preferences.increasedSpacing ? " is-selected" : ""}`}
-          aria-pressed={preferences.increasedSpacing}
-          onClick={() =>
-            setPreference("increasedSpacing", !preferences.increasedSpacing)
-          }
-        >
-          {t("Extra spacing")}
-        </button>
-        <button
-          type="button"
-          className={`button button-secondary button-small${preferences.highContrast ? " is-selected" : ""}`}
-          aria-pressed={preferences.highContrast}
-          onClick={() =>
-            setPreference("highContrast", !preferences.highContrast)
-          }
-        >
-          {t("High contrast")}
-        </button>
+      <div className="result-toolbar">
         <button
           type="button"
           className="button button-secondary button-small"
           onClick={() => void handleCopySource()}
         >
-          {t("Copy source")}
+          <Icon name="copy" size={18} /> {t("Copy source")}
         </button>
-        <button
-          type="button"
-          className="button button-secondary button-small"
-          onClick={() => window.print()}
-        >
-          {t("Print view")}
-        </button>
+        <details className="menu">
+          <summary className="button button-secondary button-small">
+            <Icon name="download" size={18} /> {t("Download or print")}
+          </summary>
+          <div
+            className="menu-panel"
+            onClick={(event) => {
+              if ((event.target as HTMLElement).closest(".menu-item")) {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+              }
+            }}
+          >
+            <button
+              type="button"
+              className="menu-item"
+              onClick={() =>
+                downloadText(
+                  safeFilename(document.title, "md"),
+                  documentToMarkdown(document),
+                  "text/markdown",
+                )
+              }
+            >
+              {t("Download Markdown")}
+            </button>
+            <button
+              type="button"
+              className="menu-item"
+              onClick={() =>
+                downloadText(
+                  safeFilename(document.title, "txt"),
+                  documentToPlainText(document),
+                  "text/plain",
+                )
+              }
+            >
+              {t("Download source text")}
+            </button>
+            <button type="button" className="menu-item" onClick={() => window.print()}>
+              {t("Print view")}
+            </button>
+          </div>
+        </details>
+        <details className="menu">
+          <summary className="button button-secondary button-small">
+            <span aria-hidden="true">Aa</span> {t("Quick reading adjustments")}
+          </summary>
+          <div className="menu-panel" role="group" aria-label={t("Quick reading adjustments")}>
+            <button
+              type="button"
+              className="menu-item"
+              aria-pressed={preferences.largerText}
+              onClick={() => setPreference("largerText", !preferences.largerText)}
+            >
+              {t("Larger text")}
+            </button>
+            <button
+              type="button"
+              className="menu-item"
+              aria-pressed={preferences.increasedSpacing}
+              onClick={() => setPreference("increasedSpacing", !preferences.increasedSpacing)}
+            >
+              {t("Extra spacing")}
+            </button>
+            <button
+              type="button"
+              className="menu-item"
+              aria-pressed={preferences.highContrast}
+              onClick={() => setPreference("highContrast", !preferences.highContrast)}
+            >
+              {t("High contrast")}
+            </button>
+          </div>
+        </details>
       </div>
       {copyStatus ? (
         <p className="field-hint" role="status" aria-live="polite">
@@ -717,6 +760,8 @@ export function ExtractionResult({
         ) : null}
         {mode === "audio" ? <AudioReader document={document} /> : null}
       </div>
+
+      <SurveyPrompt key={document.id} context={{ surface: "reader", language: document.language }} />
 
       <ClarityFeedback
         context={{

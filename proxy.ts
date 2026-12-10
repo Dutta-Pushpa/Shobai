@@ -10,17 +10,26 @@ const NO_STORE_HEADERS = {
 } as const;
 
 const isDevelopment = process.env.NODE_ENV !== "production";
+// Browser-local transcription is an opt-in spike. Keep the default production
+// policy locked down unless the spike is explicitly enabled for a test build.
+const isTranscriptionSpikeEnabled =
+  isDevelopment || process.env.SHOBAI_ENABLE_TRANSCRIPTION_SPIKE === "1";
+const transcriptionSpikeScript =
+  isTranscriptionSpikeEnabled ? " 'wasm-unsafe-eval'" : "";
+const transcriptionSpikeConnect = isTranscriptionSpikeEnabled
+  ? " https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co https://cdn.jsdelivr.net"
+  : "";
 
 function buildContentSecurityPolicy(nonce: string, reportOnly: boolean): string {
   const reportUri = process.env.CSP_REPORT_URI?.trim();
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDevelopment ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDevelopment ? " 'unsafe-eval'" : ""}${transcriptionSpikeScript}`,
     reportOnly ? "style-src 'self'" : "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "media-src 'self' blob:",
-    `connect-src 'self'${isDevelopment ? " ws: wss:" : ""}`,
+    `connect-src 'self'${isDevelopment ? " ws: wss:" : ""}${transcriptionSpikeConnect}`,
     "worker-src 'self' blob:",
     "child-src 'self' blob:",
     "manifest-src 'self'",

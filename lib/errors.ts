@@ -19,6 +19,11 @@ export type ErrorCode =
   | "SPEECH_NOT_CONFIGURED"
   | "SPEECH_TIMEOUT"
   | "SPEECH_FAILED"
+  | "TRANSCRIPTION_NOT_CONFIGURED"
+  | "TRANSCRIPTION_TOO_LARGE"
+  | "TRANSCRIPTION_FAILED"
+  | "TRANSCRIPTION_TIMEOUT"
+  | "TRANSCRIPTION_PROVIDER_ERROR"
   | "INTERNAL";
 
 type ErrorDefinition = {
@@ -128,6 +133,36 @@ const DEFINITIONS: Record<ErrorCode, ErrorDefinition> = {
     message: "Server-side speech could not be generated.",
     nextStep:
       "The transcript is still available. Try again, or use browser speech instead.",
+  },
+  TRANSCRIPTION_NOT_CONFIGURED: {
+    status: 503,
+    message: "Speech-to-text transcription is not configured.",
+    nextStep:
+      "Try browser fallback transcription, or paste the text instead.",
+  },
+  TRANSCRIPTION_TOO_LARGE: {
+    status: 413,
+    message: "The audio file is larger than the 25 MB limit or longer than 10 minutes.",
+    nextStep:
+      "Choose a smaller or shorter audio file, or paste the text instead.",
+  },
+  TRANSCRIPTION_FAILED: {
+    status: 502,
+    message: "Speech-to-text transcription could not be completed.",
+    nextStep:
+      "Try again, use browser fallback transcription, or paste the text instead.",
+  },
+  TRANSCRIPTION_TIMEOUT: {
+    status: 504,
+    message: "Speech-to-text transcription took too long and was stopped.",
+    nextStep:
+      "Try a shorter audio clip, use browser fallback transcription, or paste the text instead.",
+  },
+  TRANSCRIPTION_PROVIDER_ERROR: {
+    status: 502,
+    message: "The transcription provider returned an error.",
+    nextStep:
+      "Try again later, use browser fallback transcription, or paste the text instead.",
   },
   INTERNAL: {
     status: 500,

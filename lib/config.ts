@@ -60,6 +60,11 @@ export const RATE_LIMIT = {
    * many requests. This bucket stays separate from extraction and is higher.
    */
   speechMaxRequests: 120,
+  /**
+   * Each transcription can send up to 25 MB / 10 minutes of audio to a paid or
+   * quota-limited provider, so its bucket is much tighter than extraction.
+   */
+  transcribeMaxRequests: 10,
   /** Upper bound for a shared-store round trip in the rate limiter. */
   storeTimeoutMs: 3_000,
 } as const;
@@ -112,4 +117,32 @@ export const LANGUAGE_LABELS = {
   bn: "বাংলা (Bangla)",
   en: "English",
   und: "Undetermined",
+} as const;
+
+/**
+ * Limits for the optional speech-to-text transcription feature. Audio is
+ * transcribed transiently and never stored by Shobai.
+ */
+export const STT_LIMITS = {
+  /** Maximum accepted audio duration in seconds (10 minutes). */
+  maxDurationSeconds: 600,
+  /** Maximum accepted audio file size in bytes (25 MB). */
+  maxFileBytes: 25 * 1024 * 1024,
+  /** Server-side provider timeout. */
+  timeoutMs: 60_000,
+  /** Target sample rate for decoded audio (16 kHz mono). */
+  sampleRate: 16_000,
+  /** Groq Whisper model. */
+  groqModel: "whisper-large-v3-turbo",
+  /** Supported audio MIME types for upload. */
+  supportedAudioMimeTypes: [
+    "audio/mpeg",
+    "audio/wav",
+    "audio/mp4",
+    "audio/m4a",
+    "audio/ogg",
+    "audio/webm",
+    "audio/flac",
+    "audio/aac",
+  ],
 } as const;

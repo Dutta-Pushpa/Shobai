@@ -102,6 +102,12 @@ export function PrivacyContent() {
               )}
             </li>
             <li>
+              <strong>{t("Audio transcription.")}</strong>{" "}
+              {t(
+                "If you upload audio, tick the consent box, and Groq is configured, the audio file is sent to Groq for speech-to-text. Groq may process it under its own terms. Shobai does not store the audio or the transcript. Without Groq, English audio is transcribed on your device and is not uploaded; the speech model is downloaded once and cached by your browser.",
+              )}
+            </li>
+            <li>
               <strong>{t("Browser speech.")}</strong>{" "}
               {t(
                 "Browser speech runs on your device through your browser. Depending on the browser and voice, it may contact a vendor service. Shobai does not control that behavior.",
