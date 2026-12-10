@@ -2,109 +2,106 @@
 
 ## [Overview]
 
-Perform a comprehensive codebase audit and implement a prioritized set of fixes and improvements for Shobai, an adaptive accessibility web application (Next.js 16, React 19, TypeScript) targeting both TechArenaX Season 01 submission readiness (7–10 Dec 2026) and production launch preparation. The codebase is functionally complete and well-tested (119 unit/integration tests, 34 API checks, 60 UI/accessibility checks all passing), but the audit identified concrete issues across correctness, security, accessibility, ML/AI quality, testing gaps, and production readiness. The plan prioritizes P0 critical bugs and security issues first, then P1 high-impact reliability and usability improvements, followed by P2 medium and P3 low enhancements. No changes are made until the user explicitly confirms.
+Add speech-to-text (audio/video transcription) capability to Shobai so users can upload an audio file and receive a transcript, with Bangla as a primary target language. Groq Whisper (`whisper-large-v3-turbo`, free tier, multilingual including Bangla) is the server-side primary provider; the existing browser-local Whisper worker is the offline fallback; if both fail, a clear error is shown steering users to pasted-text / PDF / image input. Audio is processed transiently and never stored by Shobai; sending audio to Groq is an explicit, consented action disclosed in the UI and privacy notice. No new npm packages are required � Groq is called with plain `fetch`, consistent with the existing OpenAI-compatible adapter, and `@huggingface/transformers` is already a dependency for the browser fallback.
+
 ## [Types]
 
-### New types
+### New types (in `types/speech.ts`)
 
-| Name | File | Specification |
-|------|------|---------------|
-| `SpeechSupportStatus` | `types/speech.ts` | Discriminated union: `{ supported: true; voices: SpeechSynthesisVoice[] } | { supported: false } | { supported: null }` to replace the current `boolean | null` tri-state from `useSyncExternalStore`, eliminating the "null means checking" ambiguity. |
-| `RateLimitStoreError` | `types/api.ts` (new error types file) | Error type for rate-limit store failures to distinguish store-unreachable from store-rejected errors. |
+| Name | Specification |
+|------|---------------|
+| `TranscriptionLanguage` | `"bn" \| "en" \| "und"` � content language for transcription. `und` lets Groq auto-detect; browser Whisper defaults to English unless Bangla is chosen explicitly (per spike findings). |
+| `TranscriptChunk` | `{ timestamp: [number, number | null]; text: string }` � timestamped segment returned by a provider. |
+| `TranscriptionResult` | `{ text: string; chunks: TranscriptChunk[]; language: TranscriptionLanguage; duration: number; model: string; device: "groq" \| "browser" \| "wasm" \| "webgpu"; loadMs: number; inferenceMs: number; totalMs: number }` � normalized provider output. |
+| `TranscriptionProvider` | Interface `{ name: string; languages: TranscriptionLanguage[]; transcribe(input: TranscriptionInput): Promise<TranscriptionResult> }` � provider contract implemented by Groq and browser Whisper. |
+| `TranscriptionInput` | `{ audio: Float32Array; duration: number; language: TranscriptionLanguage }` � 16 kHz mono PCM audio plus duration, same shape as the spike worker. |
+| `TranscriptionCapability` | `{ configured: boolean; provider?: string; fallback: "browser" }` � non-secret status exposed by `GET /api/transcribe`. |
+| `TranscribeRequest` | Zod-inferred type: `{ language: TranscriptionLanguage; sectionId?: string }` (audio comes as multipart file). |
 
 ### Modified types
 
 | Name | File | Required change |
 |------|------|-----------------|
-| `AccessPreferences` | `types/preferences.ts` | Set `imageDescriptions: false` and `captions: false` as defaults since these features are not implemented (currently `true`, mismatching the disabled controls in `settings-form.tsx`). |
-| `ExtractResponse` | `types/api.ts` | No change required; document that client timeout (45s) exceeds server timeout (25s) and is intentional. |
+| `ErrorCode` | `lib/errors.ts` | Add `TRANSCRIPTION_NOT_CONFIGURED`, `TRANSCRIPTION_TOO_LARGE`, `TRANSCRIPTION_FAILED`, `TRANSCRIPTION_TIMEOUT`, `TRANSCRIPTION_PROVIDER_ERROR`. |
+| `InputMode` | `app/reader/reader-client.tsx` | Extend `"text" \| "file"` to `"text" \| "file" \| "audio"`. |
 
-No new domain types are required for the core extraction/adaptation/speech features; existing `ProcessedDocument`, `ContentSection`, `AdaptationInfo`, `CommunicationCard`, `SpeechCapability`, and `SpeechStatusSuccess` types are complete and well-specified.
+No new domain types are required for the core transcription feature beyond the speech types above.
+
 ## [Files]
 
 ### New files
 
 | Path | Purpose |
 |------|---------|
-| `lib/security/audit.ts` | Centralized security audit helpers: secret-exposure scan (grep for `NEXT_PUBLIC_*` secrets and provider keys in client bundles), origin misconfiguration detection, and CSP violation reporting. |
-| `tests/unit/security-audit.test.ts` | Unit tests for security audit helpers (secret scanning, origin validation edge cases). |
-| `tests/integration/deployment-smoke.test.ts` | Integration smoke tests for production deployment: health endpoint, clean-session text extraction, view switching, communication cards persistence, and origin rejection against a `next start` server. |
-| `scripts/check-secrets.mjs` | CLI script to scan the repository and built client assets for accidental `NEXT_PUBLIC_*` secrets, provider keys, or credentials before deployment. |
+| `lib/stt/groq.ts` | Groq Whisper transcription provider. Reads `GROQ_API_KEY` (server-only), posts 16 kHz mono WAV/FLAC to `https://api.groq.com/openai/v1/audio/transcriptions` with `whisper-large-v3-turbo`, returns normalized `TranscriptionResult`. Returns `null` when `GROQ_API_KEY` is absent. |
+| `lib/stt/browser-whisper.ts` | Client-side browser Whisper provider. Loads the worker and posts `TranscriptionInput`; wraps the existing spike worker logic as a `TranscriptionProvider`. Always available in browsers that support Web Audio + Workers; degrades to a clear "unsupported" result otherwise. |
+| `lib/stt/whisper.worker.ts` | Web Worker adapted from `app/spike/transcribe/whisper.worker.ts`. Decodes audio to 16 kHz mono, loads Whisper (tiny/base/small, WASM/WebGPU), transcribes with timestamps, posts progress/result/error messages. Productized: removes spike UI, exposes provider interface, keeps model/device/RTF metrics. |
+| `lib/stt/capability.ts` | `getTranscriptionCapability()` — returns whether Groq is configured and that the browser fallback exists. Used by `GET /api/transcribe`. |
+| `lib/api/transcribe-handler.ts` | `handleTranscribe(request)` — origin check, rate limit (separate `transcribe:` bucket), multipart audio parsing, size/duration bounds, delegates to Groq provider, returns JSON transcript. Never stores audio or transcript. |
+| `app/api/transcribe/route.ts` | Route handler: `GET` returns capability status; `POST` delegates to `handleTranscribe`. `runtime = "nodejs"`, `maxDuration = 60`. |
+| `lib/validation/transcribe.ts` | Zod schema `transcribeRequestSchema` for `{ language, sectionId? }` plus file validation (audio MIME types, size cap). |
+| `tests/unit/stt-groq.test.ts` | Unit tests for Groq provider: configured vs unconfigured, request building, error mapping, API key masking in logs. |
+| `tests/unit/stt-browser.test.ts` | Unit tests for browser-whisper provider: availability check, input normalization, unsupported-browser handling. |
+| `tests/unit/transcribe-handler.test.ts` | Unit tests for handler: origin rejection, rate limiting, bad file type, oversized file, missing language, Groq success/failure paths. |
+| `tests/integration/transcribe-api.test.ts` | Integration smoke test against `next start`: `GET /api/transcribe` status, successful transcription, origin rejection, oversized rejection, missing config. |
 
 ### Existing files to modify
 
 | Path | Specific change |
 |------|-----------------|
-| `lib/api/extract-handler.ts` | Fix content-type sniffing to use exact mime-type parsing instead of `includes()` substring matching, reducing risk of misrouting requests with unusual but related content types. |
-| `lib/processing/ocr.ts` | Add process-exit / serverless-cold-start cleanup: register `terminateOcrWorkers()` on `process.exit` and `beforeExit` to prevent Tesseract worker memory leaks in long-running or serverless processes. Add a worker recycling mechanism. |
-| `lib/processing/pdf.ts` | Change `extractionStatus` logic: only mark `"partial"` when OCR actually fails or pages are skipped, not when OCR succeeds. A fully successful OCR of all image-only pages should report `"complete"` with OCR warnings, not `"partial"`. |
-| `lib/processing/text.ts` | In `splitIntoSections`, guard against duplicate section IDs when `startIndex > 0` by verifying uniqueness. |
-| `lib/ai/adapt.ts` | Extend the numeric-token preservation check (`preservationNotes`) to also scan `keyPoints` and `definitions` for dropped source numbers, not just `simpleText`. |
-| `lib/ai/openai-compatible.ts` | Add a `Content-Type: application/json` validation on the provider response and mask the `apiKey` in any error logging. |
-| `lib/tts/azure.ts` | Add validation that the Azure voice name matches the expected locale pattern for the language (e.g., `bn-*` voices for Bangla) to catch misconfigured `TTS_VOICE_BN`/`TTS_VOICE_EN` values early. |
-| `lib/security/rate-limit.ts` | Fix the Upstash PEXPIRE NX logic: on the first INCR that creates a key, always set expiry (not NX), or use a sliding-window approach where PEXPIRE is re-applied on each increment. Currently a heavily used key never expires because PEXPIRE NX only fires on key creation. |
-| `lib/security/origin.ts` | Add a unit-testable pure function `normalizeOrigin` export (currently not exported) and add handling for `Origin: null` from sandboxed requests (already returns false — verify test coverage). |
-| `components/preferences-provider.tsx` | Sync `applyPreferences` to also update `document.documentElement.lang` when the user changes `language` preference, so screen readers announce the correct language. Currently `lang="en"` is hardcoded in `layout.tsx`. |
-| `app/layout.tsx` | Remove hardcoded `lang="en"` on `<html>`; set it dynamically based on user language preference with a fallback to `"en"`. |
-| `components/reader/audio-reader.tsx` | Improve voice selection: match voices by exact language tag (`bn-BD`, `en-US`) rather than `startsWith("bn")`/`startsWith("en")`, which could match unintended locales. |
-| `components/communication/communication-board.tsx` | Same voice-selection improvement as audio-reader; also add validation that custom card IDs don't conflict with default card IDs. |
-| `lib/communication/cards.ts` | In `parseStoredCards`, reject custom card IDs that collide with default card IDs to prevent shadowing. |
-| `types/preferences.ts` | Change defaults for `imageDescriptions` and `captions` to `false` (features not implemented). |
-| `next.config.ts` | Add `X-Content-Security-Policy` report-only header option for monitoring CSP violations in production without breaking functionality. |
-| `README.md` | Update "Current limitations" to reflect newly confirmed issues and fixes. |
-| `TESTING.md` | Add entries for security-audit tests, deployment smoke tests, and secret-check script. |
+| `lib/config.ts` | Add `STT_LIMITS`: `maxDurationSeconds` (600), `maxFileBytes` (25 MB), `timeoutMs` (60 000), `sampleRate` (16 000), `groqModel` (`whisper-large-v3-turbo`), supported audio MIME types. |
+| `lib/errors.ts` | Add the five `TRANSCRIPTION_*` error codes above with HTTP status and user-facing `nextStep` (suggest text/PDF/image input on failure). |
+| `types/speech.ts` | Add the new transcription types listed in [Types]. |
+| `app/reader/reader-client.tsx` | Add `"audio"` input mode: audio file input + language select (bn/en/auto) + "Transcribe audio" button. Flow: try Groq (server) → on failure/unconfigured fall back to browser Whisper → on both failure show clear error + suggest text/PDF/image. Add explicit consent notice before sending audio to Groq ("Audio will be sent to Groq for transcription. It is not stored by Shobai. Groq's terms apply."). Display transcript, timestamped chunks, metrics (model, device, RTF, load/inference time), and a "Use transcript as source text" action that feeds the transcript into the text input / reader views. |
+| `components/settings/settings-form.tsx` | Enable the "Audio/video transcription" control: remove it from the disabled "later phases" list (it is now implemented), keep "Image descriptions" and "Captions" disabled. Update the field hint accordingly. |
+| `components/privacy/privacy-content.tsx` | Disclose that transcription optionally sends audio to Groq (third-party), transiently, not stored by Shobai; browser fallback keeps audio on-device. |
+| `README.md` | Update Features and Known limitations: transcription is now supported (Groq primary, browser fallback), Bangla accuracy is variable and should be verified against a reference transcript, privacy model changes when Groq is used. |
+| `TESTING.md` | Add entries for STT unit tests, transcribe API integration test, and secret-check (already covered). |
 
 ### Files to delete or move
 
-None. Do not delete fixtures, tests, or documentation; they serve as evidence.
+None. The `/spike/transcribe` throwaway page remains as-is (it is marked noindex, unlinked, and gated behind `SHOBAI_ENABLE_TRANSCRIPTION_SPIKE`). The product worker (`lib/stt/whisper.worker.ts`) is a clean productization, not a replacement for the spike.
 
 ### Configuration updates
 
-- `package.json`: No new dependencies required for P0/P1. If P2 deployment work proceeds, consider adding a lightweight secret-scanning dependency only if the custom `scripts/check-secrets.mjs` proves insufficient.
-- `.env.example`: Already documents all variables correctly with no real values. No changes needed.
+- `.env.example`: Document `GROQ_API_KEY` (server-only, optional) under a new "Optional speech-to-text transcription" section. Never `NEXT_PUBLIC_`.
+- `package.json`: No new dependencies. `@huggingface/transformers` (already present) powers the browser fallback; Groq uses `fetch`.
+
+
 ## [Functions]
 
 ### New functions
 
 | Name | File | Signature | Purpose |
 |------|------|-----------|---------|
-| `auditSecrets` | `lib/security/audit.ts` | `(paths: string[]) => Promise<{ found: boolean; matches: string[] }>` | Scans specified paths for `NEXT_PUBLIC_*` secrets, provider keys, and credential patterns. |
-| `checkOriginConfig` | `lib/security/audit.ts` | `(env: Record<string, string|undefined>) => { valid: boolean; issues: string[] }` | Validates origin and ALLOWED_ORIGINS configuration for consistency. |
-| `terminateOcrWorkersOnExit` | `lib/processing/ocr.ts` | `() => void` | Registers `terminateOcrWorkers()` on `process.exit` and `beforeExit` to prevent Tesseract worker memory leaks. |
-| `runDeploymentSmoke` | `tests/integration/deployment-smoke.test.ts` | N/A (test file) | End-to-end smoke test against a `next start` production server. |
-| `checkSecretsCLI` | `scripts/check-secrets.mjs` | N/A (script) | CLI entry point for `auditSecrets`; exits non-zero if secrets found. |
+| `getConfiguredTranscriptionProvider` | `lib/stt/groq.ts` | `() => TranscriptionProvider \| null` | Returns Groq provider if `GROQ_API_KEY` is set, else `null`. |
+| `transcribe` (Groq) | `lib/stt/groq.ts` | `(input: TranscriptionInput) => Promise<TranscriptionResult>` | Posts audio to Groq Whisper `whisper-large-v3-turbo`, parses JSON + timestamps, returns normalized result. |
+| `getBrowserWhisperProvider` | `lib/stt/browser-whisper.ts` | `() => TranscriptionProvider` | Returns browser Whisper provider (WASM/WebGPU via worker). |
+| `transcribe` (browser) | `lib/stt/browser-whisper.ts` | `(input: TranscriptionInput) => Promise<TranscriptionResult>` | Posts to worker, waits for result, returns normalized result or throws. |
+| `getTranscriptionCapability` | `lib/stt/capability.ts` | `() => TranscriptionCapability` | Non-secret status: Groq configured? fallback available? |
+| `handleTranscribe` | `lib/api/transcribe-handler.ts` | `(request: Request) => Promise<Response>` | Origin check → rate limit → parse audio → Groq transcribe → JSON transcript response. |
+| `transcribeRequestSchema` | `lib/validation/transcribe.ts` | Zod schema | Validates `language` (`bn\|en\|und`) and optional `sectionId`. |
 
 ### Modified functions
 
 | Name | File | Required change |
 |------|------|-----------------|
-| `handleExtract` | `lib/api/extract-handler.ts` | Replace `contentType.includes("application/json")` / `contentType.includes("multipart/form-data")` with exact media-type parsing. |
-| `buildPdfDocument` | `lib/processing/pdf.ts` | Change `extractionStatus` to `"complete"` when OCR succeeds on all image-only pages; keep `"partial"` only for failures/skips. |
-| `splitIntoSections` | `lib/processing/text.ts` | Add uniqueness guard for generated section IDs. |
-| `mergeSection` / `preservationNotes` | `lib/ai/adapt.ts` | Extend numeric-omission check to `keyPoints` and `definitions`. |
-| `getConfiguredAiProvider` | `lib/ai/openai-compatible.ts` | Add response content-type validation and ensure API key never appears in logs. |
-| `getConfiguredSpeechProvider` | `lib/tts/azure.ts` | Add voice/locale pattern validation. |
-| `checkRateLimit` / `upstashStore` | `lib/security/rate-limit.ts` | Fix PEXPIRE NX expiry logic so keys expire correctly. |
-| `applyPreferences` | `components/preferences-provider.tsx` | Set `document.documentElement.lang` based on `preferences.language`. |
-| `parseStoredCards` | `lib/communication/cards.ts` | Reject custom card IDs colliding with default card IDs. |
+| `handleSubmit` / `validate` | `app/reader/reader-client.tsx` | Add `"audio"` branch: build multipart with audio file + language, call `/api/transcribe`, implement Groq→browser fallback, display transcript + "Use as source text". |
+| `validate` | `app/reader/reader-client.tsx` | For audio mode: check file present, audio MIME type, size cap, duration cap (client-side estimate). |
+| Reader privacy note | `app/reader/reader-client.tsx` | Add Groq consent notice when transcription is attempted and Groq is configured. |
+| Settings disabled list | `components/settings/settings-form.tsx` | Remove "Audio/video transcription" from disabled controls; update hint text. |
 
 ### Removed functions
 
 None.
+
 ## [Classes]
 
 ### New classes
 
-None required.
+None. Providers are plain objects implementing the `TranscriptionProvider` interface (type), consistent with the existing `SpeechProvider` / `AdaptationProvider` pattern. No class inheritance is needed.
 
 ### Modified classes
-
-| Name | File | Specific modifications |
-|------|------|------------------------|
-| `AppError` | `lib/errors.ts` | No change required; already well-designed with safe error mapping. |
-| `PreferencesProvider` | `components/preferences-provider.tsx` | Add `lang` attribute sync in `applyPreferences`. |
-
-### Removed classes
 
 None.
 
@@ -112,82 +109,77 @@ None.
 
 ### New packages
 
-None for P0/P1. The existing dependency set is sufficient:
-- Next.js 16, React 19, TypeScript (core framework)
-- zod (runtime validation)
-- unpdf, `@napi-rs/canvas`, tesseract.js + `@tesseract.js-data/{ben,eng}` (PDF/OCR)
-- vitest, playwright-core, axe-core (testing)
-- pdf-lib (dev, fixture generation)
+None. `@huggingface/transformers` (already a dependency) is used by the browser fallback worker. Groq is called via native `fetch` (consistent with `lib/ai/openai-compatible.ts`).
 
 ### Version changes
 
-None required. `npm audit` already reports 0 vulnerabilities.
+None.
 
 ### Integration requirements
 
-None. All integrations (origin check, rate limit, basic auth, AI adapter, TTS adapter) are already implemented behind interfaces.
+- `GROQ_API_KEY` server-only environment variable. Without it, `GET /api/transcribe` reports `configured: false` and the client goes straight to the browser fallback.
+- Rate limiting: a separate `transcribe:` bucket in `lib/security/rate-limit.ts` (reuses existing `checkRateLimit` with a distinct key prefix; no code change needed, just a new key at call site).
+- Origin check: `POST /api/transcribe` uses `assertAllowedRequestOrigin` (existing).
+- Privacy: audio is sent to Groq only after explicit consent; never stored; browser fallback keeps audio on-device.
 
 ## [Testing]
 
 ### Test approach
 
-All testing is deterministic and local; no live provider calls are made unless credentials are supplied.
+All provider calls are mocked — no live Groq or network calls in unit/integration tests unless `SHOBAI_STT_REQUIRE_LIVE` is set.
 
 1. **Unit (vitest):**
-   - New: `tests/unit/security-audit.test.ts` — test `auditSecrets`, `checkOriginConfig`, rate-limit edge cases (Upstash expiry, fallback to memory), origin validation edge cases (`Origin: null`, sandboxed requests, forwarded headers).
-   - Existing 119 tests remain the regression baseline; no modifications unless a defect is found.
+   - `tests/unit/stt-groq.test.ts` — Groq provider: returns null without key; builds correct request (model, language, file); maps HTTP errors to `AppError` codes; never logs `GROQ_API_KEY`.
+   - `tests/unit/stt-browser.test.ts` — browser provider: availability, worker message round-trip, unsupported-browser error.
+   - `tests/unit/transcribe-handler.test.ts` — origin rejection, rate limiting, bad/oversized file, missing language, Groq success and failure paths.
+   - Existing 119-unit-test baseline remains; add focused tests only if defects surface.
 
 2. **Integration:**
-   - New: `tests/integration/deployment-smoke.test.ts` — smoke tests against `next start`: health endpoint public, clean-session text extraction, view switching, communication cards persistence, origin rejection (`FORBIDDEN_ORIGIN`), basic-auth gate (401/200/503), security headers present.
-   - Existing integration tests (PDF, image, speech-api, timeout, api) remain unchanged.
+   - `tests/integration/transcribe-api.test.ts` — against `next start`: `GET /api/transcribe` capability status, successful transcription with a small audio fixture, origin rejection (`403`), oversized rejection (`413`), missing-config graceful fallback.
+   - Existing integration tests unchanged.
 
 3. **End-to-end / browser:**
-   - Re-run `npm run test:ui` (60 checks) after any frontend change; add language-attribute (`<html lang>`) verification to the UI smoke test.
-   - Manual screen-reader and physical-device testing per `ACCESSIBILITY_AUDIT.md` (not automatable).
+   - Re-run `npm run test:ui` after frontend changes; add audio-input and transcription fallback coverage to the UI smoke test.
+   - Manual: transcribe a known Bangla clip and a known English clip, compare against reference transcript (CER/WER), verify fallback when Groq is unavailable, verify consent notice appears, verify transcript can be used as source text.
 
 4. **Security:**
-   - Run `scripts/check-secrets.mjs` before any deployment commit.
-   - Re-run `npm run test:api` (34 checks), `npm run lint`, `npm run typecheck`, `npm run build`, `npm audit` before declaring a release candidate.
-
-### Existing test modifications
-
-None required unless defects surface during verification. If defects are found, add focused unit/integration tests following existing naming (`tests/unit/*.test.ts`, `tests/integration/*.test.ts`) and update `TESTING.md`.
+   - Run `scripts/check-secrets.mjs` before deployment (ensures `GROQ_API_KEY` is not prefixed with `NEXT_PUBLIC_` and not committed).
 
 ### Validation strategy
 
-- Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` before any commit.
-- Run `npm run test:api` and `npm run test:ui` against a `next start` production server before declaring end-to-end readiness.
-- Record exact command, date/environment, pass/fail count, and limitations in `TESTING.md` per AGENT.md completion-report rules.
+- `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm audit` before any commit.
+- `npm run test:api` against `next start` before declaring readiness.
+- Record command, date, environment, pass/fail counts, and limitations in `TESTING.md` per `AGENT.md` rules.
+
 ## [Implementation Order]
 
-### P0 — Critical (bugs, security, correctness)
+### Phase 1 — Provider layer (no UI)
 
-1. **Fix rate-limit Upstash expiry logic** (`lib/security/rate-limit.ts`): Keys never expire under load because `PEXPIRE NX` only fires on creation. Fix so keys expire after the window. Affects security/rate limiting under shared-store deployments.
-2. **Fix PDF extractionStatus over-pessimism** (`lib/processing/pdf.ts`): Successful OCR of all image-only pages currently reports `"partial"`. Change to `"complete"` with OCR warnings. Affects accuracy of quality reports.
-3. **Fix preferences defaults mismatch** (`types/preferences.ts`): `imageDescriptions` and `captions` default to `true` but features are unimplemented and controls are disabled. Set to `false`.
-4. **Add Tesseract worker cleanup** (`lib/processing/ocr.ts`): Register `terminateOcrWorkers()` on process exit to prevent memory leaks. Affects long-running/serverless processes.
-5. **Add secret-scanning script** (`scripts/check-secrets.mjs` + `lib/security/audit.ts`): Prevent accidental credential commits before deployment.
+1. Add `STT_LIMITS` and transcription `ErrorCode`s (`lib/config.ts`, `lib/errors.ts`).
+2. Add transcription types to `types/speech.ts`.
+3. Create `lib/validation/transcribe.ts` (zod schema).
+4. Create `lib/stt/groq.ts` (Groq provider) + `tests/unit/stt-groq.test.ts`.
+5. Create `lib/stt/whisper.worker.ts` + `lib/stt/browser-whisper.ts` + `tests/unit/stt-browser.test.ts`.
+6. Create `lib/stt/capability.ts`.
 
-### P1 — High (reliability, UX, accessibility)
+### Phase 2 — API route + handler
 
-6. **Set `<html lang>` dynamically** (`components/preferences-provider.tsx`, `app/layout.tsx`): Screen readers need correct language when user switches to Bangla. Currently hardcoded `lang="en"`.
-7. **Extend numeric-omission check to keyPoints/definitions** (`lib/ai/adapt.ts`): Currently only checks `simpleText`. Missing numbers in other generated fields go undetected.
-8. **Improve voice selection matching** (`components/reader/audio-reader.tsx`, `components/communication/communication-board.tsx`): `startsWith("bn")`/`startsWith("en")` can match unintended locales. Match exact language tags.
-9. **Prevent custom card ID collision with defaults** (`lib/communication/cards.ts`): A custom card with the same ID as a default could shadow it.
-10. **Add section ID uniqueness guard** (`lib/processing/text.ts`): Prevent duplicate IDs when `startIndex > 0`.
+7. Create `lib/api/transcribe-handler.ts` + `tests/unit/transcribe-handler.test.ts`.
+8. Create `app/api/transcribe/route.ts` (GET status + POST transcribe).
+9. Add `GROQ_API_KEY` to `.env.example`; document in README configuration.
 
-### P2 — Medium (architecture, ML quality, performance)
+### Phase 3 — Reader integration + settings + privacy
 
-11. **Exact content-type parsing** (`lib/api/extract-handler.ts`): Replace substring `includes()` matching with proper media-type parsing.
-12. **AI provider response content-type validation** (`lib/ai/openai-compatible.ts`): Validate provider returns `application/json`.
-13. **Azure voice/locale validation** (`lib/tts/azure.ts`): Catch misconfigured `TTS_VOICE_BN`/`TTS_VOICE_EN` early.
-14. **Add deployment smoke tests** (`tests/integration/deployment-smoke.test.ts`): Automate production-build verification.
+10. Add `"audio"` input mode to `app/reader/reader-client.tsx` with Groq→browser fallback, consent notice, transcript display, chunk/metrics view, and "Use as source text" action.
+11. Enable transcription in `components/settings/settings-form.tsx` (remove from disabled list).
+12. Disclose Groq transcription in `components/privacy/privacy-content.tsx`.
+13. Update `README.md` features + known limitations; update `TESTING.md`.
 
-### P3 — Low (optional enhancements)
+### Phase 4 — Integration tests + verification
 
-15. **CSP report-only header** (`next.config.ts`): Monitor violations without breaking.
-16. **PWA/manifest for offline access** (`public/manifest.json`): Optional progressive enhancement.
-17. **Rate-limit reset endpoint**: Expose `resetRateLimits()` via an admin route if needed.
+14. Create `tests/integration/transcribe-api.test.ts`; run against `next start`.
+15. Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run check-secrets`, `npm audit`.
+16. Manual verification: Bangla + English clips, fallback behavior, consent notice, "use as source text".
 
 ### Handoff step
 

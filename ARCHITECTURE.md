@@ -84,7 +84,11 @@ never replaces the source.
   speech chunking, and orchestration.
 - `lib/ai/`: provider-neutral adaptation interface, OpenAI-compatible text
   adapter, strict response schema, and source-preserving merge logic. Image
-  descriptions and STT are not implemented.
+  descriptions are not implemented.
+- `lib/stt/`: optional Groq Whisper transcription (server) and an English-only
+  on-device Whisper worker (browser); audio is signature-checked, rate-limited
+  separately, and never stored.
+- `lib/export/`: browser-side Markdown/TXT/SRT/VTT export.
 - `lib/tts/`: optional provider-neutral speech interface and Azure Speech adapter.
 - `lib/validation/`: zod input, output, adaptation, speech, and preference schemas.
 - `lib/security/`: origin/basic-auth checks, upload sniffing, limits, filename

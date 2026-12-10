@@ -38,18 +38,21 @@ The proposal identifies user needs; it does not constitute representative user r
 - Privacy notice, retention/deletion behavior, upload bounds, and server-side secret handling before public file processing.
 
 **Current implementation note (9 Dec 2026):** The implemented build accepts
-pasted text, PDF, and PNG/JPEG image input only. AI adaptation and server speech
-are optional, provider-gated adapters. AI image descriptions, audio/video input,
-speech-to-text, editable captions/transcripts, and sign-language translation are
-not implemented. The Audio-first view is an output mode for extracted text, not a
+pasted text, PDF, PNG/JPEG image, and audio-file input. AI adaptation, server
+speech, and server transcription (Groq) are optional, provider-gated adapters.
+Audio transcription produces an editable transcript with TXT/SRT/VTT export; the
+on-device fallback is English-only because Bangla failed the Dec 2026 spike. AI
+image descriptions, video input, synchronized captions, and sign-language
+translation are not implemented. The Audio-first view is an output mode for extracted text, not a
 converter for speech-only content. See [README.md](README.md#known-limitations).
 
 ## 5. Follow-on and excluded scope
 
 **Conditional P1:** Communication cards were selected and implemented as a
-local-only quick-phrase aid after P0 stabilized; see [PLAN.md](PLAN.md). Bangla
-speech-to-text, voice-navigation commands, editable captions/transcripts, vetted
-BdSL resource references, history, and downloadable outputs remain unimplemented.
+local-only quick-phrase aid after P0 stabilized; see [PLAN.md](PLAN.md). Audio-file
+transcription (editable transcript) and downloadable outputs are now implemented.
+Live voice input, voice-navigation commands, synchronized captions, vetted BdSL
+resource references, and history remain unimplemented.
 Do not present them as working.
 
 **Out of MVP / future:** automatic real-time BdSL translation or recognition, broad website repair, offline AI, complex personalization, unrestricted voice-controlled external actions, and multi-user collaboration. A transcript is not a sign-language translation.

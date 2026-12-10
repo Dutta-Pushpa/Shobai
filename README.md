@@ -4,7 +4,7 @@
 
 Shobai is a source-first accessibility web application that turns supported digital content into alternative presentations chosen by each person. A user pastes text or uploads a supported PDF or image; Shobai extracts the content in memory, keeps the original source text and page/section references visible, separates any optional AI-generated adaptation from source facts, and clearly reports what it could not read.
 
-Every extraction, warning, and optional adaptation follows strict runtime validation. The app requires no user accounts, stores no submitted documents on the server, and keeps preferences and communication cards in the user's browser. The current build accepts text, PDF, and image input only. It does not accept audio or video and does not provide speech-to-text, captions, or sign-language translation; AI adaptation and server speech are optional adapters that remain off unless the deployment configures them.
+Every extraction, warning, and optional adaptation follows strict runtime validation. The app requires no user accounts, stores no submitted documents on the server, and keeps preferences and communication cards in the user's browser. A light, dark, or system-matched theme can be chosen from the header or `/settings`, and the selected theme is applied before the first paint. The current build accepts text, PDF, and image input, plus audio files for optional speech-to-text (Groq Whisper on the server after explicit consent; experimental on-device Whisper for English only). It does not provide video input, synchronized captions, or sign-language translation; AI adaptation, server speech, and server transcription are optional adapters that remain off unless the deployment configures them.
 
 New here? Read [What it does](#what-it-does) and [Key concepts](#key-concepts) first.
 Setting it up? Jump to [Quick start](#quick-start).
@@ -58,6 +58,7 @@ The project is built for the **TechArenaX Vibe Coding Challenge — Season 01** 
 | "I want a simpler explanation or key points." | When you explicitly opt in and a server-side OpenAI-compatible AI provider is configured, generates simplified text, key points, and definitions—clearly labelled and separated from the original source. |
 | "I prefer to listen instead of reading." | Provides an **Audio-first** view with a visible transcript, optional Azure server speech (one section chunk at a time), and browser speech fallback. Nothing autoplays. |
 | "I need larger text, more spacing, or high contrast." | Offers combinable, browser-stored preferences in `/settings` (text size, spacing, high contrast, reduced clutter, keyboard-first hints, default mode, and language) without disability labels. |
+| "I need a calmer screen in low light." | Switches between **System**, **Light**, and **Dark** themes from the header or `/settings`; the choice is stored locally and applied before the first paint. |
 | "I need quick phrases to show or speak." | Provides a local-only **Communication cards** board (`/communication`) with preset Bangla/English phrases, up to 40 custom cards, and optional browser read-aloud. |
 | "I want to know what the app stores or sends." | Processes documents in memory without persistence and publishes a plain-language notice at `/privacy`. |
 
@@ -67,8 +68,8 @@ Shobai is intentionally bounded and does not hide missing capabilities:
 
 - It is **not** a diagnostic tool, medical device, complete AAC system, legal review, or accessibility certification.
 - It does **not** replace a teacher, caregiver, specialist, or original authoritative document.
-- It does **not** implement AI image descriptions, speech-to-text / voice input, voice navigation, editable captions, or reviewed Bangla Sign Language (BdSL) learning resources.
-- It does **not** provide user accounts, document history, downloads, or server-side storage for uploaded files, extracted text, generated audio, preferences, or communication cards.
+- It does **not** implement AI image descriptions, live voice input, voice navigation, synchronized captions, or reviewed Bangla Sign Language (BdSL) learning resources. Audio-file transcription exists but is not quality-validated, and on-device transcription does not support Bangla.
+- It does **not** provide user accounts, document history, or server-side storage for uploaded files, extracted text, generated audio, preferences, or communication cards.
 - It does **not** allow AI output to overwrite original extracted text, headings, source references, or extraction warnings.
 - It does **not** validate live third-party AI or Azure Speech quality in this repository (those adapters are implemented and unit-tested with mocks, but unverified against live accounts).
 - It does **not** fetch arbitrary external URLs or execute JavaScript inside uploaded PDFs.
@@ -127,9 +128,19 @@ Every processed document can be switched in `/reader` across four keyboard-acces
 - Filters cards by language or search text, persists custom cards in browser `localStorage` (`shobai.communication.v1`), and uses explicit confirmation before deleting a custom card.
 - Optional read-aloud uses browser speech only, never autoplays, discloses missing voices, and never sends custom card text to the Shobai server.
 
+### 5b. Optional audio transcription and downloads
+
+- `/reader` offers **Upload audio** (MP3, WAV, M4A, OGG, WebM, FLAC, AAC; up to 25 MB and 10 minutes).
+- `GET /api/transcribe` reports whether Groq is configured. `POST /api/transcribe` checks origin, applies a separate, tighter rate limit (10 requests per 10 minutes), verifies the audio signature (magic bytes), enforces the duration limit from WAV headers, and forwards to Groq. Audio and transcripts are never stored.
+- Sending audio to Groq needs an inline consent checkbox. If Groq is not configured or fails, English audio falls back to on-device Whisper (experimental); Bangla does not, and the user is told to paste text or upload a PDF or image instead.
+- The transcript is editable, shows timestamped segments, can be downloaded as TXT, SRT, or VTT, and can be used as source text for the reader views.
+- Processed documents can be downloaded as Markdown (source and labelled AI output) or plain source text. Files are generated in the browser.
+- On phones, **Take a photo** opens the camera to capture a page for OCR.
+
 ### 6. Combinable access preferences (`/settings`)
 
 - Stores preferences locally in `localStorage` without requiring disability labels or accounts.
+- Offers **System**, **Light**, and **Dark** color themes, plus a one-click light/dark shortcut in the site header. The stored theme is applied before the first paint, System mode follows the device setting, and high contrast takes precedence over the color theme.
 - Lets users configure content language (`bn` or `en`, also synced to `<html lang>`), preferred default reading mode (`simplified-reading`, `audio-first`, `visual-cards`), larger text, increased spacing, high contrast, reduced clutter, and keyboard-first hints, with a one-click reset.
 - Unimplemented controls (`imageDescriptions`, `captions`) default to `false` and remain clearly disabled.
 
@@ -156,7 +167,7 @@ Every processed document can be switched in `/reader` across four keyboard-acces
 | Route | Purpose | Runs / stores data where |
 |---|---|---|
 | `/` | Landing page, scope disclosure, and navigation to reader/preferences | Static/SSR; no data stored |
-| `/reader` | Text/file input, opt-in AI toggle, Source/Reading/Cards/Audio-first views | `POST /api/extract` & optional `POST /api/speech` (in-memory on server) + browser speech |
+| `/reader` | Text/file/audio input, camera capture, opt-in AI toggle, Source/Reading/Cards/Audio-first views | `POST /api/extract` & optional `POST /api/speech` (in-memory on server) + browser speech |
 | `/communication` | Bilingual preset and custom quick-phrase cards | Browser only (`localStorage`, optional browser speech) |
 | `/settings` | Combinable access and reading preferences | Browser only (`localStorage`) |
 | `/privacy` | Plain-language privacy, retention, and provider disclosure | Static page |
@@ -201,7 +212,7 @@ All uploaded documents, extracted text, and AI responses are treated as **untrus
 3. **Honest limitations and uncertainty.** Empty pages, low OCR confidence, language mismatches, size caps, and missing providers are disclosed explicitly instead of hidden.
 4. **No silent data retention or surprise egress.** Documents are processed in memory and not stored; AI adaptation is opt-in, and preferences/cards stay in `localStorage`.
 5. **Graceful degradation.** Extraction, Source/Reading/Cards views, browser speech, and communication cards all work with zero external API keys configured.
-6. **Accessible by default.** Built with semantic landmarks, keyboard navigation, visible focus, 44 px mobile controls, 320 px reflow, 200% text scaling, forced-colors, and reduced-motion support.
+6. **Accessible by default.** Built with semantic landmarks, keyboard navigation, visible focus, 44 px mobile controls, 320 px reflow, 200% text scaling, system-aware light/dark themes, forced-colors, and reduced-motion support.
 
 ## Technology stack
 
@@ -238,6 +249,7 @@ All uploaded documents, extracted text, and AI responses are treated as **untrus
 │   ├── communication/                  CommunicationBoard component & browser speech
 │   ├── reader/                         ExtractionResult, mode tabs, AudioReader
 │   ├── settings/                       SettingsForm controls
+│   ├── ui/                             Inline icons, notices, disclosure, toast, and theme toggle
 │   └── preferences-provider.tsx        localStorage preference context & <html lang> sync
 ├── lib/
 │   ├── ai/                             Provider-neutral AI interface, OpenAI-compatible adapter, merge logic
@@ -317,7 +329,7 @@ npm run start
 
 1. Visit `http://localhost:3000/api/health` and confirm `{ "ok": true, "service": "shobai", "status": "healthy" }` plus `checks.pdf`, `checks.ocr`, and `checks.canvas` set to `"ok"` and `capabilities.ai` / `capabilities.speech` present.
 2. Open `/reader`, paste Bangla or English text (or upload a PDF/PNG/JPEG), and verify extraction and switching among **Source**, **Reading**, **Cards**, and **Audio-first**.
-3. Open `/settings`, toggle preferences (e.g., **Larger text** or **High contrast**), and confirm they persist across reloads.
+3. Open `/settings`, toggle preferences (e.g., **Larger text**, **High contrast**, or **Dark** theme), and confirm they persist across reloads. The header theme button switches between light and dark immediately.
 4. Open `/communication`, filter preset cards, add a custom card, and confirm read-aloud uses browser speech only after clicking Play.
 5. Open `/privacy` to verify the privacy disclosure page loads cleanly.
 
@@ -438,7 +450,7 @@ Read the full disclosures at `/privacy`, [SECURITY_PRIVACY_ETHICS.md](SECURITY_P
 ```bash
 npm run lint                   # ESLint across source and tests
 npm run typecheck              # next typegen + tsc --noEmit
-npm test                       # Vitest unit & integration suite (24 files, 148 tests, 5 environment-gated skips)
+npm test                       # Vitest unit & integration suite (33 files, 197 tests, 6 environment-gated skips)
 npm run build                  # Production Next.js build
 npm run check-secrets        # Scan code, tests, and public assets for accidental credential patterns
 ```
@@ -487,7 +499,7 @@ Key deployment notes (see [DEPLOYMENT.md](DEPLOYMENT.md) for the full checklist)
 | Area | Status |
 |---|---|
 | Core extraction & OCR | Implemented and tested: pasted text, text-layer PDFs, scanned PDFs (up to 10 pages), and PNG/JPEG images (`eng` and `ben+eng`). |
-| Reader views & preferences | Implemented and tested: Source, Reading, Cards, and Audio-first views plus browser-stored preferences in `/settings`. |
+| Reader views & preferences | Implemented and tested: Source, Reading, Cards, and Audio-first views plus browser-stored preferences in `/settings`, including System/Light/Dark themes and a header shortcut. |
 | Optional AI adaptation | Implemented and unit/integration tested with mocks (`AI_*` env vars). `GET /api/ai` exposes non-secret availability, and the reader disables opt-in when unconfigured. Not quality-validated against a live provider here. |
 | Optional server & browser speech | Azure Speech adapter (`TTS_*` env vars) implemented and tested with mocks; browser speech fallback working without autoplay. Speech has a separate 120-request/10-minute bucket so long read-aloud sessions are less likely to hit the extraction limit. Live Bangla voice quality unverified. |
 | Communication cards | Implemented and tested in `/communication`: preset Bangla/English phrases + up to 40 local custom cards with browser speech. |
@@ -501,9 +513,10 @@ Key deployment notes (see [DEPLOYMENT.md](DEPLOYMENT.md) for the full checklist)
 - **OCR scope:** Scanned PDF OCR is capped at 10 pages per request (8 MP per rendered page) with a 25-second overall extraction deadline. Expensive file extractions run through a bounded process queue (2 concurrent, 8 waiting) and return `SERVER_BUSY` instead of growing an unbounded queue; the deadline is checked between OCR pages so remaining pages stop promptly. If OCR is unavailable, any text-layer pages already extracted are still returned with a warning. OCR has been tested on synthetic fixtures and one public-domain real English scan; Bangla OCR was tested only on a synthetic image. Handwriting, complex tables, math formulas, and low-quality photos remain untested.
 - **Background worker timing:** The 25-second timeout ends the HTTP response safely, though an active parser or OCR worker may finish in the background.
 - **Rate limiting:** Uses per-process memory by default, a fixed per-window shared key when Upstash is configured, and falls back to per-process buckets if the shared store is unreachable. Extraction/feedback allow 30 requests per 10 minutes per client; server speech has a separate 120-request/10-minute bucket. It relies on a trusted proxy to supply truthful `x-real-ip` / `x-forwarded-for`; a direct client can still spoof those headers if the deployment does not strip them.
-- **Media scope:** Audio/video transcription, speech-to-text, captions, sign-language translation, and AI image descriptions are not implemented. Deaf and hard-of-hearing users are not served for speech-only input in this build; the Audio-first view is an output mode for extracted text.
+- **Media scope:** Video input, synchronized captions, sign-language translation, and AI image descriptions are not implemented. Audio-file transcription is available: Groq Whisper (`whisper-large-v3-turbo`) when `GROQ_API_KEY` is set and the user ticks the consent box, otherwise experimental on-device Whisper Tiny for English only. A December 2026 spike showed on-device Whisper produces wrong-script or hallucinated output for Bangla, so Bangla audio has no on-device fallback. No Bangla transcription accuracy has been measured against live Groq. Deaf and hard-of-hearing users are not served for speech-only input in this build; the Audio-first view is an output mode for extracted text.
 - **Browser speech:** Availability and quality of Bangla/English voices depend on the user's device and browser, and some browser voices may call vendor services outside Shobai's control.
 - **Manual accessibility testing:** Automated `axe-core` and Chromium emulation checks (320 px reflow, 200% zoom, forced colors, reduced motion) pass, but no manual NVDA/JAWS/TalkBack/VoiceOver screen-reader run or physical-device audit has been recorded yet.
+- **Theme and high contrast:** The System/Light/Dark theme is stored only in browser `localStorage` and applied before the first paint. System mode follows the device setting, while the explicit High contrast preference overrides dark mode. There is no account-based or cross-device theme sync.
 - **Content Security Policy:** Scripts use a per-request nonce with `'strict-dynamic'`; `style-src` still permits `'unsafe-inline'` for Next.js and browser speech UI compatibility. Validate the policy in your deployment if you add third-party scripts.
 - **No persistence or accounts:** There are no accounts, server document storage, history, or file exports; clearing browser site data removes saved preferences and custom communication cards.
 

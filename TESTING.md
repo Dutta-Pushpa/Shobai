@@ -40,6 +40,9 @@ skipped/unconfigured path.
 | Privacy notice | Plain-language processing/storage/provider/contact disclosure is reachable | Browser and axe checks pass; not a legal review |
 | Cross-site API request | Rejected before processing with `FORBIDDEN_ORIGIN` | Unit, integration, and live API smoke tests pass |
 | Optional private deployment | Basic auth gates app; health stays public; misconfiguration fails closed | Local production check passes; no public deployment |
+| Audio transcription | Consent required before Groq; signature/duration/size checks; tighter rate limit; Bangla has no on-device fallback; transcript editable and exportable | Unit + route-level integration tests with mocked Groq pass; no live Groq accuracy run; browser worker not exercised in CI |
+| Download outputs | Markdown keeps source and labels AI output; TXT/SRT/VTT transcripts | Unit tests pass |
+| Bangla UI coverage | Every `t()` literal in app/components has a Bangla string | `tests/unit/i18n-coverage.test.ts` |
 | Unsupported/corrupt/empty/oversized file | Rejected safely with a clear next step | Automated tests pass |
 | Provider timeout/rate limit/unavailable | Actionable failure or partial result; no crash or false success | Rate limit, adapter timeout path, invalid output, and no-provider states tested; live provider outage not tested |
 | Invalid model JSON/schema | Output is rejected; safe fallback and status appear | Strict AI schema tests reject unknown fields and preserve source |

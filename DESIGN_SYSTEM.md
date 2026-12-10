@@ -35,6 +35,10 @@ Use a quiet, high-contrast neutral canvas with a deep indigo/blue primary and a 
 
 Typography must support Bangla and Latin scripts. Use a readable system sans-serif stack with explicit Bengali-capable fallbacks. Keep body copy comfortably sized, allow user text scaling without clipping, and use short line lengths for reading content. Confirm the chosen font licensing before bundling a font.
 
+### Theming
+
+The interface is built on semantic CSS custom properties (`--color-ink`, `--color-surface`, `--color-border`, and so on). Light and dark values swap those tokens; components must use the tokens instead of literal colors so both themes stay consistent. Users can choose **System**, **Light**, or **Dark** in `/settings` or use the header shortcut. System mode follows `prefers-color-scheme`, the explicit High contrast preference overrides the color theme, and the saved theme is applied before first paint. Verify new surfaces for contrast in both themes and under forced colors.
+
 ## Layout and components
 
 - Use semantic landmarks (`header`, `nav`, `main`, `footer`) and one clear page-level heading.
