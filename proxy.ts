@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isBrowserTranscriptionEnabled } from "@/lib/stt/browser-policy";
 import {
   getBasicAuthStatus,
   isBasicAuthAuthorized,
@@ -10,10 +11,15 @@ const NO_STORE_HEADERS = {
 } as const;
 
 const isDevelopment = process.env.NODE_ENV !== "production";
-// Browser-local transcription is an opt-in spike. Keep the default production
-// policy locked down unless the spike is explicitly enabled for a test build.
+// The reader's on-device English transcription fallback downloads a Whisper
+// model and runs it as WebAssembly, which needs these hosts and
+// 'wasm-unsafe-eval'. It is on by default because the reader offers it;
+// SHOBAI_BROWSER_TRANSCRIPTION=off removes both from the policy (and the
+// reader then reports that no on-device fallback exists).
 const isTranscriptionSpikeEnabled =
-  isDevelopment || process.env.SHOBAI_ENABLE_TRANSCRIPTION_SPIKE === "1";
+  isDevelopment ||
+  isBrowserTranscriptionEnabled() ||
+  process.env.SHOBAI_ENABLE_TRANSCRIPTION_SPIKE === "1";
 const transcriptionSpikeScript =
   isTranscriptionSpikeEnabled ? " 'wasm-unsafe-eval'" : "";
 const transcriptionSpikeConnect = isTranscriptionSpikeEnabled
@@ -127,6 +133,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|robots.txt|sitemap.xml).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|icons/|robots.txt|sitemap.xml).*)",
   ],
 };

@@ -26,6 +26,27 @@ export function PrivacyContent() {
         </p>
       </div>
 
+      <div className="notice notice-success privacy-summary">
+        <strong>{t("In short")}</strong>
+        <ul>
+          <li>{t("No account. Documents and audio are processed in memory and not stored.")}</li>
+          <li>{t("Preferences and communication cards stay in your browser.")}</li>
+          <li>{t("AI, server speech, and server transcription only run if you turn them on.")}</li>
+          <li>{t("Microphone recordings stay in your browser until you choose to transcribe them. The microphone is released when you press Stop.")}</li>
+        </ul>
+      </div>
+
+      <nav className="page-toc" aria-label={t("On this page")}>
+        <h2 className="visually-hidden">{t("On this page")}</h2>
+        <ul>
+          <li><a href="#privacy-collect">{t("What the app receives")}</a></li>
+          <li><a href="#privacy-storage">{t("Storage and retention")}</a></li>
+          <li><a href="#privacy-providers">{t("Optional external providers")}</a></li>
+          <li><a href="#privacy-rights">{t("Your choices and deletion")}</a></li>
+          <li><a href="#privacy-limits">{t("What this notice does not claim")}</a></li>
+        </ul>
+      </nav>
+
       <div className="settings-layout">
         <section className="settings-form" aria-labelledby="privacy-collect">
           <h2 id="privacy-collect">{t("What the app receives")}</h2>

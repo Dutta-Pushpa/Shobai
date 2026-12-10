@@ -49,5 +49,6 @@ export type TranscriptionInput = {
 export type TranscriptionCapability = {
   configured: boolean;
   provider?: string;
-  fallback: "browser";
+  /** "none" when the deployment's CSP does not allow on-device transcription. */
+  fallback: "browser" | "none";
 };

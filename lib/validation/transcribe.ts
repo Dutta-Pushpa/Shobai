@@ -10,9 +10,33 @@ export const transcribeRequestSchema = z.strictObject({
 
 export type TranscribeRequest = z.infer<typeof transcribeRequestSchema>;
 
+// Browsers and operating systems report the same formats under several names.
+const AUDIO_MIME_ALIASES: Record<string, string> = {
+  "audio/mp3": "audio/mpeg",
+  "audio/x-mp3": "audio/mpeg",
+  "audio/x-wav": "audio/wav",
+  "audio/wave": "audio/wav",
+  "audio/vnd.wave": "audio/wav",
+  "audio/x-m4a": "audio/m4a",
+  "audio/x-flac": "audio/flac",
+  "audio/x-aac": "audio/aac",
+  "audio/aacp": "audio/aac",
+  "video/webm": "audio/webm",
+  "video/mp4": "audio/mp4",
+};
+
+/**
+ * Lower-cases, drops parameters such as `;codecs=opus` (MediaRecorder output),
+ * and maps common aliases to the canonical type the server accepts.
+ */
+export function normalizeAudioMimeType(mimeType: string): string {
+  const base = mimeType.split(";")[0].trim().toLowerCase();
+  return AUDIO_MIME_ALIASES[base] ?? base;
+}
+
 export function isSupportedAudioMimeType(mimeType: string): boolean {
   return STT_LIMITS.supportedAudioMimeTypes.includes(
-    mimeType.toLowerCase() as (typeof STT_LIMITS.supportedAudioMimeTypes)[number],
+    normalizeAudioMimeType(mimeType) as (typeof STT_LIMITS.supportedAudioMimeTypes)[number],
   );
 }
 

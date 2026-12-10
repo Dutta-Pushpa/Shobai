@@ -15,6 +15,7 @@ import {
 import { ClarityFeedback } from "@/components/feedback/clarity-feedback";
 import { SurveyPrompt } from "@/components/feedback/survey-prompt";
 import { Icon } from "@/components/ui/icons";
+import { canShare, copyText, shareContent } from "@/lib/browser/capabilities";
 import { usePreferences } from "@/components/preferences-provider";
 import { AudioReader } from "@/components/reader/audio-reader";
 import { LANGUAGE_LABELS } from "@/lib/config";
@@ -513,13 +514,28 @@ export function ExtractionResult({
           : section.originalText,
       )
       .join("\n\n");
-    try {
-      await navigator.clipboard.writeText(plainText);
-      setCopyStatus(t("Extracted source text copied."));
-    } catch {
-      setCopyStatus(
-        t("Could not access clipboard. Select text in the Source tab."),
-      );
+    setCopyStatus(
+      (await copyText(plainText))
+        ? t("Extracted source text copied.")
+        : t("Could not access clipboard. Select text in the Source tab."),
+    );
+  };
+
+  const shareData = {
+    title: document.title ?? "Shobai",
+    text: documentToPlainText(document),
+  };
+  const [shareSupported, setShareSupported] = useState(false);
+  useEffect(() => {
+    // navigator.share only exists in the browser; check after hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setShareSupported(canShare({ title: "Shobai", text: "Shobai" }));
+  }, []);
+
+  const handleShare = async () => {
+    const outcome = await shareContent(shareData);
+    if (outcome === "failed") {
+      setCopyStatus(t("Sharing did not work. Use Copy source instead."));
     }
   };
 
@@ -630,6 +646,15 @@ export function ExtractionResult({
         >
           <Icon name="copy" size={18} /> {t("Copy source")}
         </button>
+        {shareSupported ? (
+          <button
+            type="button"
+            className="button button-secondary button-small"
+            onClick={() => void handleShare()}
+          >
+            <Icon name="share" size={18} /> {t("Share")}
+          </button>
+        ) : null}
         <details className="menu">
           <summary className="button button-secondary button-small">
             <Icon name="download" size={18} /> {t("Download or print")}

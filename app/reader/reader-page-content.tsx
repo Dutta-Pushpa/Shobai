@@ -12,7 +12,7 @@ export function ReaderPageContent() {
       <h1 id="reader-title">{t("Adaptive reader")}</h1>
       <p className="lede">
         {t(
-          "Provide pasted text, a text-layer PDF, or a PNG/JPEG image. This build accepts text, PDF, and image input only; it does not transcribe audio or video, generate captions, or translate sign language. It extracts the source, keeps page and section references, and reports what it could not read. Reading and Cards can use an opt-in AI adaptation when configured; audio uses a configured server voice or the browser.",
+          "Paste text, upload a PDF or photo, or upload an audio file. Shobai keeps the original source and its page and section references visible, and tells you what it could not read. Reading and Cards can use opt-in AI adaptation when it is configured. It does not handle video, synchronized captions, or sign language.",
         )}
       </p>
       <ReaderClient />

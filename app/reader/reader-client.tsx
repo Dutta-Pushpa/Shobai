@@ -1,8 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+  type FormEvent,
+} from "react";
 import { ExtractionResult } from "@/components/reader/extraction-result";
 import { usePreferences } from "@/components/preferences-provider";
+import { AudioRecorder } from "@/components/reader/audio-recorder";
+import { pastedFile } from "@/lib/browser/capabilities";
+import { FirstRunGuide } from "@/components/reader/first-run-guide";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Icon, type IconName } from "@/components/ui/icons";
 import {
@@ -235,6 +245,18 @@ export function ReaderClient() {
           ),
         };
       }
+      if (
+        transcriptionCapability &&
+        !transcriptionCapability.configured &&
+        transcriptionCapability.fallback === "none"
+      ) {
+        return {
+          title: t("Transcription is not available"),
+          message: t(
+            "This deployment has no audio transcription. Paste the text, or upload a PDF or image instead.",
+          ),
+        };
+      }
       if (!transcriptionCapability?.configured && !supportsBrowserLanguage(language)) {
         return {
           title: t("Bangla transcription is not available"),
@@ -301,7 +323,8 @@ export function ReaderClient() {
     const controller = new AbortController();
     requestRef.current = controller;
     cancelledRef.current = false;
-    const timer = window.setTimeout(() => controller.abort(), 45_000);
+    // AI adaptation runs after extraction, so allow it the extra time.
+    const timer = window.setTimeout(() => controller.abort(), adapt ? 65_000 : 45_000);
 
     try {
       let response: Response;
@@ -315,6 +338,7 @@ export function ReaderClient() {
             language,
             title: title.trim() || undefined,
             adapt,
+            readingLevel: adapt ? preferences.readingLevel : undefined,
           }),
           signal: controller.signal,
         });
@@ -324,6 +348,7 @@ export function ReaderClient() {
         formData.set("language", language);
         if (title.trim()) formData.set("title", title.trim());
         formData.set("adapt", String(adapt));
+        if (adapt) formData.set("readingLevel", preferences.readingLevel);
         response = await fetch("/api/extract", {
           method: "POST",
           body: formData,
@@ -361,7 +386,9 @@ export function ReaderClient() {
           ? t("The request timed out")
           : t("The request could not reach the server"),
         message: aborted
-          ? t("Processing took longer than 45 seconds. Try a smaller file or a shorter passage.")
+          ? adapt
+            ? t("Processing with AI adaptation took longer than a minute. Try a shorter passage, or turn off AI adaptation.")
+            : t("Processing took longer than 45 seconds. Try a smaller file or a shorter passage.")
           : t("Check your connection and try again."),
       });
     } finally {
@@ -418,6 +445,14 @@ export function ReaderClient() {
     if (serverResult) {
       setTranscriptionResult(serverResult);
       setEditedTranscript(serverResult.text);
+      setTranscriptionLoading(false);
+      return;
+    }
+
+    if (transcriptionCapability?.fallback === "none") {
+      setTranscriptionError(
+        serverMessage || t("Transcription failed. Try pasting the text instead."),
+      );
       setTranscriptionLoading(false);
       return;
     }
@@ -498,6 +533,18 @@ export function ReaderClient() {
     setInputMode("text");
     setText(sample.text);
     setTitle(sample.title);
+    setFormError(null);
+  };
+
+  // A pasted screenshot, photo, or PDF switches to file input and selects it.
+  // Pasted text keeps its normal behaviour in the text box.
+  const handlePaste = (event: ClipboardEvent<HTMLFormElement>) => {
+    if (inputMode === "audio") return;
+    const pasted = pastedFile(event.clipboardData);
+    if (!pasted) return;
+    event.preventDefault();
+    setInputMode("file");
+    setFile(pasted);
     setFormError(null);
   };
 
@@ -584,6 +631,8 @@ export function ReaderClient() {
           )}
         </p>
 
+        <FirstRunGuide />
+
         {preferences.keyboardFirst ? (
           <aside className="notice keyboard-tips" aria-labelledby="keyboard-tips-title">
             <h3 id="keyboard-tips-title">{t("Keyboard tips")}</h3>
@@ -602,6 +651,7 @@ export function ReaderClient() {
         <form
           className="reader-form"
           onSubmit={handleSubmit}
+          onPaste={handlePaste}
           aria-busy={status === "loading"}
           noValidate
         >
@@ -705,6 +755,14 @@ export function ReaderClient() {
                 onChange={(event) => setAudioFile(event.target.files?.[0] ?? null)}
                 aria-describedby="source-audio-hint transcription-availability"
               />
+              <AudioRecorder
+                disabled={transcriptionLoading}
+                onRecorded={(recorded) => {
+                  setAudioFile(recorded);
+                  setFormError(null);
+                  if (audioInputRef.current) audioInputRef.current.value = "";
+                }}
+              />
               {audioFile ? (
                 <p className="file-meta">
                   {t("Selected: {name} ({size})")
@@ -713,7 +771,10 @@ export function ReaderClient() {
                 </p>
               ) : null}
               <p className="field-hint" id="transcription-availability">
-                {transcriptionCapability?.configured
+                {transcriptionCapability?.fallback === "none" &&
+                !transcriptionCapability.configured
+                  ? t("This deployment has no audio transcription. Paste the text, or upload a PDF or image instead.")
+                  : transcriptionCapability?.configured
                   ? t(
                       "Server transcription is available (Groq). If it fails, English audio can be transcribed on your device instead.",
                     )
@@ -763,6 +824,9 @@ export function ReaderClient() {
                   {t(
                     "Drag and drop a PDF, PNG, or JPEG here, or browse from your device",
                   )}
+                  <span className="dropzone-subtitle">
+                    {t("You can also paste a screenshot with Ctrl+V or ⌘V.")}
+                  </span>
                 </p>
                 <input
                   id="source-file"

@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { usePreferences } from "@/components/preferences-provider";
+import { useScreenWakeLock } from "@/lib/browser/use-wake-lock";
 import { LANGUAGE_LABELS, TTS_LIMITS } from "@/lib/config";
 import { splitSpeechText } from "@/lib/processing/speech";
 import type { ContentSection, ProcessedDocument } from "@/types/content";
@@ -59,7 +60,9 @@ function Transcript({
       firstRun.current = false;
       return;
     }
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce =
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      document.documentElement.dataset.motion === "reduced";
     itemRefs.current[activeSection]?.scrollIntoView({
       block: "nearest",
       behavior: reduce ? "auto" : "smooth",
@@ -140,6 +143,7 @@ function BrowserAudioReader({
   );
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [playback, setPlayback] = useState<PlaybackState>("idle");
+  useScreenWakeLock(playback === "playing");
   const [activeSection, setActiveSection] = useState(0);
   const [speed, setSpeed] = useState<number>(1);
   const [message, setMessage] = useState("");
@@ -414,6 +418,7 @@ function ServerAudioReader({
     [processed.sections],
   );
   const [playback, setPlayback] = useState<PlaybackState>("idle");
+  useScreenWakeLock(playback === "playing");
   const [activeSection, setActiveSection] = useState(0);
   const [speed, setSpeed] = useState<number>(1);
   const [message, setMessage] = useState("");
