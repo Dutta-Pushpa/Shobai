@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { usePreferences } from "@/components/preferences-provider";
+import { Icon, type IconName } from "@/components/ui/icons";
+
+const PILLAR_ICONS: IconName[] = ["reader", "cards", "audio", "privacy", "chat", "settings"];
 
 export function HomeContent() {
   const { messages } = usePreferences();
@@ -15,14 +18,14 @@ export function HomeContent() {
           <h1 id="page-title">{home.title}</h1>
           <p className="lede">{home.lede}</p>
           <div className="hero-actions">
-            <Link className="button button-primary" href="/reader">
-              {home.ctaPrimary}
+            <Link className="button button-primary button-large" href="/reader">
+              <Icon name="reader" /> {home.ctaPrimary}
             </Link>
-            <Link className="button button-secondary" href="/communication">
-              {home.ctaCommunication}
+            <Link className="hero-link" href="/communication">
+              <Icon name="chat" size={18} /> {home.ctaCommunication}
             </Link>
-            <Link className="button button-secondary" href="/settings">
-              {home.ctaSettings}
+            <Link className="hero-link" href="/settings">
+              <Icon name="settings" size={18} /> {home.ctaSettings}
             </Link>
           </div>
           <div className="notice">
@@ -61,12 +64,14 @@ export function HomeContent() {
       </section>
 
       <div className="card-grid" aria-label="What this build does">
-        {home.pillars.map((pillar) => (
+        {home.pillars.map((pillar, index) => (
           <article
             className={`card${pillar.decorative ? " decorative" : ""}`}
             key={pillar.title}
           >
-            <h2>{pillar.title}</h2>
+            <h2>
+              <Icon name={PILLAR_ICONS[index % PILLAR_ICONS.length]} /> {pillar.title}
+            </h2>
             <p>{pillar.body}</p>
           </article>
         ))}

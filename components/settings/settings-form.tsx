@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { usePreferences } from "@/components/preferences-provider";
+import { Disclosure } from "@/components/ui/disclosure";
+import { Toast, useToast } from "@/components/ui/toast";
 import { translateUi } from "@/lib/i18n/messages";
 import type { AccessPreferences } from "@/types/preferences";
 
@@ -56,6 +57,11 @@ const presentationOptions: Array<{
     label: "Keyboard-first hints",
     description: "Shows keyboard tips on the reader and strengthens focus rings.",
   },
+  {
+    key: "reducedMotion",
+    label: "Reduce motion",
+    description: "Turns off animations and transitions. Your device's reduce-motion setting is always respected.",
+  },
 ];
 
 const themeOptions = [
@@ -76,6 +82,19 @@ const themeOptions = [
   },
 ] as const;
 
+const readingLevelOptions = [
+  {
+    value: "simple",
+    label: "Simple",
+    description: "Short sentences and everyday words.",
+  },
+  {
+    value: "very-simple",
+    label: "Very simple",
+    description: "One idea per sentence, about 8 to 10 words each.",
+  },
+] as const;
+
 export function SettingsForm() {
   const {
     preferences,
@@ -86,14 +105,15 @@ export function SettingsForm() {
     resetPreferences,
     t,
   } = usePreferences();
-  const [announcement, setAnnouncement] = useState("");
+  // Visible "saved" chip that is also announced politely to screen readers.
+  const { message: announcement, show: setAnnouncement } = useToast();
 
   const update = <Key extends keyof AccessPreferences>(
     key: Key,
     value: AccessPreferences[Key],
   ) => {
     setPreference(key, value);
-    setAnnouncement(t("Preference updated."));
+    setAnnouncement(t("Saved on this device."));
   };
 
   return (
@@ -204,6 +224,34 @@ export function SettingsForm() {
           </div>
         </fieldset>
 
+        <fieldset className="form-group" aria-describedby="reading-level-hint">
+          <legend>{t("AI reading level")}</legend>
+          <p className="field-hint" id="reading-level-hint">
+            {t(
+              "Used only when you turn on AI adaptation in the reader. The original source is always shown as well.",
+            )}
+          </p>
+          <div className="stack">
+            {readingLevelOptions.map((option) => (
+              <label className="choice choice-block" key={option.value}>
+                <input
+                  type="radio"
+                  name="readingLevel"
+                  value={option.value}
+                  checked={preferences.readingLevel === option.value}
+                  onChange={() => update("readingLevel", option.value)}
+                />
+                <span>
+                  <strong>{t(option.label)}</strong>
+                  <span className="choice-description">
+                    {t(option.description)}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
         <fieldset className="form-group">
           <legend>{t("Presentation")}</legend>
           <p className="field-hint">
@@ -258,6 +306,7 @@ export function SettingsForm() {
           </div>
         </fieldset>
 
+        <Disclosure className="later-features" summary={t("Coming later")}>
         <fieldset className="form-group" aria-describedby="later-features-note">
           <legend>{t("Available in later phases")}</legend>
           <p className="field-hint" id="later-features-note">
@@ -294,6 +343,7 @@ export function SettingsForm() {
             </label>
           </div>
         </fieldset>
+        </Disclosure>
 
         <div className="form-actions">
           <button
@@ -334,9 +384,7 @@ export function SettingsForm() {
             )
           : t("Loading saved preferences…")}
       </p>
-      <p className="visually-hidden" role="status" aria-live="polite">
-        {announcement}
-      </p>
+      <Toast message={announcement} />
     </div>
   );
 }

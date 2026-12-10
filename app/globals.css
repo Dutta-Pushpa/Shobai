@@ -139,16 +139,19 @@ ol {
 }
 
 .brand-mark {
-  display: inline-grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
+  flex: none;
   border-radius: 0.55rem;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-family: var(--font-bengali), sans-serif;
-  font-size: 1.05rem;
-  font-weight: 700;
+  box-shadow: 0 2px 8px rgb(36 71 168 / 0.25);
+}
+
+.footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.footer-brand .logo {
+  flex: none;
 }
 
 .site-header-controls {
@@ -170,7 +173,8 @@ ol {
   margin-inline-start: auto;
 }
 
-.menu-toggle {
+/* Scoped so the later, equally specific .button rule cannot re-show it. */
+.site-header .menu-toggle {
   display: none;
   gap: 0.4rem;
 }
@@ -1488,6 +1492,15 @@ html[data-keyboard-first="true"] :focus-visible {
   }
 }
 
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
 .spike-layout {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
@@ -1612,7 +1625,7 @@ html[data-keyboard-first="true"] :focus-visible {
     padding: 0.6rem 0;
   }
 
-  .menu-toggle {
+  .site-header .menu-toggle {
     display: inline-flex;
   }
 
@@ -2018,4 +2031,344 @@ html[data-theme="dark"]:not([data-contrast="high"]) {
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 8px 24px -6px rgba(0, 0, 0, 0.55);
   color-scheme: dark;
+}
+
+/* ---------- Reader first-run guide ---------- */
+.first-run-guide h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+}
+
+.first-run-guide ol {
+  margin: 0 0 0.75rem;
+  padding-inline-start: 1.25rem;
+}
+
+/* ---------- Home and privacy polish ---------- */
+.button-large {
+  min-height: 52px;
+  padding: 0.75rem 1.4rem;
+  font-size: 1.05rem;
+  gap: 0.5rem;
+}
+
+.hero-actions {
+  align-items: center;
+}
+
+.hero-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  font-weight: 600;
+}
+
+.card h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.card h2 .icon {
+  color: var(--color-accent);
+}
+
+.privacy-summary ul {
+  margin: 0.5rem 0 0;
+  padding-inline-start: 1.25rem;
+}
+
+.page-toc ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 1rem 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.page-toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Keep the phone header on one row: drop the Bangla subtitle and button text. */
+@media (max-width: 30rem) {
+  .brand > span:last-child > span[lang] {
+    display: none;
+  }
+
+  .menu-toggle span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .site-header-inner {
+    flex-wrap: wrap;
+  }
+
+  .site-header-controls {
+    margin-inline-start: auto;
+  }
+}
+
+/* ==========================================================================
+   Motion and visual polish
+   Everything that moves is inside `prefers-reduced-motion: no-preference` and
+   is also switched off by the "Reduce motion" preference (data-motion).
+   Motion only uses opacity and transform, so it never triggers layout.
+   ========================================================================== */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 140ms;
+  --duration-base: 240ms;
+  --duration-slow: 480ms;
+}
+
+/* Decorative hero backdrop: soft brand-coloured light behind the headline. */
+.hero-grid {
+  position: relative;
+  isolation: isolate;
+}
+
+.hero-grid::before {
+  content: "";
+  position: absolute;
+  inset: -2rem 0 auto 0;
+  height: 30rem;
+  z-index: -1;
+  /* closest-side keeps each glow fully faded before it reaches any edge. */
+  background:
+    radial-gradient(ellipse closest-side at 30% 45%, rgb(36 71 168 / 0.1), transparent),
+    radial-gradient(ellipse closest-side at 75% 35%, rgb(8 126 120 / 0.09), transparent);
+  pointer-events: none;
+}
+
+html[data-contrast="high"] .hero-grid::before,
+html[data-clutter="reduced"] .hero-grid::before {
+  display: none;
+}
+
+.hero .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+/* Pillar card icons sit on a tinted tile. */
+.card h2 .icon {
+  flex: none;
+  box-sizing: content-box;
+  padding: 0.4rem;
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.step-number {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+
+/* Indeterminate progress line under the loading message. */
+.loading-banner {
+  position: relative;
+  overflow: hidden;
+}
+
+.loading-banner::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--color-primary), transparent);
+  transform: translateX(-100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button,
+  .site-header nav a,
+  .segment,
+  .menu-item,
+  .card,
+  .choice,
+  .format-chip,
+  .workflow-step {
+    transition:
+      background-color var(--duration-fast) ease,
+      border-color var(--duration-fast) ease,
+      color var(--duration-fast) ease,
+      box-shadow var(--duration-base) var(--ease-out),
+      transform var(--duration-base) var(--ease-out);
+  }
+
+  .button:not(:disabled):hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+  }
+
+  .button:not(:disabled):active {
+    transform: translateY(0) scale(0.98);
+    box-shadow: none;
+  }
+
+  .workflow-step:hover,
+  .format-chip:hover {
+    transform: translateX(2px);
+  }
+
+  /* Page content rises in once, in reading order. */
+  .page-shell > *,
+  .hero > *,
+  .card-grid > .card {
+    animation: shobai-rise var(--duration-slow) var(--ease-out) both;
+  }
+
+  .hero > :nth-child(2) { animation-delay: 60ms; }
+  .hero > :nth-child(3) { animation-delay: 120ms; }
+  .hero > :nth-child(4) { animation-delay: 180ms; }
+  .hero > :nth-child(5) { animation-delay: 240ms; }
+  .hero-showcase { animation-delay: 160ms; }
+  .card-grid > .card:nth-child(2) { animation-delay: 60ms; }
+  .card-grid > .card:nth-child(3) { animation-delay: 120ms; }
+  .card-grid > .card:nth-child(4) { animation-delay: 180ms; }
+  .card-grid > .card:nth-child(5) { animation-delay: 240ms; }
+  .card-grid > .card:nth-child(6) { animation-delay: 300ms; }
+
+  .result-panel,
+  [role="tabpanel"],
+  .disclosure[open] > .disclosure-body,
+  .menu-panel,
+  .first-run-guide {
+    animation: shobai-fade var(--duration-base) var(--ease-out) both;
+  }
+
+  .toast {
+    animation: shobai-toast var(--duration-base) var(--ease-out) both;
+  }
+
+  .feedback-dialog[open] {
+    animation: shobai-pop var(--duration-base) var(--ease-out) both;
+  }
+
+  .feedback-dialog[open]::backdrop {
+    animation: shobai-fade-plain var(--duration-base) ease both;
+  }
+
+  .loading-banner::after {
+    animation: shobai-progress 1.4s ease-in-out infinite;
+  }
+
+  .logo-dot {
+    transform-origin: 46px 22px;
+    transform-box: view-box;
+  }
+
+  .brand:hover .logo-dot {
+    animation: shobai-dot 600ms var(--ease-out);
+  }
+}
+
+@keyframes shobai-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes shobai-fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes shobai-fade-plain {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes shobai-toast {
+  from { opacity: 0; transform: translateY(12px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes shobai-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes shobai-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@keyframes shobai-dot {
+  50% { transform: scale(1.35); }
+}
+
+/* Forced colours: drop decoration the system palette would flatten anyway. */
+@media (forced-colors: active) {
+  .hero-grid::before,
+  .loading-banner::after {
+    display: none;
+  }
+}
+
+/* ---------- Microphone recorder ---------- */
+.audio-recorder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.record-button {
+  gap: 0.45rem;
+}
+
+.record-button.is-recording {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.record-dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--color-error);
+}
+
+.record-timer {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.field-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .record-dot {
+    animation: shobai-pulse 1.1s ease-in-out infinite;
+  }
+}
+
+.dropzone-subtitle {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  font-weight: 400;
 }

@@ -50,6 +50,7 @@ function applyPreferences(
   root.dataset.clutter = preferences.reducedClutter ? "reduced" : "default";
   root.dataset.keyboardFirst = preferences.keyboardFirst ? "true" : "false";
   root.dataset.theme = preferences.theme;
+  root.dataset.motion = preferences.reducedMotion ? "reduced" : "default";
   root.lang = uiLanguage;
 }
 
