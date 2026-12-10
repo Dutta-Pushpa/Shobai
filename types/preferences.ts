@@ -1,6 +1,7 @@
 export type ReadingMode = "audio-first" | "simplified-reading" | "visual-cards";
 export type ContentLanguage = "bn" | "en";
 export type ThemePreference = "system" | "light" | "dark";
+export type ReadingLevelPreference = "simple" | "very-simple";
 
 export type AccessPreferences = {
   language: ContentLanguage;
@@ -12,7 +13,9 @@ export type AccessPreferences = {
   imageDescriptions: boolean;
   captions: boolean;
   keyboardFirst: boolean;
+  reducedMotion: boolean;
   theme: ThemePreference;
+  readingLevel: ReadingLevelPreference;
 };
 
 export const defaultAccessPreferences: AccessPreferences = {
@@ -25,5 +28,7 @@ export const defaultAccessPreferences: AccessPreferences = {
   imageDescriptions: false,
   captions: false,
   keyboardFirst: false,
+  reducedMotion: false,
   theme: "system",
+  readingLevel: "simple",
 };

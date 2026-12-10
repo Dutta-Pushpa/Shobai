@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { adaptDocument } from "@/lib/ai/adapt";
+import type { ReadingLevel } from "@/lib/ai/types";
 import { getConfiguredAiProvider } from "@/lib/ai/openai-compatible";
 import {
   declaredContentLength,
@@ -13,6 +14,7 @@ import { assertAllowedRequestOrigin } from "@/lib/security/origin";
 import { checkRateLimit, getClientKey } from "@/lib/security/rate-limit";
 import {
   contentLanguageSchema,
+  readingLevelSchema,
   textRequestSchema,
 } from "@/lib/validation/input";
 import type { ProcessedDocument } from "@/types/content";
@@ -32,9 +34,15 @@ function successResponse(document: ProcessedDocument, requestId: string): Respon
   );
 }
 
+type ExtractRequestResult = {
+  document: ProcessedDocument;
+  adapt: boolean;
+  readingLevel?: ReadingLevel;
+};
+
 async function handleJsonRequest(
   request: Request,
-): Promise<{ document: ProcessedDocument; adapt: boolean }> {
+): Promise<ExtractRequestResult> {
   if (declaredContentLength(request) > INPUT_LIMITS.maxTextBytes + 10_000) {
     throw new AppError("TEXT_TOO_LARGE");
   }
@@ -69,12 +77,13 @@ async function handleJsonRequest(
   return {
     document: extractFromText(result.data),
     adapt: result.data.adapt,
+    readingLevel: result.data.readingLevel,
   };
 }
 
 async function handleMultipartRequest(
   request: Request,
-): Promise<{ document: ProcessedDocument; adapt: boolean }> {
+): Promise<ExtractRequestResult> {
   if (declaredContentLength(request) > INPUT_LIMITS.maxFileBytes + 1_000_000) {
     throw new AppError("FILE_TOO_LARGE");
   }
@@ -146,6 +155,14 @@ async function handleMultipartRequest(
   }
   const adapt = rawAdapt === "true";
 
+  const rawLevel = form.get("readingLevel");
+  const level = rawLevel === null ? undefined : readingLevelSchema.safeParse(rawLevel);
+  if (level && !level.success) {
+    throw new AppError("INVALID_REQUEST", {
+      nextStep: "Set readingLevel to simple or very-simple.",
+    });
+  }
+
   const bytes = new Uint8Array(await file.arrayBuffer());
 
   return {
@@ -157,6 +174,7 @@ async function handleMultipartRequest(
       title: title || undefined,
     }),
     adapt,
+    readingLevel: level?.data,
   };
 }
 
@@ -179,6 +197,7 @@ export async function handleExtract(request: Request): Promise<Response> {
       const document = await adaptDocument(result.document, {
         requested: result.adapt,
         provider: result.adapt ? getConfiguredAiProvider() : null,
+        readingLevel: result.readingLevel,
       });
       return successResponse(document, requestId);
     }
@@ -187,6 +206,7 @@ export async function handleExtract(request: Request): Promise<Response> {
       const document = await adaptDocument(result.document, {
         requested: result.adapt,
         provider: result.adapt ? getConfiguredAiProvider() : null,
+        readingLevel: result.readingLevel,
       });
       return successResponse(document, requestId);
     }

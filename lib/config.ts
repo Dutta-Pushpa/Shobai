@@ -85,7 +85,19 @@ export const PROCESSING_LIMITS = {
  * returns source-only views.
  */
 export const AI_LIMITS = {
+  /** Per-request provider timeout. */
   timeoutMs: 18_000,
+  /** Overall time for all batches, retries, and repairs of one document. */
+  // Extraction (25 s) + adaptation must fit the route's 60 s maxDuration.
+  totalBudgetMs: 30_000,
+  /** Characters per provider request; sections are never split. */
+  batchChars: 6_000,
+  /** Parallel provider requests per document. */
+  concurrency: 3,
+  /** Sections that may get one repair request per document. */
+  maxRepairs: 6,
+  retryDelayMs: 800,
+  maxRetryDelayMs: 3_000,
   maxSourceChars: 40_000,
   maxSections: 100,
   maxResponseChars: 400_000,

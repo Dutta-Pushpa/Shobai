@@ -135,3 +135,37 @@ export function excerpt(text: string, maxCharacters = 260): string {
   const lastSpace = clipped.lastIndexOf(" ");
   return `${clipped.slice(0, lastSpace > 0 ? lastSpace : maxCharacters)}…`;
 }
+
+export type ReadabilityMetrics = {
+  sentences: number;
+  words: number;
+  averageSentenceWords: number;
+  /** Share of words with 9 or more letters (a script-neutral difficulty proxy). */
+  longWordShare: number;
+};
+
+/** Simple, language-neutral readability numbers for Bangla and English text. */
+export function readabilityMetrics(text: string): ReadabilityMetrics {
+  const sentences = splitSentences(text);
+  const words = text.match(/\p{L}[\p{L}\p{M}\p{N}'’-]*/gu) ?? [];
+  const longWords = words.filter((word) => [...word.replace(/\p{M}/gu, "")].length >= 9);
+  return {
+    sentences: sentences.length,
+    words: words.length,
+    averageSentenceWords: sentences.length ? words.length / sentences.length : 0,
+    longWordShare: words.length ? longWords.length / words.length : 0,
+  };
+}
+
+/**
+ * True when `adapted` is not meaningfully easier than `source`: sentences are
+ * no shorter and long words are no rarer. Very short sources are skipped.
+ */
+export function isNotSimpler(source: string, adapted: string): boolean {
+  const before = readabilityMetrics(source);
+  const after = readabilityMetrics(adapted);
+  if (before.words < 25) return false;
+  const shorterSentences = after.averageSentenceWords < before.averageSentenceWords * 0.95;
+  const fewerLongWords = after.longWordShare < before.longWordShare * 0.95;
+  return !shorterSentences && !fewerLongWords;
+}
