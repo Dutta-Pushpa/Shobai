@@ -69,6 +69,24 @@ showing.
 
 Every asynchronous action must have visible progress and a programmatic status announcement. Errors must explain the cause where safe and give a next step. Partial success must identify missing/uncertain portions. Confirm before destructive deletion. Do not autoplay audio. Respect `prefers-reduced-motion`; avoid motion that is required to understand state.
 
+## Motion
+
+- Motion uses only `opacity` and `transform`, with the tokens `--duration-fast` (140 ms), `--duration-base` (240 ms), `--duration-slow` (480 ms) and `--ease-out`.
+- Every animation lives inside `@media (prefers-reduced-motion: no-preference)` and is also switched off by the **Reduce motion** preference (`html[data-motion="reduced"]`).
+- Motion is never the only signal of state: loading also has text and a live region, and selection also has colour and `aria-*`.
+- Used for:
+  - a one-time rise-in of page content, in reading order;
+  - fades for result panels, tabs, menus and disclosures;
+  - toast and dialog entrances;
+  - an indeterminate progress line while loading;
+  - a pulsing dot while recording;
+  - button hover lift and press.
+- Decoration (the hero glow) is hidden under high contrast, reduced clutter and forced colours.
+
+## Brand
+
+The logo is `app/icon.svg`, which is also the favicon. It's rendered inline by `components/ui/logo.tsx` in the header and footer. PNG and maskable icons for installation are generated with `node scripts/generate-icons.mjs`. Keep the three in step whenever the logo changes.
+
 ## Accessibility target and verification
 
 Use WCAG 2.2 AA as a design target, not a claim of conformance. Test text and non-text contrast, zoom/text resizing, visible focus, focus order, keyboard-only completion, labels/instructions/errors, status announcements, screen-reader reading order, mobile reflow, and reduced motion. Test actual flows with assistive technology; automated scans alone are insufficient. Refer to [TESTING.md](TESTING.md).

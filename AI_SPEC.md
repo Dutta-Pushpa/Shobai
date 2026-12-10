@@ -44,18 +44,40 @@ text will be sent to a configured provider. Extraction succeeds even when the
 provider is absent or fails.
 
 The adapter uses an OpenAI-compatible chat-completions endpoint configured with
-`AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` (all server-only). `AI_JSON_MODE=off`
-disables the optional `response_format` field for providers that do not support
-it. The request is bounded to 40,000 source characters and 100 sections; the
-provider call has an 18-second timeout.
+`AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` (all server-only). `AI_JSON_MODE` is
+`on` (default, `json_object`), `schema` (strict `json_schema` structured output
+for providers that support it), or `off` (no `response_format`). The source is
+bounded to 40,000 characters and 100 sections.
+
+**Pipeline (prompt version in `lib/ai/prompts.ts`, reported in `adaptation.model`):**
+
+1. Sections are grouped into batches of about 6,000 characters (never split) and
+   sent with up to 3 requests in parallel. Each request has an 18-second timeout
+   and the whole document a 30-second budget, so extraction plus adaptation fit
+   the route's 60-second limit. One failed batch makes the result `partial`;
+   the other sections still get AI output.
+2. Timeouts, HTTP 429, and 5xx are retried once, honouring `retry-after`.
+3. Source text is sent inside `<section id>` delimiters as data; smuggled
+   section tags are neutralised. The prompt includes Bangla style rules
+   (চলিত ভাষা, keep source digits, English terms in brackets) and two short
+   examples, and supports `simple` / `very-simple` reading levels. The level is
+   a saved preference ("AI reading level" in Preferences), sent as `readingLevel`
+   in the JSON body or multipart form; it defaults to `simple`, and any other value
+   returns `INVALID_REQUEST`.
+4. If an adapted section drops numbers, units, negations, or safety words, that
+   one section is sent back once with the missing details listed. The repaired
+   version is kept only if it drops fewer details (at most 6 repairs per document).
+5. After merging, the server adds notes for dropped details, numbers that are
+   not in the source, output in the wrong script, and "simplified" text that is
+   not easier to read (sentence length and long-word share). Definitions whose
+   term is not in the section heading or text are removed.
 
 The response must match a strict schema containing only `id`, `simpleText`,
 `keyPoints`, `definitions`, and `uncertainties`. The server merges these fields
 into the matching sections and never accepts model-authored `originalText`,
 headings, source references, or extraction warnings. Unknown fields, oversized
 arrays, missing IDs, duplicate IDs, and invalid JSON are rejected or reported. A
-numeric-token check adds an uncertainty note when generated simple text drops a
-number present in the source.
+the checks above add uncertainty notes rather than silently accepting output.
 
 The adaptation result is reported as `disabled`, `not_configured`, `complete`,
 `partial`, or `failed`, with provider/model labels and warnings. Generated fields are

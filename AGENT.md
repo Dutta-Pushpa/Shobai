@@ -20,6 +20,15 @@ These rules apply to human contributors and coding agents working in this reposi
 - Avoid logging sensitive source content. Keep sample documents public/permissioned.
 - Add or update tests and docs for behavior and limitations.
 
+## Project conventions added in December 2026
+
+- **Strings:** every `t("...")` string needs a real Bangla entry in `lib/i18n/messages.ts`. `tests/unit/i18n-coverage.test.ts` fails on missing entries and on English text copied in as the Bangla.
+- **Browser APIs:** go through `lib/browser/capabilities.ts` (clipboard, share, wake lock, paste). Detect support first and always provide a fallback.
+- **Animation:** wrap any new animation in `prefers-reduced-motion: no-preference`. The `data-motion="reduced"` preference already switches it off globally.
+- **Permissions-Policy:** changing it in `next.config.ts` means updating `scripts/smoke-api.mjs` and the README's browser section too.
+- **On-device transcription:** the CSP allowance and `/api/transcribe`'s `fallback` both come from `lib/stt/browser-policy.ts`, so keep them together.
+- **README screenshots:** regenerate them from a running build with `scripts/capture-screenshots.mjs`. Never use mock-ups.
+
 ## Change workflow
 
 1. Make a focused change with an explicit acceptance condition.

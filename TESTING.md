@@ -224,3 +224,41 @@ Deployment, origin, basic-auth, and health-check procedures are in
 Run applicable checks before merging. Add the exact command, date/environment,
 pass/fail count, and limitations to release notes. Do not record an unrun test as
 passed.
+
+## Recorded local verification - 11 Dec 2026
+
+Checks run on Node 24.13 against a production build (`next start`):
+
+| Check | Result |
+|---|---|
+| `npm run lint`, `npm run typecheck` | Clean |
+| `npm test` | 38 files, 240 tests: all pass with a server running; without one, the 6 live deployment checks skip |
+| `npm audit --omit=dev` | 0 vulnerabilities |
+| `npm run check-secrets` | No secrets found |
+| `npm run test:ui` | All checks pass, including axe on every view and no console errors |
+| `npm run test:api` | All checks pass |
+
+Three outdated checks in the smoke scripts were updated:
+
+- The feedback panel now opens with "Give feedback".
+- The file input mode is now labelled "PDF or photo".
+- Touch-target measurement now ignores controls that are not rendered.
+
+The permissions-policy check now expects `microphone=(self)`.
+
+New automated coverage:
+
+- Reading level passes through `/api/extract` (JSON and multipart).
+- Audio MIME normalisation (`audio/webm;codecs=opus`, `audio/x-wav`, and similar).
+- The on-device transcription policy, which is shared by the CSP and `/api/transcribe`.
+- Paste and share helpers.
+- A test that fails when the Bangla translation is just a copy of the English text.
+
+Manual browser checks:
+
+- Microphone recording, driven by a synthetic stream: the timer runs, a `.webm` file is attached, and the microphone track ends when recording stops.
+- Pasting an image switches to file input.
+- Copy works.
+- Share is hidden where the Web Share API is missing.
+- Reduce motion toggles `data-motion`.
+- No horizontal overflow on any page at 375 px.
