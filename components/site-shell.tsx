@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { FeedbackLauncher } from "@/components/feedback/feedback-dialog";
 import { usePreferences } from "@/components/preferences-provider";
 import { Icon, type IconName } from "@/components/ui/icons";
+import { Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 const NAV_ITEMS: Array<{
@@ -54,9 +55,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <header className="site-header">
         <div className="site-header-inner">
           <Link className="brand" href="/">
-            <span className="brand-mark" aria-hidden="true">
-              শ
-            </span>
+            <Logo className="brand-mark" size={34} />
             <span>
               Shobai <span lang="bn">(সবাই)</span>
               <span className="visually-hidden"> home</span>
@@ -119,7 +118,9 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       </main>
       <footer className="site-footer">
         <div className="site-footer-inner">
-          <p>{messages.footer.principle}</p>
+          <p className="footer-brand">
+            <Logo size={24} /> {messages.footer.principle}
+          </p>
           <p className="footer-note">
             {messages.footer.note}{" "}
             <Link href="/privacy">{messages.footer.privacyLink}</Link>.

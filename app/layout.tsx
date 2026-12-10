@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { Inter, Noto_Sans_Bengali } from "next/font/google";
 import { PreferencesProvider } from "@/components/preferences-provider";
@@ -13,7 +13,8 @@ const inter = Inter({
 
 const notoSansBengali = Noto_Sans_Bengali({
   subsets: ["bengali"],
-  weight: ["400", "600", "700"],
+  // Two weights keep the Bangla font download small; 600 falls back to 700.
+  weight: ["400", "700"],
   variable: "--font-bengali",
   display: "swap",
 });
@@ -23,6 +24,19 @@ export const metadata: Metadata = {
   description:
     "Shobai extracts supported text, PDF, and image content into an accessible source-first reader.",
   manifest: "/manifest.json",
+  applicationName: "Shobai",
+  appleWebApp: { capable: true, title: "Shobai", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f8fb" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e131c" },
+  ],
+  colorScheme: "light dark",
 };
 
 // A per-request CSP nonce must be present in the rendered HTML. Rendering pages
