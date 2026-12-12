@@ -90,6 +90,12 @@ service with the checked-in settings. To configure it manually instead, create o
 - **Plan:** `free` for a no-billing demo; `1c-2g` (1 CPU / 2 GB) for reliable OCR
 - **Node version:** `22.22.0` (also declared in `package.json` under `engines`)
 
+Node 22 ships npm 10, which validates the lockfile more strictly than npm 11.
+Regenerate `package-lock.json` with npm 10 (`npx npm@10 install --package-lock-only`)
+before committing; npm 11 prunes optional peer entries (`@emnapi/*`) that npm 10
+then reports as missing, failing `npm ci` on Render. `package.json` pins
+`packageManager` to `npm@10.9.4` for Corepack users.
+
 One service serves both the frontend and the `/api/*` routes. Do not split them
 across two hosts: the browser calls same-origin paths, and splitting would require
 rewriting those calls plus CORS/cookie work. The public `onrender.com` URL is the
