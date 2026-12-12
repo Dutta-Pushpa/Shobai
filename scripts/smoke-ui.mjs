@@ -199,7 +199,7 @@ async function main() {
   await page.getByText("Source cards, not AI summaries.").waitFor();
   check(
     "cards view labels source-derived cards",
-    (await page.getByText("AI-generated key points and image descriptions are not available.").isVisible()) &&
+    (await page.getByText("AI-generated key points are not available.").isVisible()) &&
       (await page.locator(".learning-card").count()) > 0,
   );
   await page.getByRole("button", { name: "Card-by-card" }).click();
@@ -413,12 +413,11 @@ async function main() {
       spacingPreference.scrollWidth <= spacingPreference.innerWidth + 1,
     JSON.stringify(spacingPreference),
   );
-  // Later-phase controls sit in a collapsed "Coming later" disclosure.
-  await page.getByText("Coming later", { exact: true }).click();
+  // Related tools now live in a collapsed "Related tools" disclosure.
+  await page.getByText("Related tools", { exact: true }).click();
   check(
-    "unavailable preferences are disabled and unchecked",
-    (await page.getByRole("checkbox", { name: "Image descriptions" }).isDisabled()) &&
-      !(await page.getByRole("checkbox", { name: "Image descriptions" }).isChecked()),
+    "related tools link to the captions page",
+    await page.getByRole("link", { name: "Open captions" }).isVisible(),
   );
   await page.getByRole("button", { name: "Reset preferences" }).click();
   const resetState = await page.evaluate(() => ({
@@ -439,11 +438,13 @@ async function main() {
   check(
     "home page states the current input and media scope",
     (await page
-      .getByText("does not accept audio or video", { exact: false })
+      .getByText("Paste text, upload a text-layer or scanned PDF", { exact: false })
       .first()
       .isVisible()) &&
       (await page
-        .getByText("does not provide speech-to-text, captions", { exact: false })
+        .getByText("Captions and pictograms are not sign-language translation.", {
+          exact: false,
+        })
         .first()
         .isVisible()),
   );
