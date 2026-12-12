@@ -161,11 +161,13 @@ export function getConfiguredSpeechProvider(): SpeechProvider | null {
         });
 
         if (!response.ok) {
+          await response.body?.cancel().catch(() => undefined);
           throw new Error(`Speech provider returned HTTP ${response.status}.`);
         }
 
         const declaredType = response.headers.get("content-type") ?? "";
         if (declaredType && !declaredType.toLowerCase().startsWith("audio/")) {
+          await response.body?.cancel().catch(() => undefined);
           throw new Error("Speech provider returned a non-audio response.");
         }
 

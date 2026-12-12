@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePreferences } from "@/components/preferences-provider";
 import { Icon, type IconName } from "@/components/ui/icons";
@@ -28,6 +29,17 @@ export function HomeContent() {
               <Icon name="settings" size={18} /> {home.ctaSettings}
             </Link>
           </div>
+          <div className="hero-actions hero-actions-secondary">
+            <Link className="hero-link" href="/voice">
+              <Icon name="mic" size={18} /> {home.ctaVoice}
+            </Link>
+            <Link className="hero-link" href="/captions">
+              <Icon name="text" size={18} /> {home.ctaCaptions}
+            </Link>
+            <Link className="hero-link" href="/signs">
+              <Icon name="cards" size={18} /> {home.ctaSigns}
+            </Link>
+          </div>
           <div className="notice">
             <strong>{home.statusTitle}</strong>
             <p>{home.statusBody}</p>
@@ -35,6 +47,14 @@ export function HomeContent() {
         </div>
 
         <aside className="hero-showcase" aria-labelledby="workflow-title">
+          <Image
+            className="showcase-logo"
+            src="/brand/shobai-logo.jpeg"
+            alt={home.logoAlt}
+            width={586}
+            height={803}
+            sizes="(max-width: 900px) 40vw, 180px"
+          />
           <h2 id="workflow-title">{home.workflowTitle}</h2>
           <ol className="workflow-steps">
             {home.workflowSteps.map((item) => (

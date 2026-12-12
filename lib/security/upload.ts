@@ -144,6 +144,11 @@ export function readImageDimensions(
         offset += 1;
         continue;
       }
+      // Skip JPEG 0xFF fill bytes before the marker byte.
+      while (offset + 1 < bytes.length && bytes[offset + 1] === 0xff) {
+        offset += 1;
+      }
+      if (offset + 9 >= bytes.length) break;
       const marker = bytes[offset + 1];
       if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) {
         offset += 2;

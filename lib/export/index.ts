@@ -64,17 +64,28 @@ function pad(value: number, width = 2): string {
 }
 
 export function formatTimestamp(seconds: number, separator: "," | "."): string {
-  const safe = Math.max(0, seconds);
-  const hours = safe / 3600;
-  const minutes = (safe % 3600) / 60;
-  const secs = safe % 60;
-  const millis = Math.round((safe - Math.floor(safe)) * 1000) % 1000;
+  const safe = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+  const totalMs = Math.round(safe * 1000);
+  const totalSeconds = Math.floor(totalMs / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
+  const millis = totalMs % 1000;
   return `${pad(hours)}:${pad(minutes)}:${pad(secs)}${separator}${pad(millis, 3)}`;
 }
 
 function cueEnd(chunk: TranscriptChunk, next?: TranscriptChunk): number {
   const [start, end] = chunk.timestamp;
-  return end ?? next?.timestamp[0] ?? start + 2;
+  const candidate = end ?? next?.timestamp[0] ?? start + 2;
+  return Math.max(start, candidate);
+}
+
+function sanitizeCueText(text: string): string {
+  return text
+    .trim()
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n{2,}/g, "\n")
+    .replace(/-->/g, "→");
 }
 
 export function transcriptToSrt(chunks: TranscriptChunk[]): string {
@@ -83,7 +94,7 @@ export function transcriptToSrt(chunks: TranscriptChunk[]): string {
     .map((chunk, index, list) => {
       const start = formatTimestamp(chunk.timestamp[0], ",");
       const end = formatTimestamp(cueEnd(chunk, list[index + 1]), ",");
-      return `${index + 1}\n${start} --> ${end}\n${chunk.text.trim()}\n`;
+      return `${index + 1}\n${start} --> ${end}\n${sanitizeCueText(chunk.text)}\n`;
     })
     .join("\n");
 }
@@ -94,7 +105,7 @@ export function transcriptToVtt(chunks: TranscriptChunk[]): string {
     .map((chunk, index, list) => {
       const start = formatTimestamp(chunk.timestamp[0], ".");
       const end = formatTimestamp(cueEnd(chunk, list[index + 1]), ".");
-      return `${start} --> ${end}\n${chunk.text.trim()}\n`;
+      return `${start} --> ${end}\n${sanitizeCueText(chunk.text)}\n`;
     });
   return `WEBVTT\n\n${cues.join("\n")}`;
 }

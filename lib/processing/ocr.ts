@@ -101,14 +101,18 @@ export async function recognizeImage(input: {
   language: "bn" | "en";
 }): Promise<OcrResult> {
   return enqueue(input.language, async () => {
+    let worker: Tesseract.Worker | null = null;
     try {
-      const worker = await getWorker(input.language);
+      worker = await getWorker(input.language);
       const result = await worker.recognize(Buffer.from(input.bytes));
       return {
         text: result.data.text,
         confidence: result.data.confidence,
       };
     } catch (error) {
+      // Evict a crashed/broken worker so subsequent OCR calls can recover.
+      workers.delete(input.language);
+      await worker?.terminate().catch(() => undefined);
       if (error instanceof AppError) throw error;
       throw new AppError("OCR_UNAVAILABLE", { cause: error });
     }
@@ -132,12 +136,9 @@ export async function terminateOcrWorkers(): Promise<void> {
   );
 }
 
-// Register cleanup on process exit so workers do not leak in long-running or
-// serverless processes.
+// Register cleanup on beforeExit so workers do not leak in long-running or
+// serverless processes (Node "exit" is synchronous and cannot await terminate).
 if (typeof process !== "undefined" && process.on) {
-  process.on("exit", () => {
-    void terminateOcrWorkers();
-  });
   process.on("beforeExit", () => {
     void terminateOcrWorkers();
   });

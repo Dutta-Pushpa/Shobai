@@ -25,7 +25,11 @@ export async function GET(request: Request): Promise<Response> {
       "Admin endpoints require basic authentication to be configured.",
       {
         status: 503,
-        headers: { ...NO_STORE_HEADERS, "x-request-id": requestId },
+        headers: {
+          ...NO_STORE_HEADERS,
+          "content-type": "text/plain; charset=utf-8",
+          "x-request-id": requestId,
+        },
       },
     );
   }
@@ -34,6 +38,8 @@ export async function GET(request: Request): Promise<Response> {
       status: 401,
       headers: {
         ...NO_STORE_HEADERS,
+        "content-type": "text/plain; charset=utf-8",
+        "x-request-id": requestId,
         "www-authenticate": 'Basic realm="Shobai Admin", charset="UTF-8"',
       },
     });

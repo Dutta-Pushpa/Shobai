@@ -11,10 +11,20 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 const NAV_ITEMS: Array<{
   href: string;
-  key: "reader" | "communication" | "preferences" | "privacy";
+  key:
+    | "reader"
+    | "voice"
+    | "captions"
+    | "signs"
+    | "communication"
+    | "preferences"
+    | "privacy";
   icon: IconName;
 }> = [
   { href: "/reader", key: "reader", icon: "reader" },
+  { href: "/voice", key: "voice", icon: "mic" },
+  { href: "/captions", key: "captions", icon: "text" },
+  { href: "/signs", key: "signs", icon: "cards" },
   { href: "/communication", key: "communication", icon: "chat" },
   { href: "/settings", key: "preferences", icon: "settings" },
   { href: "/privacy", key: "privacy", icon: "privacy" },

@@ -22,10 +22,48 @@ const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
 const OUT_DIR = process.env.DEMO_OUT_DIR || path.join(process.cwd(), "tests", "artifacts", "demo");
 const SAMPLE_TEXT = "Shobai keeps the source visible. Take 42 mg as directed. Do not exceed 42 mg.";
 
-async function main() {
-  fs.mkdirSync(OUT_DIR, { recursive: true });
+const executableCandidates = [
+  process.env.CHROME_PATH,
+  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+  "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+  "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+  "/usr/bin/google-chrome",
+  "/usr/bin/chromium",
+  (() => {
+    try {
+      const candidate = chromium.executablePath();
+      return candidate && fs.existsSync(candidate) ? candidate : undefined;
+    } catch {
+      return undefined;
+    }
+  })(),
+].filter(Boolean);
 
-  const browser = await chromium.launch({ headless: true });
+const executablePath = executableCandidates.find((candidate) => fs.existsSync(candidate));
+
+async function waitForServer(url, timeoutMs = 20000) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return;
+    } catch {
+      // Server may still be starting.
+    }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  throw new Error(`Timed out waiting for ${url}`);
+}
+
+async function main() {
+  if (!executablePath) {
+    throw new Error("No Chrome or Edge executable found. Set CHROME_PATH to run the demo script.");
+  }
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  await waitForServer(BASE_URL);
+
+  const browser = await chromium.launch({ headless: true, executablePath });
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
     recordVideo: { dir: OUT_DIR, size: { width: 1280, height: 900 } },
@@ -34,6 +72,7 @@ async function main() {
 
   const capture = (name) =>
     page.screenshot({ path: path.join(OUT_DIR, `${name}.png`), fullPage: true });
+  const video = page.video();
 
   try {
     // 1. Home / reader
@@ -117,11 +156,6 @@ async function main() {
 
     await capture("12-final");
 
-    const video = page.video();
-    if (video) {
-      await video.saveAs(path.join(OUT_DIR, "demo-journey.webm")).catch(() => {});
-    }
-
     console.log(`Demo artifacts written to ${OUT_DIR}`);
   } catch (err) {
     console.error("Demo recording failed:", err);
@@ -129,6 +163,9 @@ async function main() {
     process.exitCode = 1;
   } finally {
     await context.close();
+    if (video) {
+      await video.saveAs(path.join(OUT_DIR, "demo-journey.webm")).catch(() => {});
+    }
     await browser.close();
   }
 }

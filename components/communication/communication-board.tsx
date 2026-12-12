@@ -10,6 +10,7 @@ import {
 } from "react";
 import { ClarityFeedback } from "@/components/feedback/clarity-feedback";
 import { usePreferences } from "@/components/preferences-provider";
+import { LANGUAGE_LABELS } from "@/lib/config";
 import {
   COMMUNICATION_STORAGE_KEY,
   DEFAULT_CARDS,
@@ -25,11 +26,6 @@ import type {
   CommunicationFilter,
   CommunicationLanguage,
 } from "@/types/communication";
-
-const LANGUAGE_LABELS: Record<CommunicationLanguage, string> = {
-  bn: "Bangla",
-  en: "English",
-};
 
 function subscribeToSpeechSupport() {
   return () => undefined;
@@ -220,7 +216,9 @@ export function CommunicationBoard() {
     const voice = voiceByLanguage[card.language];
     if (!supported || !voice) {
       setAnnouncement(
-        `No ${LANGUAGE_LABELS[card.language]} voice is installed in this browser.`,
+        card.language === "bn"
+          ? t("No Bangla voice is installed in this browser.")
+          : t("No English voice is installed in this browser."),
       );
       return;
     }
@@ -235,7 +233,7 @@ export function CommunicationBoard() {
       if (utteranceRef.current !== utterance) return;
       utteranceRef.current = null;
       setSpeakingId(null);
-      setAnnouncement("Finished reading the card.");
+      setAnnouncement(t("Finished reading the card."));
     };
     utterance.onerror = (event) => {
       if (utteranceRef.current !== utterance) return;
@@ -243,12 +241,12 @@ export function CommunicationBoard() {
       setSpeakingId(null);
       if (event.error === "canceled" || event.error === "interrupted") return;
       setAnnouncement(
-        "Speech playback failed. The card text is still available.",
+        t("Speech playback failed. The card text is still available."),
       );
     };
     utteranceRef.current = utterance;
     setSpeakingId(card.id);
-    setAnnouncement(`Reading card aloud: ${card.text}`);
+    setAnnouncement(t("Reading card aloud: {text}", { text: card.text }));
     synth.speak(utterance);
   };
 
@@ -256,7 +254,9 @@ export function CommunicationBoard() {
     event.preventDefault();
     if (customCards.length >= MAX_CUSTOM_CARDS) {
       setAnnouncement(
-        `You can save up to ${MAX_CUSTOM_CARDS} custom cards in this browser.`,
+        t("You can save up to {count} custom cards in this browser.", {
+          count: MAX_CUSTOM_CARDS,
+        }),
       );
       return;
     }
@@ -268,7 +268,9 @@ export function CommunicationBoard() {
     const card = createCustomCard(draft, draftLanguage, id);
     if (!card) {
       setAnnouncement(
-        `Enter card text under ${MAX_CARD_TEXT_CHARS} characters.`,
+        t("Enter card text under {count} characters.", {
+          count: MAX_CARD_TEXT_CHARS,
+        }),
       );
       return;
     }
@@ -278,8 +280,8 @@ export function CommunicationBoard() {
     setDraft("");
     setAnnouncement(
       saveCustomCards(nextCards)
-        ? "Custom card added and saved in this browser."
-        : "Custom card added for this session. Browser storage is unavailable, so it will not be saved.",
+        ? t("Custom card added and saved in this browser.")
+        : t("Custom card added for this session. Browser storage is unavailable, so it will not be saved."),
     );
   };
 
@@ -297,8 +299,8 @@ export function CommunicationBoard() {
     });
     setAnnouncement(
       saved
-        ? "Custom card deleted from this browser."
-        : "Custom card deleted for this session. Browser storage is unavailable, so other saved cards could not be updated.",
+        ? t("Custom card deleted from this browser.")
+        : t("Custom card deleted for this session. Browser storage is unavailable, so other saved cards could not be updated."),
     );
   };
 

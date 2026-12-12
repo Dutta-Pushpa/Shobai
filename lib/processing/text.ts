@@ -56,7 +56,8 @@ function chunkText(text: string, maxChars: number): string[] {
     current = current ? `${current} ${sentence}` : sentence;
 
     while (current.length > maxChars) {
-      chunks.push(current.slice(0, maxChars).trim());
+      const part = current.slice(0, maxChars).trim();
+      if (part) chunks.push(part);
       current = current.slice(maxChars);
     }
   }

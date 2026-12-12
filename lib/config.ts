@@ -29,6 +29,21 @@ export const INPUT_LIMITS = {
   maxTitleChars: 200,
 } as const;
 
+/**
+ * Bounds for the optional vision (image description) provider. Images are sent
+ * only after an explicit user action and are never stored by Shobai.
+ */
+export const VISION_LIMITS = {
+  /** Maximum accepted image size for a description request (8 MB). */
+  maxFileBytes: 8 * 1024 * 1024,
+  /** Per-request provider timeout. */
+  timeoutMs: 25_000,
+  /** Maximum optional context hint in characters. */
+  maxContextChars: 500,
+  /** Maximum provider response body in characters. */
+  maxResponseChars: 60_000,
+} as const;
+
 export const SUPPORTED_FILE_TYPES = [
   { extension: ".pdf", mimeType: "application/pdf", kind: "pdf", label: "PDF" },
   { extension: ".png", mimeType: "image/png", kind: "image", label: "PNG image" },
@@ -67,6 +82,8 @@ export const RATE_LIMIT = {
   transcribeMaxRequests: 10,
   /** Upper bound for a shared-store round trip in the rate limiter. */
   storeTimeoutMs: 3_000,
+  /** Image description calls per client per window; each sends an image. */
+  visionMaxRequests: 10,
 } as const;
 
 /**

@@ -27,7 +27,7 @@ type PreferencesContextValue = {
   preferences: AccessPreferences;
   uiLanguage: UiLanguage;
   messages: UiMessages;
-  t: (text: string) => string;
+  t: (text: string, values?: Record<string, string | number>) => string;
   hydrated: boolean;
   setPreference: <Key extends keyof AccessPreferences>(
     key: Key,
@@ -117,7 +117,13 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const t = useCallback(
-    (text: string) => translateUi(uiLanguage, text),
+    (text: string, values?: Record<string, string | number>) => {
+      const translated = translateUi(uiLanguage, text);
+      if (!values) return translated;
+      return translated.replace(/\{(\w+)\}/g, (placeholder, key: string) =>
+        key in values ? String(values[key]) : placeholder,
+      );
+    },
     [uiLanguage],
   );
 

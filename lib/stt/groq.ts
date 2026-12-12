@@ -1,5 +1,8 @@
+import { z } from "zod";
+import { readResponseTextWithLimit } from "@/lib/ai/openai-compatible";
 import { STT_LIMITS } from "@/lib/config";
 import { AppError } from "@/lib/errors";
+import { audioExtensionForMimeType } from "@/lib/validation/transcribe";
 import type {
   TranscriptionInput,
   TranscriptionLanguage,
@@ -9,6 +12,33 @@ import type {
 
 const GROQ_API_URL =
   "https://api.groq.com/openai/v1/audio/transcriptions";
+const MAX_GROQ_RESPONSE_BYTES = 1_000_000;
+
+const groqResponseSchema = z.object({
+  text: z.string().optional(),
+  language: z.string().optional(),
+  duration: z.number().finite().nonnegative().optional(),
+  segments: z
+    .array(
+      z.object({
+        start: z.number().finite().nonnegative(),
+        end: z.number().finite().nonnegative().nullable().optional(),
+        text: z.string(),
+      }),
+    )
+    .optional(),
+});
+
+function normalizeProviderLanguage(
+  raw: string | undefined,
+  fallback: TranscriptionLanguage,
+): TranscriptionLanguage {
+  if (!raw) return fallback;
+  const lower = raw.trim().toLowerCase();
+  if (lower === "bn" || lower === "bengali" || lower === "bangla") return "bn";
+  if (lower === "en" || lower === "english") return "en";
+  return fallback;
+}
 
 function configuredValue(name: string): string | null {
   const value = process.env[name]?.trim();
@@ -35,7 +65,8 @@ export function getConfiguredTranscriptionProvider():
       const startedAt = performance.now();
 
       const formData = new FormData();
-      formData.set("file", input.audio, "audio.wav");
+      const extension = audioExtensionForMimeType(input.audio.type);
+      formData.set("file", input.audio, `audio.${extension}`);
       formData.set("model", STT_LIMITS.groqModel);
       if (input.language !== "und") {
         formData.set("language", input.language);
@@ -55,20 +86,43 @@ export function getConfiguredTranscriptionProvider():
           signal: AbortSignal.timeout(STT_LIMITS.timeoutMs),
         });
       } catch (error) {
-        throw new AppError("TRANSCRIPTION_TIMEOUT", { cause: error });
+        if (
+          error instanceof Error &&
+          (error.name === "TimeoutError" || error.name === "AbortError")
+        ) {
+          throw new AppError("TRANSCRIPTION_TIMEOUT", { cause: error });
+        }
+        throw new AppError("TRANSCRIPTION_PROVIDER_ERROR", { cause: error });
       }
       const loadMs = performance.now() - loadStartedAt;
 
       if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
         throw new AppError("TRANSCRIPTION_PROVIDER_ERROR");
       }
 
-      const payload = (await response.json()) as {
-        text?: string;
-        language?: string;
-        duration?: number;
-        segments?: Array<{ start: number; end: number; text: string }>;
-      };
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!contentType.toLowerCase().includes("application/json")) {
+        await response.body?.cancel().catch(() => undefined);
+        throw new AppError("TRANSCRIPTION_PROVIDER_ERROR");
+      }
+
+      let rawJson: unknown;
+      try {
+        const bodyText = await readResponseTextWithLimit(
+          response,
+          MAX_GROQ_RESPONSE_BYTES,
+        );
+        rawJson = JSON.parse(bodyText) as unknown;
+      } catch (error) {
+        throw new AppError("TRANSCRIPTION_PROVIDER_ERROR", { cause: error });
+      }
+
+      const parsed = groqResponseSchema.safeParse(rawJson);
+      if (!parsed.success) {
+        throw new AppError("TRANSCRIPTION_PROVIDER_ERROR");
+      }
+      const payload = parsed.data;
 
       const text = payload.text ?? "";
       const chunks = (payload.segments ?? [])
@@ -93,7 +147,7 @@ export function getConfiguredTranscriptionProvider():
       return {
         text,
         chunks,
-        language: (payload.language ?? input.language) as TranscriptionLanguage,
+        language: normalizeProviderLanguage(payload.language, input.language),
         duration: payload.duration ?? input.duration,
         model: STT_LIMITS.groqModel,
         device: "groq",

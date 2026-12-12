@@ -1,4 +1,21 @@
 /**
+ * Text used for read-aloud and server speech. AI image descriptions are
+ * appended after the source text and never replace it, so the spoken output
+ * keeps the extracted source first.
+ */
+export function sectionSpeechText(
+  section: { originalText: string; imageDescriptions?: Array<{ description: string }> },
+  language: "bn" | "en" | "und" = "und",
+): string {
+  const prefix = language === "bn" ? "ছবির বর্ণনা।" : "Image description.";
+  const descriptions = (section.imageDescriptions ?? [])
+    .map((item) => item.description.trim())
+    .filter(Boolean)
+    .map((text) => `${prefix} ${text}`);
+  return [section.originalText.trim(), ...descriptions].filter(Boolean).join("\n\n");
+}
+
+/**
  * Splits source text into speech-sized chunks without adding to or removing
  * words. Chunk boundaries prefer sentences, then words, then hard character
  * limits for unbroken tokens.

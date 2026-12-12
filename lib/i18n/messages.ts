@@ -496,6 +496,334 @@ export const BN_STRINGS: Record<string, string> = {
     "এই সংস্করণে অডিও ট্রান্সক্রিপশন নেই। টেক্সট পেস্ট করুন, অথবা PDF বা ছবি আপলোড করুন।",
   "Microphone recordings stay in your browser until you choose to transcribe them. The microphone is released when you press Stop.":
     "মাইক্রোফোনের রেকর্ডিং আপনি ট্রান্সক্রাইব করতে না চাওয়া পর্যন্ত আপনার ব্রাউজারেই থাকে। Stop চাপলেই মাইক্রোফোন ছেড়ে দেওয়া হয়।",
+  "A local notebook, not accounting software.":
+    "এটি একটি লোকাল খাতা, অ্যাকাউন্টিং সফটওয়্যার নয়।",
+  "AI image description":
+    "AI ছবির বর্ণনা",
+  "AI image description is not configured on this deployment. Text extraction and the other views are still available.":
+    "এই ডিপ্লয়মেন্টে AI ছবির বর্ণনা কনফিগার করা নেই। টেক্সট এক্সট্র্যাকশন ও অন্য ভিউগুলো এখনো ব্যবহার করা যাবে।",
+  "Add the amount in taka before saving.":
+    "সেভ করার আগে টাকার পরিমাণ যোগ করুন।",
+  "Add the item name before saving.":
+    "সেভ করার আগে পণ্যের নাম যোগ করুন।",
+  "All ledger entries deleted from this browser.":
+    "এই ব্রাউজার থেকে খাতার সব এন্ট্রি মুছে ফেলা হয়েছে।",
+  "Amount in taka":
+    "টাকায় পরিমাণ",
+  "Audio is sent to Groq for transcription and is not stored by Shobai. Groq's terms apply. On-device English transcription needs no consent.":
+    "ট্রান্সক্রিপশনের জন্য অডিও Groq-এ পাঠানো হয় এবং Shobai এটি সংরক্ষণ করে না। Groq-এর শর্ত প্রযোজ্য। ডিভাইসেই ইংরেজি ট্রান্সক্রিপশনে সম্মতির প্রয়োজন নেই।",
+  "Audio is sent to Groq for transcription and is not stored by Shobai. Groq's terms apply. Without consent, type the command instead.":
+    "ট্রান্সক্রিপশনের জন্য অডিও Groq-এ পাঠানো হয় এবং Shobai এটি সংরক্ষণ করে না। Groq-এর শর্ত প্রযোজ্য। সম্মতি না দিলে কমান্ডটি টাইপ করুন।",
+  "Bangla transcription needs a configured Groq key. Live captions may work in Chrome if bn-BD is supported.":
+    "বাংলা ট্রান্সক্রিপশনের জন্য Groq কী কনফিগার করা থাকতে হবে। Chrome-এ bn-BD সমর্থিত হলে লাইভ ক্যাপশন কাজ করতে পারে।",
+  "Bangla voice input needs a configured Groq key in this build. Type the command below instead.":
+    "এই বিল্ডে বাংলা ভয়েস ইনপুটের জন্য Groq কী কনফিগার করা থাকতে হবে। এর বদলে নিচে কমান্ডটি টাইপ করুন।",
+  "BdSL clip not included in this build.":
+    "এই বিল্ডে BdSL ক্লিপ অন্তর্ভুক্ত নেই।",
+  "BdSL clip reviewed.":
+    "BdSL ক্লিপ পর্যালোচনা করা হয়েছে।",
+  "Browser storage is unavailable, so this entry is only in the current tab.":
+    "ব্রাউজার স্টোরেজ পাওয়া যাচ্ছে না, তাই এই এন্ট্রি শুধু বর্তমান ট্যাবে আছে।",
+  "Caption transcript copied.":
+    "ক্যাপশনের ট্রান্সক্রিপ্ট কপি হয়েছে।",
+  "Captions are produced by the browser's speech service and may use a network connection. Accuracy varies with accent, noise, and language support. Nothing is stored by Shobai. Captions are not a sign-language translation.":
+    "ক্যাপশন ব্রাউজারের স্পিচ সার্ভিস তৈরি করে এবং নেটওয়ার্ক সংযোগ ব্যবহার করতে পারে। উচ্চারণ, শব্দ ও ভাষা-সমর্থনভেদে নির্ভুলতা বদলায়। Shobai কিছুই সংরক্ষণ করে না। ক্যাপশন সাইন-ল্যাঙ্গুয়েজ অনুবাদ নয়।",
+  "Captions stopped":
+    "ক্যাপশন বন্ধ হয়েছে",
+  "Category":
+    "বিভাগ",
+  "Check before saving":
+    "সেভ করার আগে যাচাই করুন",
+  "Check the command":
+    "কমান্ডটি যাচাই করুন",
+  "Checking transcription availability":
+    "ট্রান্সক্রিপশন সুবিধা যাচাই করা হচ্ছে",
+  "Checking transcription availability. Please wait a moment.":
+    "ট্রান্সক্রিপশন সুবিধা আছে কি না দেখা হচ্ছে। অনুগ্রহ করে একটু অপেক্ষা করুন।",
+  "Checking whether AI image description is available…":
+    "AI ছবির বর্ণনা পাওয়া যায় কি না দেখা হচ্ছে…",
+  "Checking whether this browser supports live captions…":
+    "এই ব্রাউজার লাইভ ক্যাপশন সমর্থন করে কি না দেখা হচ্ছে…",
+  "Clear":
+    "মুছুন",
+  "Clear ledger":
+    "খাতা মুছুন",
+  "Clear transcript":
+    "ট্রান্সক্রিপ্ট মুছুন",
+  "Command":
+    "কমান্ড",
+  "Consent to send audio to Groq":
+    "Groq-এ অডিও পাঠাতে সম্মতি",
+  "Copy transcript":
+    "ট্রান্সক্রিপ্ট কপি করুন",
+  "Could not access the clipboard. Select the transcript instead.":
+    "ক্লিপবোর্ড ব্যবহার করা যায়নি। এর বদলে ট্রান্সক্রিপ্ট নির্বাচন করুন।",
+  "Custom card added and saved in this browser.":
+    "কাস্টম কার্ড যোগ করা হয়েছে এবং এই ব্রাউজারে সেভ করা হয়েছে।",
+  "Custom card added for this session. Browser storage is unavailable, so it will not be saved.":
+    "এই সেশনের জন্য কাস্টম কার্ড যোগ করা হয়েছে। ব্রাউজার স্টোরেজ নেই, তাই এটি সেভ হবে না।",
+  "Custom card deleted for this session. Browser storage is unavailable, so other saved cards could not be updated.":
+    "এই সেশনের জন্য কাস্টম কার্ড মুছে ফেলা হয়েছে। ব্রাউজার স্টোরেজ না থাকায় অন্য সেভ করা কার্ড আপডেট করা যায়নি।",
+  "Custom card deleted from this browser.":
+    "এই ব্রাউজার থেকে কাস্টম কার্ড মুছে ফেলা হয়েছে।",
+  "Deaf and hard-of-hearing support":
+    "বধির ও কম শোনার সহায়তা",
+  "Delete entry for {item}":
+    "{item}-এর এন্ট্রি মুছুন",
+  "Enter card text under {count} characters.":
+    "{count} অক্ষরের মধ্যে কার্ডের লেখা দিন।",
+  "Finished reading the card.":
+    "কার্ড পড়া শেষ হয়েছে।",
+  "Reading card aloud: {text}":
+    "কার্ড পড়ে শোনানো হচ্ছে: {text}",
+  "Speech playback failed. The card text is still available.":
+    "স্পিচ প্লেব্যাক ব্যর্থ হয়েছে। কার্ডের লেখা এখনো দেখা যাচ্ছে।",
+  "You can save up to {count} custom cards in this browser.":
+    "এই ব্রাউজারে সর্বোচ্চ {count}টি কাস্টম কার্ড সেভ করা যাবে।",
+  "Delete every entry from this browser? This cannot be undone.":
+    "এই ব্রাউজার থেকে সব এন্ট্রি মুছবেন? এটি ফেরানো যাবে না।",
+  "Describe this image with AI":
+    "AI দিয়ে এই ছবির বর্ণনা নিন",
+  "Describing image…":
+    "ছবির বর্ণনা তৈরি হচ্ছে…",
+  "Download transcript":
+    "ট্রান্সক্রিপ্ট ডাউনলোড করুন",
+  "Entry deleted from this browser.":
+    "এই ব্রাউজার থেকে এন্ট্রি মুছে ফেলা হয়েছে।",
+  "Equations":
+    "সমীকরণ",
+  "Example: “দুই কেজি চাল একশো বিশ টাকা বিক্রি করলাম” (sold 2 kg of rice for 120 taka). Numbers can be Bangla digits or words.":
+    "উদাহরণ: “দুই কেজি চাল একশো বিশ টাকা বিক্রি করলাম”। সংখ্যা বাংলা অঙ্ক বা কথায় লেখা যাবে।",
+  "Find a large pictogram and phrase for a common need, then show it or read it aloud. This is a lookup, not a sign-language translator.":
+    "সাধারণ প্রয়োজনের জন্য বড় পিক্টোগ্রাম ও বাক্য খুঁজুন, তারপর দেখান বা জোরে পড়ুন। এটি একটি লুকআপ, সাইন-ল্যাঙ্গুয়েজ অনুবাদক নয়।",
+  "Find a phrase":
+    "বাক্য খুঁজুন",
+  "Finished reading the phrase.":
+    "বাক্যটি পড়া শেষ হয়েছে।",
+  "High confidence":
+    "উচ্চ আস্থা",
+  "Image description (AI-generated)":
+    "ছবির বর্ণনা (AI-তৈরি)",
+  "Image descriptions (AI-generated)":
+    "ছবির বর্ণনাসমূহ (AI-তৈরি)",
+  "Image description did not complete":
+    "ছবির বর্ণনা সম্পূর্ণ হয়নি",
+  "Item":
+    "পণ্য",
+  "Keep":
+    "রাখুন",
+  "Layout and relationships":
+    "বিন্যাস ও সম্পর্ক",
+  "Live captions":
+    "লাইভ ক্যাপশন",
+  "Live recognition could not start. Try again or record instead.":
+    "লাইভ রিকগনিশন শুরু করা যায়নি। আবার চেষ্টা করুন বা রেকর্ড করুন।",
+  "Live recognition needs a network connection in this browser.":
+    "এই ব্রাউজারে লাইভ রিকগনিশনের জন্য নেটওয়ার্ক সংযোগ দরকার।",
+  "Live recognition stopped because of a browser error.":
+    "ব্রাউজারের ত্রুটির কারণে লাইভ রিকগনিশন বন্ধ হয়েছে।",
+  "Local ledger":
+    "লোকাল খাতা",
+  "Low confidence":
+    "কম আস্থা",
+  "Microphone permission was blocked. Allow microphone access and try again.":
+    "মাইক্রোফোনের অনুমতি বন্ধ আছে। অনুমতি দিন এবং আবার চেষ্টা করুন।",
+  "Near-live captions":
+    "প্রায়-লাইভ ক্যাপশন",
+  "Near-live, not certified real-time.":
+    "প্রায়-লাইভ, প্রত্যয়িত রিয়েল-টাইম নয়।",
+  "Net":
+    "নিট",
+  "No Bangla voice is installed in this browser.":
+    "এই ব্রাউজারে কোনো বাংলা ভয়েস ইনস্টল নেই।",
+  "No Bangla voice is installed on this device, so the entry was saved without read-back.":
+    "এই ডিভাইসে বাংলা ভয়েস নেই, তাই এন্ট্রি পড়ে শোনানো ছাড়াই সেভ হয়েছে।",
+  "No English voice is installed on this device, so the entry was saved without read-back.":
+    "এই ডিভাইসে ইংরেজি ভয়েস নেই, তাই এন্ট্রি পড়ে শোনানো ছাড়াই সেভ হয়েছে।",
+  "The amount came from a number without a currency word. Check it.":
+    "টাকার শব্দ ছাড়া একটি সংখ্যা থেকে পরিমাণটি নেওয়া হয়েছে। এটি যাচাই করুন।",
+  "The unit for this quantity is missing.":
+    "এই পরিমাণের একক দেওয়া হয়নি।",
+  "The command did not say whether this is a sale, purchase, stock check, or price.":
+    "কমান্ডে বলা হয়নি এটি বিক্রি, কেনা, স্টক যাচাই, নাকি দাম যাচাই।",
+  "Choose a unit before saving.":
+    "সেভ করার আগে একটি একক বেছে নিন।",
+  "No English voice is installed in this browser.":
+    "এই ব্রাউজারে কোনো ইংরেজি ভয়েস ইনস্টল নেই।",
+  "No amount":
+    "পরিমাণ নেই",
+  "No captions yet. Choose Start captions and begin speaking.":
+    "এখনো ক্যাপশন নেই। Start captions চাপুন এবং বলা শুরু করুন।",
+  "No entries yet. Say or type a sale or purchase.":
+    "এখনো কোনো এন্ট্রি নেই। একটি বিক্রি বা কেনা বলুন বা টাইপ করুন।",
+  "No phrase matches that search.":
+    "এই খোঁজে কোনো বাক্য মেলেনি।",
+  "Pictograms, not sign language.":
+    "পিক্টোগ্রাম, সাইন ল্যাঙ্গুয়েজ নয়।",
+  "Purchase":
+    "কেনা",
+  "Purchases":
+    "কেনাকাটা",
+  "Quantity":
+    "পরিমাণ",
+  "Read command":
+    "কমান্ড পড়ুন",
+  "Read this phrase aloud":
+    "এই বাক্যটি জোরে পড়ুন",
+  "Read-back started.":
+    "পড়ে শোনানো শুরু হয়েছে।",
+  "Reading the phrase aloud.":
+    "বাক্যটি জোরে পড়া হচ্ছে।",
+  "Record and transcribe":
+    "রেকর্ড করে ট্রান্সক্রাইব করুন",
+  "Record or choose audio first.":
+    "আগে অডিও রেকর্ড করুন বা বেছে নিন।",
+  "Sale":
+    "বিক্রি",
+  "Sales":
+    "বিক্রি",
+  "Sales and purchases are stored only in this browser. They are not sent to Shobai, are not a tax record, and can be lost if browser data is cleared. Always check the amount before saving.":
+    "বিক্রি ও কেনাকাটা শুধু এই ব্রাউজারে সংরক্ষিত হয়। Shobai-তে পাঠানো হয় না, এটি কর রেকর্ড নয়, এবং ব্রাউজার ডেটা মুছলে হারিয়ে যেতে পারে। সেভ করার আগে টাকার পরিমাণ যাচাই করুন।",
+  "Save to ledger":
+    "খাতায় সেভ করুন",
+  "Saved {intent} of {item} for {amount}.":
+    "{item}-এর {intent} {amount} সেভ হয়েছে।",
+  "Say a sale or purchase in everyday Bangla or English, check the parsed fields, and save it to a ledger that never leaves this browser. No typing-heavy menu is required.":
+    "সাধারণ বাংলা বা ইংরেজিতে একটি বিক্রি বা কেনা বলুন, পার্স করা ঘরগুলো যাচাই করুন, এবং এমন খাতায় সেভ করুন যা এই ব্রাউজার ছাড়ে না। টাইপবহুল মেনু লাগবে না।",
+  "Search Bangla or English":
+    "বাংলা বা ইংরেজিতে খুঁজুন",
+  "Send this image to the configured vision model to get a structured description for the Audio-first and Cards views. The extracted text is not replaced.":
+    "Audio-first ও Cards ভিউয়ের জন্য কাঠামোবদ্ধ বর্ণনা পেতে এই ছবিটি কনফিগার করা ভিশন মডেলে পাঠান। এক্সট্র্যাক্ট করা টেক্সট প্রতিস্থাপিত হয় না।",
+  "Server transcription is not configured. English can use on-device transcription; Bangla voice input needs a Groq key.":
+    "সার্ভার ট্রান্সক্রিপশন কনফিগার করা নেই। ইংরেজি ডিভাইসেই ট্রান্সক্রাইব করা যায়; বাংলা ভয়েস ইনপুটের জন্য Groq কী দরকার।",
+  "Show spoken Bangla or English as large on-screen text while someone talks. Live recognition depends on this browser; recording and transcription is the fallback.":
+    "কেউ কথা বললে বলা বাংলা বা ইংরেজি বড় লেখায় দেখান। লাইভ রিকগনিশন এই ব্রাউজারের ওপর নির্ভরশীল; রেকর্ড করে ট্রান্সক্রিপশনই বিকল্প।",
+  "Sign and pictogram lookup":
+    "সাইন ও পিক্টোগ্রাম লুকআপ",
+  "Some fields are missing":
+    "কিছু ঘর এখনো খালি",
+  "Speak or type an entry":
+    "এন্ট্রি বলুন বা টাইপ করুন",
+  "Speech playback failed. The phrase is still shown.":
+    "স্পিচ চালানো যায়নি। বাক্যটি এখনো দেখানো হচ্ছে।",
+  "Spoken language":
+    "কথার ভাষা",
+  "Start captions":
+    "ক্যাপশন শুরু করুন",
+  "Start captions, then speak near the microphone. Text appears as the browser recognises it; final phrases are kept.":
+    "ক্যাপশন শুরু করুন, তারপর মাইক্রোফোনের কাছে কথা বলুন। ব্রাউজার যা চিনতে পারে তা লেখা হিসেবে আসে; সম্পূর্ণ বাক্য ধরে রাখা হয়।",
+  "Stop":
+    "থামুন",
+  "Stored in this browser only. Nothing here is uploaded.":
+    "শুধু এই ব্রাউজারে সংরক্ষিত। এখান থেকে কিছুই আপলোড হয় না।",
+  "Summary":
+    "সারসংক্ষেপ",
+  "The image could not be described. The extracted text is still available.":
+    "ছবিটির বর্ণনা তৈরি করা যায়নি। এক্সট্র্যাক্ট করা টেক্সট এখনো পাওয়া যাচ্ছে।",
+  "The image description request could not reach the server. Try again.":
+    "ছবির বর্ণনার অনুরোধ সার্ভারে পৌঁছায়নি। আবার চেষ্টা করুন।",
+  "The image is being described. This can take a few seconds.":
+    "ছবির বর্ণনা তৈরি হচ্ছে। কয়েক সেকেন্ড লাগতে পারে।",
+  "These cards show a picture and a short phrase for quick communication. They are not Bangla Sign Language signs, not a sign-language translation, and not a substitute for a qualified interpreter. Sign clips are not bundled because they need review and a licence.":
+    "এই কার্ডগুলো দ্রুত যোগাযোগের জন্য একটি ছবি ও ছোট বাক্য দেখায়। এগুলো বাংলা সাইন ল্যাঙ্গুয়েজ নয়, সাইন-ল্যাঙ্গুয়েজ অনুবাদ নয়, এবং যোগ্য দোভাষীর বিকল্প নয়। সাইন ক্লিপ পর্যালোচনা ও লাইসেন্স প্রয়োজন হওয়ায় অন্তর্ভুক্ত করা হয়নি।",
+  "This browser does not provide live speech recognition.":
+    "এই ব্রাউজার লাইভ স্পিচ রিকগনিশন দেয় না।",
+  "This browser does not support live recognition for the chosen language. Try English, or record and transcribe instead.":
+    "এই ব্রাউজার নির্বাচিত ভাষার লাইভ রিকগনিশন সমর্থন করে না। ইংরেজি চেষ্টা করুন, বা রেকর্ড করে ট্রান্সক্রাইব করুন।",
+  "This browser has no Web Speech recognition. You can still record a phrase below and transcribe it after recording.":
+    "এই ব্রাউজারে Web Speech রিকগনিশন নেই। নিচে একটি বাক্য রেকর্ড করে পরে ট্রান্সক্রাইব করতে পারেন।",
+  "This browser has no speech synthesis, so the entry was saved silently.":
+    "এই ব্রাউজারে স্পিচ সিন্থেসিস নেই, তাই এন্ট্রি নিঃশব্দে সেভ হয়েছে।",
+  "This browser has no speech synthesis.":
+    "এই ব্রাউজারে স্পিচ সিন্থেসিস নেই।",
+  "This browser has no speech synthesis. Show the pictogram instead.":
+    "এই ব্রাউজারে স্পিচ সিন্থেসিস নেই। এর বদলে পিক্টোগ্রামটি দেখান।",
+  "Related tools":
+    "সম্পর্কিত টুল",
+  "Available on their own pages":
+    "নিজস্ব পাতায় পাওয়া যায়",
+  "AI image description is opt-in in the reader after a PNG/JPEG upload. Near-live captions and the voice ledger have their own pages. These are not preferences and have no toggle here.":
+    "PNG/JPEG আপলোডের পর রিডারে AI ছবির বর্ণনা ঐচ্ছিকভাবে নেওয়া যায়। প্রায়-লাইভ ক্যাপশন ও ভয়েস খাতার নিজস্ব পাতা আছে। এগুলো পছন্দ নয়, এখানে কোনো টগল নেই।",
+  "Open the reader":
+    "রিডার খুলুন",
+  "Open captions":
+    "ক্যাপশন খুলুন",
+  "This description was generated by an AI model from the uploaded image. It is not source text. Check it against the image before relying on it.":
+    "এই বর্ণনা আপলোড করা ছবি থেকে একটি AI মডেল তৈরি করেছে। এটি উৎস টেক্সট নয়। নির্ভর করার আগে ছবির সাথে মিলিয়ে দেখুন।",
+  "This is a stock or price check, not a transaction, so it is not saved to the ledger.":
+    "এটি স্টক বা দাম যাচাই, কোনো লেনদেন নয়, তাই খাতায় সেভ করা হয় না।",
+  "Tick the consent box before sending audio to Groq.":
+    "Groq-এ অডিও পাঠানোর আগে সম্মতির ঘরে টিক দিন।",
+  "Tick the consent box to enable server transcription.":
+    "সার্ভার ট্রান্সক্রিপশন চালু করতে সম্মতির ঘরে টিক দিন।",
+  "Transcribe recording":
+    "রেকর্ডিং ট্রান্সক্রাইব করুন",
+  "Transcript ready. Check the fields before saving.":
+    "ট্রান্সক্রিপ্ট প্রস্তুত। সেভ করার আগে ঘরগুলো যাচাই করুন।",
+  "Transcription failed. Try again or type the text.":
+    "ট্রান্সক্রিপশন ব্যর্থ হয়েছে। আবার চেষ্টা করুন বা লেখাটি টাইপ করুন।",
+  "Type or say a command first.":
+    "আগে একটি কমান্ড বলুন বা টাইপ করুন।",
+  "Unit":
+    "একক",
+  "Use this when live captions are unavailable. Recording stops before transcription; audio is sent only when you choose Transcribe and consent.":
+    "লাইভ ক্যাপশন না পাওয়া গেলে এটি ব্যবহার করুন। ট্রান্সক্রিপশনের আগে রেকর্ডিং থামে; Transcribe চেপে সম্মতি দিলেই অডিও পাঠানো হয়।",
+  "Visible labels":
+    "দৃশ্যমান লেবেল",
+  "Visual phrase lookup":
+    "দৃশ্যমান বাক্য লুকআপ",
+  "Voice input did not complete":
+    "ভয়েস ইনপুট সম্পূর্ণ হয়নি",
+  "Voice input failed. Type the command below instead.":
+    "ভয়েস ইনপুট ব্যর্থ হয়েছে। এর বদলে নিচে কমান্ডটি টাইপ করুন।",
+  "Voice ledger":
+    "ভয়েস খাতা",
+  "Voice-first business notebook":
+    "ভয়েস-প্রথম ব্যবসার খাতা",
+  "What happened?":
+    "কী ঘটেছে?",
+  "What the model could not read":
+    "মডেল যা পড়তে পারেনি",
+  "Choose one":
+    "একটি বেছে নিন",
+  "Stock check":
+    "স্টক যাচাই",
+  "Price check":
+    "দাম যাচাই",
+  "No unit":
+    "কোনো একক নেই",
+  "purchase":
+    "কেনা",
+  "sale":
+    "বিক্রি",
+  "{count} entries":
+    "{count}টি এন্ট্রি",
+  "{count} phrases shown.":
+    "{count}টি বাক্য দেখানো হচ্ছে।",
+  "দুই কেজি চাল একশো বিশ টাকা বিক্রি করলাম":
+    "দুই কেজি চাল একশো বিশ টাকা বিক্রি করলাম",
+  "No account. Documents, images, and audio are processed in memory and not stored.":
+    "কোনো অ্যাকাউন্ট নেই। নথি, ছবি ও অডিও মেমরিতে প্রক্রিয়া হয় এবং সংরক্ষণ করা হয় না।",
+  "Preferences, communication cards, and the voice ledger stay in your browser.":
+    "পছন্দসমূহ, যোগাযোগ কার্ড ও ভয়েস খাতা আপনার ব্রাউজারেই থাকে।",
+  "AI, image description, server speech, and server transcription only run if you turn them on.":
+    "AI, ছবির বর্ণনা, সার্ভার স্পিচ ও সার্ভার ট্রান্সক্রিপশন আপনি চালু না করলে চলে না।",
+  "You choose the content: pasted text, a PDF, a PNG/JPEG image, or recorded audio. The server also receives ordinary request metadata needed to respond, such as a request ID, content type, size, and a client address or forwarded address for rate limiting.":
+    "আপনি বিষয়বস্তু বেছে নেন: পেস্ট করা লেখা, PDF, PNG/JPEG ছবি বা রেকর্ড করা অডিও। উত্তর দেওয়ার জন্য প্রয়োজনীয় সাধারণ অনুরোধ-তথ্যও সার্ভার পায়, যেমন অনুরোধ আইডি, কনটেন্ট টাইপ, আকার, এবং রেট লিমিটের জন্য ক্লায়েন্ট ঠিকানা বা ফরওয়ার্ড করা ঠিকানা।",
+  "They use local storage and are not sent to Shobai. Clearing site data removes them. Communication cards are user-created, and voice-ledger entries are saved only after you confirm them; Shobai does not save either on the server.":
+    "এগুলো লোকাল স্টোরেজে থাকে এবং Shobai-তে পাঠানো হয় না। সাইট ডেটা মুছলে এগুলোও মুছে যায়। যোগাযোগ কার্ড ব্যবহারকারী তৈরি করেন এবং ভয়েস খাতার এন্ট্রি আপনি নিশ্চিত করার পরেই সেভ হয়; Shobai কোনোটিই সার্ভারে সংরক্ষণ করে না।",
+  "AI image description.":
+    "AI ছবির বর্ণনা।",
+  "If you press Describe this image with AI and the server has a vision model configured, that one image is sent to the provider. The extracted text and other files are not sent. The provider may retain or process the image under its own terms. The app does not store the image or the description.":
+    "আপনি ‘AI দিয়ে এই ছবির বর্ণনা নিন’ চাপলে এবং সার্ভারে ভিশন মডেল কনফিগার থাকলে শুধু ওই ছবিটি প্রদানকারীর কাছে পাঠানো হয়। এক্সট্র্যাক্ট করা টেক্সট বা অন্য ফাইল পাঠানো হয় না। প্রদানকারী নিজের শর্তে ছবিটি সংরক্ষণ বা প্রক্রিয়া করতে পারে। অ্যাপ ছবি বা বর্ণনা সংরক্ষণ করে না।",
+  "Live captions.":
+    "লাইভ ক্যাপশন।",
+  "Live captions use your browser's speech-recognition service. Depending on the browser, microphone audio may be sent to the browser vendor. Shobai does not receive or store that audio or the caption text.":
+    "লাইভ ক্যাপশন আপনার ব্রাউজারের স্পিচ-রিকগনিশন সেবা ব্যবহার করে। ব্রাউজারভেদে মাইক্রোফোনের অডিও ব্রাউজার প্রস্তুতকারকের কাছে যেতে পারে। Shobai ওই অডিও বা ক্যাপশনের লেখা পায় না বা সংরক্ষণ করে না।",
+  "The current public build may have no AI, vision, or server-speech provider configured. Check the status text in the reader, captions, or voice pages before using those options.":
+    "বর্তমান পাবলিক বিল্ডে AI, ভিশন বা সার্ভার-স্পিচ প্রদানকারী কনফিগার না-ও থাকতে পারে। এসব সুবিধা ব্যবহারের আগে রিডার, ক্যাপশন বা ভয়েস পাতার স্ট্যাটাস দেখুন।",
+  "You can avoid optional AI, image description, and server speech by leaving those controls off. You can clear browser-stored preferences, custom communication cards, and voice-ledger entries through your browser's site-data controls. Because the app does not keep documents, there is no stored document to delete after a request finishes.":
+    "AI, ছবির বর্ণনা ও সার্ভার স্পিচ বন্ধ রেখে আপনি ঐচ্ছিক সুবিধাগুলো এড়াতে পারেন। ব্রাউজারের সাইট-ডেটা নিয়ন্ত্রণে পছন্দসমূহ, নিজের তৈরি যোগাযোগ কার্ড ও ভয়েস খাতার এন্ট্রি মুছে ফেলতে পারেন। অ্যাপ নথি সংরক্ষণ না করায় অনুরোধ শেষ হলে মুছে ফেলার মতো কোনো সংরক্ষিত নথি থাকে না।",
 };
 
 export function translateUi(language: UiLanguage, text: string): string {
@@ -508,6 +836,9 @@ export type UiMessages = {
   brandTagline: string;
   nav: {
     reader: string;
+    voice: string;
+    captions: string;
+    signs: string;
     communication: string;
     preferences: string;
     privacy: string;
@@ -524,11 +855,15 @@ export type UiMessages = {
     eyebrow: string;
     title: string;
     lede: string;
+    logoAlt: string;
     statusTitle: string;
     statusBody: string;
     ctaPrimary: string;
     ctaCommunication: string;
     ctaSettings: string;
+    ctaVoice: string;
+    ctaCaptions: string;
+    ctaSigns: string;
     workflowTitle: string;
     workflowSteps: Array<{ step: string; title: string; detail: string }>;
     formatsTitle: string;
@@ -543,6 +878,9 @@ export const UI_MESSAGES: Record<UiLanguage, UiMessages> = {
     brandTagline: "One world. Different ways to access it.",
     nav: {
       reader: "Reader",
+      voice: "Voice ledger",
+      captions: "Captions",
+      signs: "Sign lookup",
       communication: "Communication",
       preferences: "Preferences",
       privacy: "Privacy",
@@ -558,13 +896,18 @@ export const UI_MESSAGES: Record<UiLanguage, UiMessages> = {
     home: {
       eyebrow: "Accessibility, shaped around you",
       title: "One world. Different ways to access it.",
+      logoAlt:
+        "Shobai logo: an open book with a sound wave, three people, and the words Shobai and সবাই.",
       lede: "Shobai (সবাই) turns supported text, PDFs, images, and recorded speech into alternative presentations chosen by you—while keeping the original source visible and never hiding limits.",
-      statusTitle: "Extraction, source-first views, and local cards are ready",
+      statusTitle: "Source-first reader, voice ledger, near-live captions, and local cards are ready",
       statusBody:
-        "Paste text, upload a text-layer or scanned PDF (up to 10 OCR'd pages), or upload a PNG/JPEG image. Inspect Source, Reading, Cards, and Audio-first views, or use local Communication cards. AI adaptation and server speech are optional and off unless this deployment configures them. This build does not accept audio or video and does not provide speech-to-text, captions, or sign-language translation. AI image descriptions are not implemented.",
+        "Paste text, upload a text-layer or scanned PDF (up to 10 OCR'd pages), use a PNG/JPEG image, or record speech. Inspect Source, Reading, Cards, and Audio-first views; describe an uploaded image with AI when a vision model is configured; keep a local voice ledger; try near-live browser captions; or open the pictogram lookup. AI adaptation, image description, server speech, and server transcription are optional and off unless this deployment configures them. Captions and pictograms are not sign-language translation.",
       ctaPrimary: "Extract source text",
       ctaCommunication: "Open communication cards",
       ctaSettings: "Choose preferences",
+      ctaVoice: "Open voice ledger",
+      ctaCaptions: "Try near-live captions",
+      ctaSigns: "Open pictogram lookup",
       workflowTitle: "How Shobai works",
       workflowSteps: [
         {
@@ -601,7 +944,7 @@ export const UI_MESSAGES: Record<UiLanguage, UiMessages> = {
         },
         {
           title: "Show what is missing",
-          body: "AI image descriptions are not implemented. Server speech is optional and has not been validated with a live Bangla voice here. Browser speech depends on installed device voices. This build also does not accept audio or video, or provide speech-to-text, captions, or sign-language translation.",
+          body: "AI image descriptions, server speech, Bangla voice input, and near-live captions depend on configuration and the browser; each surface says when it is unavailable. The pictogram board is not Bangla Sign Language, and nothing here claims WCAG conformance or sign-language translation.",
           decorative: true,
         },
       ],
@@ -612,6 +955,9 @@ export const UI_MESSAGES: Record<UiLanguage, UiMessages> = {
     brandTagline: "একই পৃথিবী। প্রবেশের ভিন্ন ভিন্ন পথ।",
     nav: {
       reader: "রিডার",
+      voice: "ভয়েস খাতা",
+      captions: "ক্যাপশন",
+      signs: "সাইন লুকআপ",
       communication: "যোগাযোগ কার্ড",
       preferences: "পছন্দসমূহ",
       privacy: "গোপনীয়তা",
@@ -627,13 +973,18 @@ export const UI_MESSAGES: Record<UiLanguage, UiMessages> = {
     home: {
       eyebrow: "আপনার প্রয়োজন অনুযায়ী প্রবেশযোগ্যতা",
       title: "একই পৃথিবী। প্রবেশের ভিন্ন ভিন্ন পথ।",
+      logoAlt:
+        "শোবাই লোগো: শব্দতরঙ্গসহ একটি খোলা বই, তিনজন মানুষ এবং Shobai ও সবাই লেখা।",
       lede: "সবাই (Shobai) লেখা, পিডিএফ, ছবি ও রেকর্ড করা কথাকে আপনার পছন্দের উপস্থাপনায় রূপান্তর করে—মূল উৎস স্পষ্টভাবে আলাদা রেখে এবং সীমাবদ্ধতা না লুকিয়ে।",
-      statusTitle: "টেক্সট এক্সট্র্যাকশন, উৎস-প্রথম ভিউ এবং লোকাল কার্ড প্রস্তুত",
+      statusTitle: "উৎস-প্রথম রিডার, ভয়েস খাতা, প্রায়-লাইভ ক্যাপশন ও লোকাল কার্ড প্রস্তুত",
       statusBody:
-        "বাংলা বা ইংরেজি লেখা পেস্ট করুন, পিডিএফ (স্ক্যান করা সর্বোচ্চ ১০ পাতার ওসিআরসহ) বা PNG/JPEG ছবি আপলোড করুন। Source, Reading, Cards ও Audio-first ভিউ ব্যবহার করুন অথবা লোকাল যোগাযোগ কার্ড খুলুন। AI রূপান্তর ও সার্ভার স্পিচ ঐচ্ছিক এবং এই ডিপ্লয়মেন্ট কনফিগার না করলে বন্ধ থাকে। এই বিল্ড অডিও বা ভিডিও নেয় না এবং স্পিচ-টু-টেক্সট, ক্যাপশন বা সাইন-ল্যাঙ্গুয়েজ অনুবাদ দেয় না। AI ছবির বর্ণনা এখনো যুক্ত হয়নি।",
+        "বাংলা বা ইংরেজি লেখা পেস্ট করুন, পিডিএফ (স্ক্যান করা সর্বোচ্চ ১০ পাতার ওসিআরসহ) বা PNG/JPEG ছবি আপলোড করুন, অথবা কথা রেকর্ড করুন। Source, Reading, Cards ও Audio-first ভিউ দেখুন; ভিশন মডেল কনফিগার থাকলে ছবির AI বর্ণনা নিন; এই ব্রাউজারেই ভয়েস খাতা রাখুন; প্রায়-লাইভ ক্যাপশন চেষ্টা করুন; অথবা পিক্টোগ্রাম লুকআপ খুলুন। AI রূপান্তর, ছবির বর্ণনা, সার্ভার স্পিচ ও সার্ভার ট্রান্সক্রিপশন ঐচ্ছিক এবং কনফিগার না করলে বন্ধ থাকে। ক্যাপশন ও পিক্টোগ্রাম সাইন-ল্যাঙ্গুয়েজ অনুবাদ নয়।",
       ctaPrimary: "উৎস টেক্সট বের করুন",
       ctaCommunication: "যোগাযোগ কার্ড খুলুন",
       ctaSettings: "পছন্দ নির্ধারণ করুন",
+      ctaVoice: "ভয়েস খাতা খুলুন",
+      ctaCaptions: "প্রায়-লাইভ ক্যাপশন দেখুন",
+      ctaSigns: "পিক্টোগ্রাম লুকআপ খুলুন",
       workflowTitle: "সবাই যেভাবে কাজ করে",
       workflowSteps: [
         {
@@ -670,7 +1021,7 @@ export const UI_MESSAGES: Record<UiLanguage, UiMessages> = {
         },
         {
           title: "যা নেই তা পরিষ্কার রাখুন",
-          body: "AI ছবির বর্ণনা এখনো তৈরি হয়নি। সার্ভার স্পিচ ঐচ্ছিক এবং লাইভ বাংলা কণ্ঠ এখানে পরীক্ষিত নয়। ব্রাউজার স্পিচ ডিভাইসের ভয়েসের ওপর নির্ভরশীল। এই বিল্ড অডিও/ভিডিও নেয় না এবং স্পিচ-টু-টেক্সট, ক্যাপশন বা সাইন-ল্যাঙ্গুয়েজ অনুবাদও দেয় না।",
+          body: "AI ছবির বর্ণনা, সার্ভার স্পিচ, বাংলা ভয়েস ইনপুট ও প্রায়-লাইভ ক্যাপশন কনফিগারেশন ও ব্রাউজারের ওপর নির্ভরশীল; কোনো সুবিধা না থাকলে সেটি স্পষ্টভাবে জানানো হয়। পিক্টোগ্রাম বোর্ড বাংলা সাইন ল্যাঙ্গুয়েজ নয়, এবং এখানে WCAG সম্মতি বা সাইন-ল্যাঙ্গুয়েজ অনুবাদের দাবি করা হয় না।",
           decorative: true,
         },
       ],

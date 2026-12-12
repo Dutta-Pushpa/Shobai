@@ -51,6 +51,9 @@ async function decodeAudioToMono(
   try {
     const arrayBuffer = await blob.arrayBuffer();
     const buffer = await context.decodeAudioData(arrayBuffer);
+    if (buffer.duration > STT_LIMITS.maxDurationSeconds) {
+      throw new AppError("TRANSCRIPTION_TOO_LARGE");
+    }
 
     const length = buffer.length;
     const mono = new Float32Array(length);
@@ -112,14 +115,21 @@ export function getBrowserWhisperProvider(): TranscriptionProvider {
 
       return new Promise<TranscriptionResult>((resolve, reject) => {
         let settled = false;
+        let timeoutId: ReturnType<typeof setTimeout> | null = null;
         const cleanup = () => {
           if (settled) return;
           settled = true;
+          if (timeoutId !== null) clearTimeout(timeoutId);
           worker.onmessage = null;
           worker.onerror = null;
           worker.onmessageerror = null;
           worker.terminate();
         };
+
+        timeoutId = setTimeout(() => {
+          cleanup();
+          reject(new AppError("TRANSCRIPTION_TIMEOUT"));
+        }, STT_LIMITS.timeoutMs);
 
         worker.onmessage = (event: MessageEvent<WorkerResult | WorkerError>) => {
           const payload = event.data;

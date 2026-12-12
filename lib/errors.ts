@@ -24,6 +24,10 @@ export type ErrorCode =
   | "TRANSCRIPTION_FAILED"
   | "TRANSCRIPTION_TIMEOUT"
   | "TRANSCRIPTION_PROVIDER_ERROR"
+  | "VISION_TOO_LARGE"
+  | "VISION_NOT_CONFIGURED"
+  | "VISION_TIMEOUT"
+  | "VISION_FAILED"
   | "INTERNAL";
 
 type ErrorDefinition = {
@@ -163,6 +167,28 @@ const DEFINITIONS: Record<ErrorCode, ErrorDefinition> = {
     message: "The transcription provider returned an error.",
     nextStep:
       "Try again later, use browser fallback transcription, or paste the text instead.",
+  },
+  VISION_TOO_LARGE: {
+    status: 413,
+    message: "The image is larger than the 8 MB limit for AI description.",
+    nextStep: "Resize the image, or use text extraction without AI description.",
+  },
+  VISION_NOT_CONFIGURED: {
+    status: 503,
+    message: "AI image description is not configured on this deployment.",
+    nextStep:
+      "The extracted text is still available. Ask the operator to configure a vision model.",
+  },
+  VISION_TIMEOUT: {
+    status: 504,
+    message: "AI image description took too long and was stopped.",
+    nextStep: "Try a smaller image, or continue with the extracted text.",
+  },
+  VISION_FAILED: {
+    status: 502,
+    message: "AI image description could not be completed.",
+    nextStep:
+      "The extracted text is still available. Try again, or describe the image yourself.",
   },
   INTERNAL: {
     status: 500,

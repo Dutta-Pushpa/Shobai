@@ -36,6 +36,7 @@ import {
   transcriptToVtt,
 } from "@/lib/export";
 import type { TranscriptionCapability, TranscriptionResult } from "@/types/speech";
+import type { VisionCapability, VisionDescription } from "@/types/vision";
 
 type Status = "idle" | "loading" | "success" | "error";
 type InputMode = "text" | "file" | "audio";
@@ -69,6 +70,18 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** Flattens the structured vision output into IR image-description text. */
+function visionDescriptionText(description: VisionDescription): string {
+  const parts = [description.summary, ...description.details];
+  for (const equation of description.equations) {
+    parts.push(`${equation.expression}: ${equation.spoken}`);
+  }
+  if (description.labels.length > 0) {
+    parts.push(description.labels.join(", "));
+  }
+  return parts.filter(Boolean).join(" ");
+}
+
 export function ReaderClient() {
   const { preferences, hydrated, t } = usePreferences();
   const [inputMode, setInputMode] = useState<InputMode>("text");
@@ -88,6 +101,8 @@ export function ReaderClient() {
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [transcriptionCapability, setTranscriptionCapability] =
     useState<TranscriptionCapability | null>(null);
+  const [transcriptionCapabilityReady, setTranscriptionCapabilityReady] =
+    useState(false);
   const [transcriptionResult, setTranscriptionResult] =
     useState<TranscriptionResult | null>(null);
   const [transcriptionError, setTranscriptionError] = useState<string | null>(
@@ -95,6 +110,13 @@ export function ReaderClient() {
   );
   const [transcriptionLoading, setTranscriptionLoading] = useState(false);
   const [groqConsentGiven, setGroqConsentGiven] = useState(false);
+  const [visionCapability, setVisionCapability] = useState<VisionCapability | null>(
+    null,
+  );
+  const [visionDescription, setVisionDescription] =
+    useState<VisionDescription | null>(null);
+  const [describingImage, setDescribingImage] = useState(false);
+  const [visionError, setVisionError] = useState<string | null>(null);
 
   const languageTouched = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -106,8 +128,20 @@ export function ReaderClient() {
   const [inputExpanded, setInputExpanded] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const requestRef = useRef<AbortController | null>(null);
+  const visionRequestRef = useRef<AbortController | null>(null);
   const cancelledRef = useRef(false);
+  const transcribeTokenRef = useRef(0);
+  const mountedRef = useRef(true);
   const busy = status === "loading" || transcriptionLoading;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestRef.current?.abort();
+      visionRequestRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!busy) return;
@@ -124,7 +158,9 @@ export function ReaderClient() {
 
   const cancelRequest = () => {
     cancelledRef.current = true;
+    transcribeTokenRef.current += 1;
     requestRef.current?.abort();
+    setTranscriptionLoading(false);
   };
 
   useEffect(() => {
@@ -183,10 +219,43 @@ export function ReaderClient() {
       .then((payload) => {
         if (!active) return;
         setTranscriptionCapability(payload.transcription);
+        setTranscriptionCapabilityReady(true);
       })
       .catch(() => {
         if (!active || controller.signal.aborted) return;
         setTranscriptionCapability(null);
+        setTranscriptionCapabilityReady(true);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    fetch("/api/describe-image", {
+      signal: controller.signal,
+      cache: "no-store",
+      headers: { accept: "application/json" },
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Vision status unavailable.");
+        return (await response.json()) as {
+          ok: true;
+          vision: VisionCapability;
+        };
+      })
+      .then((payload) => {
+        if (!active) return;
+        setVisionCapability(payload.vision ?? { configured: false });
+      })
+      .catch(() => {
+        if (!active || controller.signal.aborted) return;
+        setVisionCapability({ configured: false });
       });
 
     return () => {
@@ -235,6 +304,14 @@ export function ReaderClient() {
         return {
           title: t("Audio file is too large"),
           message: t("Choose an audio file under 25 MB and 10 minutes, or paste the text instead."),
+        };
+      }
+      if (!transcriptionCapabilityReady) {
+        return {
+          title: t("Checking transcription availability"),
+          message: t(
+            "Checking transcription availability. Please wait a moment.",
+          ),
         };
       }
       if (transcriptionCapability?.configured && !groqConsentGiven) {
@@ -307,6 +384,11 @@ export function ReaderClient() {
     setDocument(null);
     setTranscriptionResult(null);
     setTranscriptionError(null);
+    setVisionDescription(null);
+    setVisionError(null);
+    visionRequestRef.current?.abort();
+    visionRequestRef.current = null;
+    setDescribingImage(false);
 
     const validationError = validate();
     if (validationError) {
@@ -398,6 +480,7 @@ export function ReaderClient() {
 
   async function handleTranscribeAudio(): Promise<void> {
     if (!audioFile) return;
+    const token = ++transcribeTokenRef.current;
     setTranscriptionLoading(true);
     setTranscriptionError(null);
     setTranscriptionResult(null);
@@ -478,9 +561,11 @@ export function ReaderClient() {
         duration: 0,
         language,
       });
+      if (!mountedRef.current || transcribeTokenRef.current !== token) return;
       setTranscriptionResult(result);
       setEditedTranscript(result.text);
     } catch (error) {
+      if (!mountedRef.current || transcribeTokenRef.current !== token) return;
       setTranscriptionError(
         [
           serverMessage,
@@ -492,7 +577,9 @@ export function ReaderClient() {
           .join(" "),
       );
     } finally {
-      setTranscriptionLoading(false);
+      if (mountedRef.current && transcribeTokenRef.current === token) {
+        setTranscriptionLoading(false);
+      }
     }
   }
 
@@ -504,6 +591,106 @@ export function ReaderClient() {
     window.requestAnimationFrame(() =>
       window.document.getElementById("source-text")?.focus(),
     );
+  };
+
+  const handleDescribeImage = async () => {
+    if (!file || !document || document.source.kind !== "image") return;
+    const documentId = document.id;
+    const controller = new AbortController();
+    visionRequestRef.current?.abort();
+    visionRequestRef.current = controller;
+    setDescribingImage(true);
+    setVisionError(null);
+
+    const formData = new FormData();
+    formData.set("file", file);
+    formData.set("language", document.language === "bn" ? "bn" : "en");
+    if (document.title) formData.set("context", document.title);
+
+    try {
+      const response = await fetch("/api/describe-image", {
+        method: "POST",
+        signal: controller.signal,
+        body: formData,
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | {
+            ok: true;
+            description: VisionDescription;
+            model?: string;
+          }
+        | {
+            ok: false;
+            error?: { message?: string; nextStep?: string };
+          }
+        | null;
+
+      if (controller.signal.aborted) return;
+
+      if (!response.ok || !payload || payload.ok !== true) {
+        const serverError = payload && payload.ok === false ? payload.error : null;
+        setVisionError(
+          [serverError?.message, serverError?.nextStep]
+            .filter(Boolean)
+            .join(" ") || t("The image could not be described. The extracted text is still available."),
+        );
+        return;
+      }
+
+      const description = payload.description;
+      setVisionDescription(description);
+      setDocument((current) => {
+        if (!current || current.id !== documentId || current.sections.length === 0) {
+          return current;
+        }
+        const text = visionDescriptionText(description);
+        const note =
+          description.uncertainties.length > 0
+            ? `AI-generated description. Uncertain: ${description.uncertainties.join(" ")}`
+            : "AI-generated description. Check it against the image.";
+        return {
+          ...current,
+          sections: current.sections.map((section, index) =>
+            index === 0
+              ? {
+                  ...section,
+                  imageDescriptions: [
+                    ...section.imageDescriptions,
+                    {
+                      description: text,
+                      confidenceNote: note,
+                      sourceRef: "image:1",
+                    },
+                  ],
+                }
+              : section,
+          ),
+          report: {
+            ...current.report,
+            generatedOutputs: Array.from(
+              new Set([...current.report.generatedOutputs, "AI image description"]),
+            ),
+            warnings: Array.from(
+              new Set([
+                ...current.report.warnings,
+                "An AI-generated image description was added. It is not source text; check it against the image.",
+              ]),
+            ),
+          },
+        };
+      });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setVisionError(
+        t("The image description request could not reach the server. Try again."),
+      );
+      void error;
+    } finally {
+      if (visionRequestRef.current === controller) {
+        visionRequestRef.current = null;
+        setDescribingImage(false);
+      }
+    }
   };
 
   const handleReset = () => {
@@ -518,6 +705,11 @@ export function ReaderClient() {
     setTranscriptionLoading(false);
     setGroqConsentGiven(false);
     setEditedTranscript("");
+    setVisionDescription(null);
+    setVisionError(null);
+    setDescribingImage(false);
+    visionRequestRef.current?.abort();
+    visionRequestRef.current = null;
     if (audioInputRef.current) audioInputRef.current.value = "";
     setTitle("");
     setAdapt(false);
@@ -1104,7 +1296,17 @@ export function ReaderClient() {
       ) : null}
 
       {document && status === "success" ? (
-        <ExtractionResult document={document} onReset={handleReset} />
+        <ExtractionResult
+          document={document}
+          onReset={handleReset}
+          vision={{
+            capability: visionCapability,
+            description: visionDescription,
+            describing: describingImage,
+            error: visionError,
+            onDescribe: () => void handleDescribeImage(),
+          }}
+        />
       ) : null}
     </div>
   );

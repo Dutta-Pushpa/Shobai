@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePreferences } from "@/components/preferences-provider";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Toast, useToast } from "@/components/ui/toast";
@@ -306,41 +307,21 @@ export function SettingsForm() {
           </div>
         </fieldset>
 
-        <Disclosure className="later-features" summary={t("Coming later")}>
-        <fieldset className="form-group" aria-describedby="later-features-note">
-          <legend>{t("Available in later phases")}</legend>
-          <p className="field-hint" id="later-features-note">
+        <Disclosure className="later-features" summary={t("Related tools")}>
+        <fieldset className="form-group" aria-describedby="related-tools-note">
+          <legend>{t("Available on their own pages")}</legend>
+          <p className="field-hint" id="related-tools-note">
             {t(
-              "These controls are disabled because AI image descriptions and editable synchronized captions are not implemented. Audio transcription is available from the reader's Upload audio option. Server speech is optional; browser speech is available when the device has a matching voice.",
+              "AI image description is opt-in in the reader after a PNG/JPEG upload. Near-live captions and the voice ledger have their own pages. These are not preferences and have no toggle here.",
             )}
           </p>
-          <div className="stack">
-            <label className="choice choice-block choice-disabled">
-              <input type="checkbox" checked={false} readOnly disabled />
-              <span>
-                <strong>{t("Image descriptions")}</strong>{" "}
-                <span className="status-chip-muted">
-                  {t("Not implemented")}
-                </span>
-                <span className="choice-description">
-                  {t("Requires the AI description phase. Not available.")}
-                </span>
-              </span>
-            </label>
-            <label className="choice choice-block choice-disabled">
-              <input type="checkbox" checked={false} readOnly disabled />
-              <span>
-                <strong>{t("Captions")}</strong>{" "}
-                <span className="status-chip-muted">
-                  {t("Not implemented")}
-                </span>
-                <span className="choice-description">
-                  {t(
-                    "Editable captions and synchronized highlighting are not implemented. The transcript is available now.",
-                  )}
-                </span>
-              </span>
-            </label>
+          <div className="form-actions">
+            <Link className="button button-secondary" href="/reader">
+              {t("Open the reader")}
+            </Link>
+            <Link className="button button-secondary" href="/captions">
+              {t("Open captions")}
+            </Link>
           </div>
         </fieldset>
         </Disclosure>

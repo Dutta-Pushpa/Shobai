@@ -9,8 +9,8 @@ import { assertAllowedRequestOrigin } from "@/lib/security/origin";
 import { checkRateLimit, getClientKey } from "@/lib/security/rate-limit";
 import {
   contentLanguageWithUndSchema,
+  isContainerCompatibleWithMimeType,
   sniffAudioContainer,
-  transcribeRequestSchema,
   validateAudioFile,
   wavDurationSeconds,
 } from "@/lib/validation/transcribe";
@@ -48,8 +48,8 @@ export async function handleTranscribe(request: Request): Promise<Response> {
       });
     }
 
-    const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
-    const mediaType = contentType.split(";")[0].trim();
+    const rawContentType = request.headers.get("content-type") ?? "";
+    const mediaType = rawContentType.split(";")[0].trim().toLowerCase();
     if (mediaType !== "multipart/form-data") {
       throw new AppError("INVALID_REQUEST", {
         nextStep: "Send the audio file as multipart form data.",
@@ -65,9 +65,16 @@ export async function handleTranscribe(request: Request): Promise<Response> {
       STT_LIMITS.maxFileBytes + 1_000_000,
       "TRANSCRIPTION_TOO_LARGE",
     );
-    const form = await new Response(rawBytes.buffer as ArrayBuffer, {
-      headers: { "content-type": contentType },
-    }).formData();
+    let form: FormData;
+    try {
+      form = await new Response(rawBytes.buffer as ArrayBuffer, {
+        headers: { "content-type": rawContentType },
+      }).formData();
+    } catch {
+      throw new AppError("INVALID_REQUEST", {
+        nextStep: "Send the audio file as valid multipart form data.",
+      });
+    }
 
     const files = form.getAll("file");
     if (files.length !== 1) {
@@ -93,10 +100,17 @@ export async function handleTranscribe(request: Request): Promise<Response> {
     }
 
     const head = new Uint8Array(await file.slice(0, 64 * 1024).arrayBuffer());
-    if (!sniffAudioContainer(head)) {
+    const container = sniffAudioContainer(head);
+    if (!container) {
       throw new AppError("UNSUPPORTED_FILE_TYPE", {
         nextStep:
           "The file content is not a recognised audio format. Choose an MP3, WAV, M4A, OGG, WebM, FLAC, or AAC file.",
+      });
+    }
+    if (!isContainerCompatibleWithMimeType(container, file.type)) {
+      throw new AppError("FILE_TYPE_MISMATCH", {
+        nextStep:
+          "The audio file content does not match its declared type. Re-save or choose the original file.",
       });
     }
 
@@ -123,10 +137,6 @@ export async function handleTranscribe(request: Request): Promise<Response> {
     if (duration > STT_LIMITS.maxDurationSeconds) {
       throw new AppError("TRANSCRIPTION_TOO_LARGE");
     }
-
-    // Validate the parsed request shape (language + optional sectionId) even
-    // though the audio itself arrives as multipart form data.
-    transcribeRequestSchema.parse({ language });
 
     const provider = getConfiguredTranscriptionProvider();
     if (!provider) {

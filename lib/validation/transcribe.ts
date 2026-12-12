@@ -34,6 +34,43 @@ export function normalizeAudioMimeType(mimeType: string): string {
   return AUDIO_MIME_ALIASES[base] ?? base;
 }
 
+const CONTAINER_BY_MIME: Record<string, AudioContainer> = {
+  "audio/mpeg": "mp3",
+  "audio/wav": "wav",
+  "audio/m4a": "mp4",
+  "audio/mp4": "mp4",
+  "audio/ogg": "ogg",
+  "audio/webm": "webm",
+  "audio/flac": "flac",
+  "audio/aac": "aac",
+};
+
+const EXTENSION_BY_MIME: Record<string, string> = {
+  "audio/mpeg": "mp3",
+  "audio/wav": "wav",
+  "audio/m4a": "m4a",
+  "audio/mp4": "mp4",
+  "audio/ogg": "ogg",
+  "audio/webm": "webm",
+  "audio/flac": "flac",
+  "audio/aac": "aac",
+};
+
+/** Returns a safe filename extension matching the declared audio MIME type. */
+export function audioExtensionForMimeType(mimeType: string): string {
+  const normalized = normalizeAudioMimeType(mimeType);
+  return EXTENSION_BY_MIME[normalized] ?? "wav";
+}
+
+/** Verifies that the sniffed container matches the declared audio MIME type. */
+export function isContainerCompatibleWithMimeType(
+  container: AudioContainer,
+  mimeType: string,
+): boolean {
+  const expected = CONTAINER_BY_MIME[normalizeAudioMimeType(mimeType)];
+  return expected === container;
+}
+
 export function isSupportedAudioMimeType(mimeType: string): boolean {
   return STT_LIMITS.supportedAudioMimeTypes.includes(
     normalizeAudioMimeType(mimeType) as (typeof STT_LIMITS.supportedAudioMimeTypes)[number],
@@ -97,7 +134,7 @@ export function wavDurationSeconds(bytes: Uint8Array): number | null {
   while (offset + 8 <= bytes.length) {
     const id = ascii(bytes, offset, 4);
     const size = view.getUint32(offset + 4, true);
-    if (id === "fmt " && offset + 16 <= bytes.length) {
+    if (id === "fmt " && offset + 20 <= bytes.length) {
       byteRate = view.getUint32(offset + 16, true);
     } else if (id === "data") {
       return byteRate > 0 ? size / byteRate : null;

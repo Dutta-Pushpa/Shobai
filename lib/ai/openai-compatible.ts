@@ -13,12 +13,12 @@ import {
 
 
 
-function configuredValue(name: string): string | null {
+export function configuredValue(name: string): string | null {
   const value = process.env[name]?.trim();
   return value ? value : null;
 }
 
-function configuredHttpsUrl(name: string): string | null {
+export function configuredHttpsUrl(name: string): string | null {
   const value = configuredValue(name);
   if (!value) return null;
   try {
@@ -29,7 +29,7 @@ function configuredHttpsUrl(name: string): string | null {
   }
 }
 
-async function readResponseTextWithLimit(
+export async function readResponseTextWithLimit(
   response: Response,
   maxBytes: number,
 ): Promise<string> {
@@ -79,7 +79,7 @@ async function readResponseTextWithLimit(
   return new TextDecoder().decode(bytes);
 }
 
-function parseContent(content: unknown): unknown {
+export function parseProviderContent(content: unknown): unknown {
   if (typeof content === "object" && content !== null) return content;
   if (typeof content !== "string") {
     throw new Error("AI provider returned no text content.");
@@ -176,7 +176,7 @@ export function getConfiguredAiProvider(): AdaptationProvider | null {
           choices?: Array<{ message?: { content?: unknown } }>;
         };
         const content = payload.choices?.[0]?.message?.content;
-        return parseContent(content);
+        return parseProviderContent(content);
       } finally {
         clearTimeout(timer);
       }

@@ -179,8 +179,9 @@ export async function buildPdfDocument(input: {
   // PDF.js may transfer the buffer to a worker, which detaches the original.
   const byteSize = input.bytes.byteLength;
 
+  let pdf: Awaited<ReturnType<typeof getDocumentProxy>> | null = null;
   try {
-    const pdf = await getDocumentProxy(input.bytes);
+    pdf = await getDocumentProxy(input.bytes);
     pageCount = pdf.numPages;
 
     if (pageCount > INPUT_LIMITS.maxPdfPages) {
@@ -213,6 +214,8 @@ export async function buildPdfDocument(input: {
       throw new AppError("ENCRYPTED_PDF", { cause: error });
     }
     throw new AppError("CORRUPT_FILE", { cause: error });
+  } finally {
+    await pdf?.cleanup().catch(() => undefined);
   }
 
   const normalizedPages = pageTexts.map((page) => normalizeText(page ?? ""));

@@ -10,7 +10,7 @@ import {
 import { usePreferences } from "@/components/preferences-provider";
 import { useScreenWakeLock } from "@/lib/browser/use-wake-lock";
 import { LANGUAGE_LABELS, TTS_LIMITS } from "@/lib/config";
-import { splitSpeechText } from "@/lib/processing/speech";
+import { sectionSpeechText, splitSpeechText } from "@/lib/processing/speech";
 import type { ContentSection, ProcessedDocument } from "@/types/content";
 import type {
   SpeechCapability,
@@ -100,6 +100,16 @@ function Transcript({
             <div className="source-text" lang={language}>
               {section.originalText}
             </div>
+            {section.imageDescriptions.length > 0 ? (
+              <div className="source-derived-block">
+                <h5>{t("Image description (AI-generated)")}</h5>
+                <ul lang={language}>
+                  {section.imageDescriptions.map((item) => (
+                    <li key={item.description}>{item.description}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </article>
         ))}
       </div>
@@ -189,7 +199,7 @@ function BrowserAudioReader({
     setMessage("");
 
     const utterance = new SpeechSynthesisUtterance(
-      processed.sections[index].originalText,
+      sectionSpeechText(processed.sections[index], processed.language),
     );
     utterance.voice = voice;
     utterance.lang = voice.lang;
@@ -413,9 +423,12 @@ function ServerAudioReader({
   const chunksBySection = useMemo(
     () =>
       processed.sections.map((section) =>
-        splitSpeechText(section.originalText, TTS_LIMITS.maxChars),
+        splitSpeechText(
+          sectionSpeechText(section, processed.language),
+          TTS_LIMITS.maxChars,
+        ),
       ),
-    [processed.sections],
+    [processed.sections, processed.language],
   );
   const [playback, setPlayback] = useState<PlaybackState>("idle");
   useScreenWakeLock(playback === "playing");

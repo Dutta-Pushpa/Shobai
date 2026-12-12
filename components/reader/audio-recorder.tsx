@@ -64,14 +64,22 @@ export function AudioRecorder({
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     // Feature detection must run in the browser, after hydration.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!isRecordingSupported()) setState("unsupported");
     return () => {
+      mountedRef.current = false;
       if (timerRef.current) window.clearInterval(timerRef.current);
-      if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+      const recorder = recorderRef.current;
+      if (recorder) {
+        recorder.ondataavailable = null;
+        recorder.onstop = null;
+        if (recorder.state === "recording") recorder.stop();
+      }
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
   }, []);
@@ -90,6 +98,10 @@ export function AudioRecorder({
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
       });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
       const mimeType = pickMimeType();
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
@@ -101,6 +113,7 @@ export function AudioRecorder({
       };
       recorder.onstop = () => {
         releaseMicrophone();
+        if (!mountedRef.current) return;
         const type = (recorder.mimeType || mimeType || "audio/webm").split(";")[0];
         const blob = new Blob(chunksRef.current, { type });
         chunksRef.current = [];
@@ -130,6 +143,7 @@ export function AudioRecorder({
       }, 1000);
     } catch (caught) {
       releaseMicrophone();
+      if (!mountedRef.current) return;
       setState("idle");
       const name = caught instanceof DOMException ? caught.name : "";
       setError(

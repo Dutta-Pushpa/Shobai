@@ -29,9 +29,9 @@ export function PrivacyContent() {
       <div className="notice notice-success privacy-summary">
         <strong>{t("In short")}</strong>
         <ul>
-          <li>{t("No account. Documents and audio are processed in memory and not stored.")}</li>
-          <li>{t("Preferences and communication cards stay in your browser.")}</li>
-          <li>{t("AI, server speech, and server transcription only run if you turn them on.")}</li>
+          <li>{t("No account. Documents, images, and audio are processed in memory and not stored.")}</li>
+          <li>{t("Preferences, communication cards, and the voice ledger stay in your browser.")}</li>
+          <li>{t("AI, image description, server speech, and server transcription only run if you turn them on.")}</li>
           <li>{t("Microphone recordings stay in your browser until you choose to transcribe them. The microphone is released when you press Stop.")}</li>
         </ul>
       </div>
@@ -52,7 +52,7 @@ export function PrivacyContent() {
           <h2 id="privacy-collect">{t("What the app receives")}</h2>
           <p>
             {t(
-              "You choose the content: pasted text, a PDF, or a PNG/JPEG image. The server also receives ordinary request metadata needed to respond, such as a request ID, content type, size, and a client address or forwarded address for rate limiting.",
+              "You choose the content: pasted text, a PDF, a PNG/JPEG image, or recorded audio. The server also receives ordinary request metadata needed to respond, such as a request ID, content type, size, and a client address or forwarded address for rate limiting.",
             )}
           </p>
           <p>
@@ -79,10 +79,10 @@ export function PrivacyContent() {
             </li>
             <li>
               <strong>
-                {t("Preferences and communication cards stay in your browser.")}
+                {t("Preferences, communication cards, and the voice ledger stay in your browser.")}
               </strong>{" "}
               {t(
-                "They use local storage and are not sent to Shobai. Clearing site data removes them. Communication cards are user-created; Shobai does not save them on the server.",
+                "They use local storage and are not sent to Shobai. Clearing site data removes them. Communication cards are user-created, and voice-ledger entries are saved only after you confirm them; Shobai does not save either on the server.",
               )}
             </li>
             <li>
@@ -123,9 +123,21 @@ export function PrivacyContent() {
               )}
             </li>
             <li>
+              <strong>{t("AI image description.")}</strong>{" "}
+              {t(
+                "If you press Describe this image with AI and the server has a vision model configured, that one image is sent to the provider. The extracted text and other files are not sent. The provider may retain or process the image under its own terms. The app does not store the image or the description.",
+              )}
+            </li>
+            <li>
               <strong>{t("Audio transcription.")}</strong>{" "}
               {t(
                 "If you upload audio, tick the consent box, and Groq is configured, the audio file is sent to Groq for speech-to-text. Groq may process it under its own terms. Shobai does not store the audio or the transcript. Without Groq, English audio is transcribed on your device and is not uploaded; the speech model is downloaded once and cached by your browser.",
+              )}
+            </li>
+            <li>
+              <strong>{t("Live captions.")}</strong>{" "}
+              {t(
+                "Live captions use your browser's speech-recognition service. Depending on the browser, microphone audio may be sent to the browser vendor. Shobai does not receive or store that audio or the caption text.",
               )}
             </li>
             <li>
@@ -137,7 +149,7 @@ export function PrivacyContent() {
           </ul>
           <p>
             {t(
-              "The current public build may have no AI or server-speech provider configured. Check the reader status text before using those options.",
+              "The current public build may have no AI, vision, or server-speech provider configured. Check the status text in the reader, captions, or voice pages before using those options.",
             )}
           </p>
         </section>
@@ -146,7 +158,7 @@ export function PrivacyContent() {
           <h2 id="privacy-rights">{t("Your choices and deletion")}</h2>
           <p>
             {t(
-              "You can avoid optional AI and server speech by leaving those controls off. You can clear browser-stored preferences and custom communication cards through your browser's site-data controls. Because the app does not keep documents, there is no stored document to delete after a request finishes.",
+              "You can avoid optional AI, image description, and server speech by leaving those controls off. You can clear browser-stored preferences, custom communication cards, and voice-ledger entries through your browser's site-data controls. Because the app does not keep documents, there is no stored document to delete after a request finishes.",
             )}
           </p>
           <p>

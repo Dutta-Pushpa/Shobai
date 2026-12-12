@@ -3,7 +3,7 @@ import { AI_LIMITS, INPUT_LIMITS } from "@/lib/config";
 
 const adaptedSectionSchema = z.strictObject({
   id: z.string().min(1).max(120),
-  simpleText: z.string().min(1).max(INPUT_LIMITS.maxSectionChars).optional(),
+  simpleText: z.string().trim().min(1).max(INPUT_LIMITS.maxSectionChars).optional(),
   keyPoints: z
     .array(z.string().min(1).max(1_000))
     .max(AI_LIMITS.maxKeyPoints)
