@@ -38,6 +38,7 @@
 - [API reference](#api-reference)
 - [Browser support and permissions](#browser-support-and-permissions)
 - [Privacy and security](#privacy-and-security)
+- [BdSL media licensing and verification policy](#bdsl-media-licensing-and-verification-policy)
 - [Testing and quality](#testing-and-quality)
 - [Project structure](#project-structure)
 - [Deployment](#deployment)
@@ -99,7 +100,7 @@ All screenshots are taken from the running app with the bundled sample documents
 - **AI image description (opt-in):** for a PNG/JPEG upload, the reader can send the image to a configured vision model and show a structured summary, layout notes, spoken equations, visible labels and uncertainty notes. The description is labelled AI-generated, added to the document IR, and never replaces the extracted source text.
 - **Voice ledger:** say a sale or purchase in Bangla or English, check the parsed intent, item, quantity, unit and amount, then save it to a ledger in this browser. Parsing is deterministic, missing fields are listed, and a spoken read-back confirms the save. It is a notebook, not accounting software.
 - **Near-live captions:** the browser's Web Speech API shows large, near-live Bangla or English text where supported. A recorded transcription fallback uses Groq (with consent) or on-device English Whisper. Captions are labelled near-live, not certified real-time.
-- **Sign and pictogram lookup:** 18 curated pictogram phrases with Bangla and English labels, search, category filters and read-aloud. This is a visual phrase lookup, explicitly **not** Bangla Sign Language and **not** a sign-language translator; reviewed sign clips are not bundled.
+- **Sign and pictogram lookup:** 18 curated pictogram phrases with Bangla and English labels, search, category filters and read-aloud. Each card can show a privacy-enhanced `youtube-nocookie.com` reference embed (no autoplay, explicit start/end timestamps, loaded only when online) and links out to the Ishaara.ai BdSL dictionary. A local `<video>` player with WebVTT captions is wired behind a strict four-field review gate, so a licensed offline clip can replace the embed without UI changes. This is a visual phrase lookup, explicitly **not** Bangla Sign Language and **not** a sign-language translator; no Deaf-reviewed local clip is referenced in this build, and offline or blocked media falls back to the pictogram.
 
 ### Comfort and accessibility
 
@@ -126,12 +127,13 @@ Features were ranked by user value against cost and how well they fit the privac
 | High | AI image description for uploaded diagrams and equations (opt-in, vision model) | **Shipped** (requires `AI_VISION_MODEL`) |
 | High | Deterministic voice ledger with confirm-before-save and read-back | **Shipped** |
 | High | Near-live browser captions with recorded transcription fallback | **Shipped** (browser support varies) |
-| Medium | Searchable pictogram phrase lookup, explicitly not sign language | **Shipped** |
+| Medium | Searchable pictogram phrase lookup with privacy-enhanced YouTube reference embeds | **Shipped** |
+| High | Local `<video>` player with strict licence/reviewer/gloss gating and offline fallback | **Shipped** (no reviewed clips yet) |
 | Medium | Show AI sections as they finish, instead of all at the end | Planned |
 | Medium | Text-to-speech number and unit expansion for Bangla ("৪২ মিগ্রা" → "বিয়াল্লিশ মিলিগ্রাম") | Planned |
 | Medium | Image clean-up before OCR (greyscale, contrast, straightening) | Planned |
 | Low | Offline mode with a service worker | Deferred: extraction needs the server, and caching documents conflicts with the no-storage rule |
-| Low | Reviewed BdSL sign clips and a Deaf-led review workflow | Deferred: needs licensing and a qualified reviewer; no sign clips are bundled |
+| Low | Reviewed BdSL sign clips and a Deaf-led review workflow | Deferred: needs licensing and a qualified reviewer; no reviewed clips are bundled |
 | Low | Full-sentence sign-language recognition or translation | Out of scope: technically fragile and ethically risky; not claimed anywhere |
 
 ## Technology stack
@@ -144,6 +146,7 @@ Features were ranked by user value against cost and how well they fit the privac
 | OCR | **tesseract.js** with bundled `eng` and `ben` data | Bangla and English OCR without a cloud service |
 | On-device speech-to-text | **@huggingface/transformers** (Whisper in a Web Worker) | Experimental English fallback that never leaves the device |
 | Optional providers | OpenAI-compatible chat API · Azure Speech · Groq Whisper | AI adaptation, server speech, server transcription |
+| BdSL reference media | `youtube-nocookie.com` embeds + HTML `<video>` + WebVTT | Privacy-enhanced online references and an offline-ready player without bundling unlicensed clips |
 | Rate limiting | In-memory, or Upstash Redis REST | Per-client limits across instances |
 | Styling | Plain CSS with design tokens | No UI framework; light, dark and high-contrast themes; motion that respects reduced-motion settings |
 | Quality | **Vitest**, **ESLint**, **tsc**, **playwright-core**, **axe-core** | Unit and integration tests, headless browser checks, WCAG checks |
@@ -191,10 +194,12 @@ flowchart TB
     VisionModel["OpenAI-compatible vision model"]
     Azure["Azure Speech"]
     Groq["Groq Whisper"]
+    YouTube["YouTube nocookie<br/>(BdSL reference embeds)"]
     Store["Webhook / Upstash<br/>(feedback, rate limits)"]
   end
 
   Browser -- "HTTPS JSON / multipart" --> Edge --> Server
+  Browser -. "reference embeds on /signs, never autoplay" .-> YouTube
   Adapt -. "extracted text only, after opt-in" .-> LLM
   Vision -. "one image, after an explicit action" .-> VisionModel
   Speech -. "one section, after Play" .-> Azure
@@ -252,7 +257,7 @@ To check the install, open `http://localhost:3000/api/health`. It should report 
 3. **Take it with you.** Copy, Share, download (Markdown or text), or print. Transcripts can be downloaded as TXT, SRT or VTT.
 4. **Voice ledger (`/voice`).** Say or type a sale or purchase, check the parsed fields, save it, and hear the confirmation. Entries stay in this browser.
 5. **Captions (`/captions`).** Start near-live browser captions, or record a phrase and transcribe it when live recognition is unavailable.
-6. **Sign lookup (`/signs`).** Search a pictogram phrase or read it aloud. This is not a sign-language translator.
+6. **Sign lookup (`/signs`).** Search a pictogram phrase, read it aloud, play its privacy-enhanced YouTube reference clip when online, or open the phrase in the Ishaara.ai dictionary. Offline, blocked, or failed media falls back to the pictogram. This is not a sign-language translator.
 7. **Preferences (`/settings`).** Choose the theme, text size, spacing, contrast, reduce motion, AI reading level and default view. Changes apply immediately and are saved on this device.
 8. **Communication (`/communication`).** Show a quick phrase full screen or read it aloud, and add your own cards.
 
@@ -304,6 +309,8 @@ Each browser feature is checked for support before use, and each has a working f
 | On-device transcription | Whisper in a Web Worker (WebAssembly) | English only. Bangla is told to use server transcription or paste text. |
 | Live captions | Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) | The page says the browser has no live recognition and offers recorded transcription. Bangla support depends on the browser; Chrome's `bn-BD` support varies. |
 | Voice ledger read-back | `speechSynthesis` | The entry is still saved; a message says no Bangla voice is installed. |
+| BdSL reference video | `youtube-nocookie.com` `<iframe>`, no autoplay | Offline, blocked, or failed embeds show the pictogram and keep the Ishaara.ai link. |
+| Reviewed offline BdSL clip | HTML `<video>` + WebVTT captions | A failed local clip falls back to the YouTube embed, then the pictogram. |
 | Motion | CSS animation | Off with `prefers-reduced-motion` or the **Reduce motion** preference. |
 
 **Permissions-Policy:** `camera=()`, `microphone=(self)`, `geolocation=()`, `payment=()`, `usb=()`.
@@ -313,6 +320,7 @@ Each browser feature is checked for support before use, and each has a working f
 **CSP:**
 - Scripts use a per-request nonce with `'strict-dynamic'`.
 - `connect-src` is limited to this site, plus the Whisper model hosts when on-device transcription is enabled.
+- `frame-src` is limited to this site and `https://www.youtube-nocookie.com` for the BdSL reference embeds.
 - `object-src 'none'` and `frame-ancestors 'none'` are set.
 
 ## Privacy and security
@@ -324,6 +332,7 @@ Each browser feature is checked for support before use, and each has a working f
 | Preferences, custom cards, and the voice ledger | Browser `localStorage` only |
 | AI adaptation input | Extracted section text only, and only after opt-in |
 | AI image description input | One uploaded image only, and only after the user presses **Describe this image with AI** |
+| BdSL reference embeds | Loaded directly from `youtube-nocookie.com` on `/signs`, only while the browser is online. No document text or audio is sent. The embed provider's terms and privacy policy apply; if the embed is blocked or the browser is offline, the card stays on the pictogram. |
 | Rate-limit keys | A SHA-256 hash of the client key, kept in memory or in Upstash with a 10-minute lifetime |
 
 **Main controls:**
@@ -341,7 +350,7 @@ The plain-language notice is at `/privacy`. Full detail is in [SECURITY_PRIVACY_
 ```bash
 npm run lint          # ESLint
 npm run typecheck     # next typegen + tsc --noEmit
-npm test              # Vitest: 44 files, 264 tests (live deployment checks skip when no server is running)
+npm test              # Vitest: 45 files, 280 tests (live deployment checks skip when no server is running)
 npm run build         # production build
 npm run check-secrets # credential scan
 ```
@@ -351,7 +360,8 @@ With a production server running (`npm run build && npm run start`):
 ```bash
 npm run test:api      # live endpoint, header, origin, and malformed-input checks
 npm run test:ui       # headless Chrome: keyboard, focus, 320 px reflow, 200% zoom,
-                      # forced colours, reduced motion, touch targets, and axe-core WCAG checks
+                      # forced colours, reduced motion, touch targets, axe-core WCAG,
+                      # and /signs media: no autoplay, safe external links, offline fallback
 npm run eval:live     # opt-in live AI/speech evaluation (39 Bangla/English cases with automatic scoring)
 ```
 
@@ -376,7 +386,7 @@ app/                    Routes (App Router)
   icon.png, apple-icon.png, layout.tsx, globals.css
 components/
   reader/               Results, views, AudioReader, AudioRecorder, first-run guide
-  voice/ captions/ signs/  Voice ledger, near-live captions, pictogram lookup
+  voice/ captions/ signs/  Voice ledger, near-live captions, sign cards and media player
   feedback/             Feedback panel, dialog launcher, survey prompt
   settings/ communication/ privacy/
   ui/                   Logo, icons, notice, disclosure, toast, theme toggle
@@ -387,13 +397,14 @@ lib/
   processing/           Text, PDF, OCR, language, readability, speech chunking
   stt/ tts/             Groq and on-device Whisper, Azure Speech
   voice/                Deterministic command parser and local ledger
-  signs/                Curated pictogram data (not BdSL media)
+  signs/                Pictogram data, strict BdSL media gates, youtube-nocookie URL builder
   security/             Origin checks, Basic auth, upload sniffing, rate limiting
   validation/           zod schemas
   i18n/ export/ feedback/ config.ts errors.ts
-public/                 manifest.json, icons/
+public/                 manifest.json, icons/, bdsl/ (unreferenced AI demo placeholders)
 scripts/                Smoke tests, live evaluation, icons, screenshots, fixtures
 tests/                  unit/, integration/, fixtures/
+docs/                   Screenshots and BdSL permission-request templates
 docs/screenshots/       README images captured from the running app
 proxy.ts                Per-request nonce CSP and optional Basic auth
 next.config.ts          Static security headers and Permissions-Policy
@@ -407,12 +418,44 @@ Shobai runs on any Node.js 20.9+ host, such as Vercel or a Node server behind a 
 npm ci && npm run build && npm run start
 ```
 
+One deployment serves both the frontend and the `/api/*` routes, because the browser calls them on the same origin. **Do not split the UI and API across two hosts** unless you also rewrite those calls and configure CORS/cookies.
+
+- **Render (recommended for OCR):** one **Web Service** with build `npm ci && npm run build`, start `npm run start`, health check `/api/health`. The service URL (for example `https://shobai.onrender.com`) is the live demo. Free instances spin down when idle, so the first request may be slow; OCR also needs enough memory.
+- **Vercel:** one project is enough, but add Upstash (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`) because serverless instances do not share in-memory rate limits. Confirm the OCR/canvas bundle fits the function size and duration limits.
 - Keep provider keys in the platform's secret store.
 - Configure Upstash for deployments with more than one instance.
 - Make the proxy strip spoofed `X-Forwarded-For` and `X-Real-IP` headers, and allow request bodies of about 26 MB for audio uploads.
 - Turn on `ENABLE_HSTS` only once the site is HTTPS-only.
 
 The full checklist is in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## BdSL media licensing and verification policy
+
+The `/signs` board ships with 18 curated pictogram phrases. Each card combines three layers:
+
+1. **Pictogram and text** — always available, including offline.
+2. **Privacy-enhanced YouTube reference embed** — an official `youtube-nocookie.com` `<iframe>` with explicit start/end timestamps and never `autoplay=1`. The current build points at public BRAC, Grameenphone and Ahnaf Onnin videos with 0–15 second preview windows and a `Placeholder — Unverified Timestamps` reviewer label. These windows are placeholders, **not** phrase-level sign verification.
+3. **External Ishaara.ai link** — `https://ishaara.ai/`, opened in a new tab with `rel="noopener noreferrer"`.
+
+**No Deaf-reviewed local BdSL clip is referenced in this build.** `public/bdsl/` contains 18 AI-generated demo `.mp4` and `.vtt` files for testing the local player; every `bdslVideoUrl` is still `null`, so no local clip renders. Treat those files as unreviewed UI fixtures, **not** sign language.
+
+- **Why existing datasets are excluded:**
+  - **UNDP Ishara (`ishara.sonket.org`):** Authoritative e-dictionary, but UNDP terms forbid redistribution or derivatives without written permission.
+  - **Ishaara.ai (BCC / ICT Division, EBLICT Project):** 4,050+ authentic BdSL signs, but strictly "All rights reserved"—Shobai links to it externally rather than downloading or bundling clips.
+  - **Research datasets (`BdSLW401`, `BdSL60`, `SignBD`, `Exile404/Final_Dataset`):** Restricted to research-only/unclear licences or consist of pose landmarks/static images rather than redistributable video clips.
+  - **`BdSL40`:** Adapted from Indian Sign Language (ISL), not authentic BdSL, and does not cover the 18 emergency phrases.
+  - **Wikimedia Commons:** Contains no Bangla/BdSL sign clips.
+- **No generative video AI:** Generative video models (Sora, Veo, Runway, Kling, etc.) must never be used for sign language because they hallucinate handshapes, palm orientation, movement paths, and facial grammar—creating dangerous inaccuracies for emergency phrases like *"I need a doctor"* and *"Emergency"*.
+- **Strict 4-field local-clip gate:** `hasVerifiedBdslMedia()` in `lib/signs/data.ts` blocks any `<video>` element from rendering unless **all four** metadata fields are non-empty:
+  1. `bdslVideoUrl` (e.g. `/bdsl/help.mp4`)
+  2. `bdslLicense` (written permission or compatible open licence)
+  3. `bdslReviewer` (fluent Deaf/BdSL signer verification)
+  4. `bdslTranscript` (sign gloss / visual description)
+- **YouTube embed gate:** `isVerifiedYoutubeEmbed()` requires a valid 11-character `youtubeVideoId`, integer timestamps with `0 <= youtubeStartSec < youtubeEndSec`, non-empty `bdslReviewer` and `bdslTranscript`, and an online browser. Downloading or bundling YouTube `.mp4` files violates YouTube's Terms of Service and is prohibited. A verified local `.mp4` always takes priority so offline communication works; otherwise the embed is shown, and offline or failed media falls back to the pictogram and the Ishaara.ai link.
+- **Current YouTube windows are placeholders:** the 18 entries share a small set of channel videos with 0–15 second windows and a placeholder reviewer label. A fluent BdSL reviewer must log the exact phrase offsets and replace that label before the embeds can be treated as verified. Cards label them as online YouTube streams, not reviewed clips.
+- **Permissible synthetic fallback (`IsharaKotha`):** If an avatar corpus is evaluated before human signer recordings are available, **IsharaKotha: Avatar-based Bangla Sign Language Corpus** (Shahjalal University of Science and Technology, April 2026, DOI `10.17632/6ykgx65ks5.2`) is licensed under **CC BY 4.0** and may be adapted with attribution **only if** a fluent BdSL signer verifies every emergency phrase before shipping.
+- **AI-generated demo fixtures:** the `.mp4`/`.vtt` files in `public/bdsl/` are unreferenced UI fixtures. If one is ever wired up for a demo, set `isAiGenerated: true`; the card then shows a high-visibility English/Bangla "AI can make mistakes" warning and links to `ishaara.ai`. Never ship them as reviewed BdSL.
+- **Replacing with Deaf-reviewed recordings:** drop a reviewed `.mp4` (plus optional poster image and `.vtt` captions) into `public/bdsl/<id>.mp4`, populate all four gating fields in `lib/signs/data.ts` with the real reviewer/licence/gloss, and set `isAiGenerated: false`. See [docs/bdsl-permission-request.md](docs/bdsl-permission-request.md) for the BCC/UNDP permission request templates.
 
 ## Known limitations
 
@@ -421,7 +464,8 @@ The full checklist is in [DEPLOYMENT.md](DEPLOYMENT.md).
 - **On-device transcription:** English only and experimental. Bangla needs Groq.
 - **Captions:** near-live at best, browser-dependent, and not certified real-time. Chrome's Bangla recognition is inconsistent; the page says so and offers recorded transcription.
 - **Voice ledger:** deterministic phrase parsing, not general natural-language understanding. Unusual word order or unseen number words may need correction in the confirm form.
-- **Sign lookup:** pictograms and phrases only. No BdSL clips are bundled, and nothing here is a sign-language translation.
+- **Sign lookup:** pictograms plus privacy-enhanced YouTube reference embeds whose timestamp windows are still placeholders. No Deaf-reviewed local BdSL clip is referenced, and nothing here is a sign-language translation.
+- **BdSL media depends on the network:** embeds require YouTube to be reachable; offline or blocked media falls back to the pictogram. The local player is ready but has no reviewed clip yet.
 - **Not supported:** video input, full-sentence sign-language recognition/translation, and reviewed BdSL media.
 - **Browser features vary:** browser voices, Web Speech recognition, Web Share and Wake Lock differ by browser and device. Every one has a fallback.
 - **Styles CSP:** `style-src` still allows `'unsafe-inline'` for compatibility with Next.js.
@@ -440,6 +484,7 @@ The full checklist is in [DEPLOYMENT.md](DEPLOYMENT.md).
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Runtime, environment and release checklist |
 | [PRD.md](PRD.md) / [PLAN.md](PLAN.md) | Requirements and progress |
 | [PROVIDER_REVIEW.md](PROVIDER_REVIEW.md) / [PROVIDER_EVALUATION.md](PROVIDER_EVALUATION.md) | Provider options and the evaluation protocol |
+| [docs/bdsl-permission-request.md](docs/bdsl-permission-request.md) | Email templates for BCC/UNDP BdSL media permission |
 | [AGENT.md](AGENT.md) / [SKILL.md](SKILL.md) | Contributor and coding-agent rules |
 
 ## Contributing
