@@ -922,6 +922,63 @@ input[type="radio"] {
   margin-top: auto;
 }
 
+.sign-media {
+  margin: 0;
+  width: 100%;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.sign-media video {
+  width: 100%;
+  max-height: 180px;
+  border-radius: 0.5rem;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+}
+
+.sign-youtube-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-surface-alt);
+}
+
+.sign-media-caption {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.sign-media-transcript {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.sign-ai-warning {
+  margin: 0;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--color-warning);
+  border-radius: 0.45rem;
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.sign-external-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .section-list {
   display: grid;
   gap: 1rem;

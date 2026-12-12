@@ -512,16 +512,24 @@ export const BN_STRINGS: Record<string, string> = {
     "টাকায় পরিমাণ",
   "Audio is sent to Groq for transcription and is not stored by Shobai. Groq's terms apply. On-device English transcription needs no consent.":
     "ট্রান্সক্রিপশনের জন্য অডিও Groq-এ পাঠানো হয় এবং Shobai এটি সংরক্ষণ করে না। Groq-এর শর্ত প্রযোজ্য। ডিভাইসেই ইংরেজি ট্রান্সক্রিপশনে সম্মতির প্রয়োজন নেই।",
+  "AI-Generated Demo · AI can make mistakes — verify sign on Ishaara.ai":
+    "AI দ্বারা তৈরি ডেমো · AI ভুল করতে পারে — Ishaara.ai-এ আসল ইশারা যাচাই করুন",
   "Audio is sent to Groq for transcription and is not stored by Shobai. Groq's terms apply. Without consent, type the command instead.":
     "ট্রান্সক্রিপশনের জন্য অডিও Groq-এ পাঠানো হয় এবং Shobai এটি সংরক্ষণ করে না। Groq-এর শর্ত প্রযোজ্য। সম্মতি না দিলে কমান্ডটি টাইপ করুন।",
+  "Bangla Sign Language video for {phrase}":
+    "{phrase}-এর বাংলা ইশারা ভাষার ভিডিও",
   "Bangla transcription needs a configured Groq key. Live captions may work in Chrome if bn-BD is supported.":
     "বাংলা ট্রান্সক্রিপশনের জন্য Groq কী কনফিগার করা থাকতে হবে। Chrome-এ bn-BD সমর্থিত হলে লাইভ ক্যাপশন কাজ করতে পারে।",
   "Bangla voice input needs a configured Groq key in this build. Type the command below instead.":
     "এই বিল্ডে বাংলা ভয়েস ইনপুটের জন্য Groq কী কনফিগার করা থাকতে হবে। এর বদলে নিচে কমান্ডটি টাইপ করুন।",
   "BdSL clip not included in this build.":
     "এই বিল্ডে BdSL ক্লিপ অন্তর্ভুক্ত নেই।",
+  "BdSL clip pending review; showing pictogram.":
+    "BdSL ক্লিপ পর্যালোচনার অপেক্ষায়; পিক্টোগ্রাম দেখানো হচ্ছে।",
   "BdSL clip reviewed.":
     "BdSL ক্লিপ পর্যালোচনা করা হয়েছে।",
+  "BdSL video could not load. Showing pictogram instead.":
+    "BdSL ভিডিও লোড করা যায়নি। এর বদলে পিক্টোগ্রাম দেখানো হচ্ছে।",
   "Browser storage is unavailable, so this entry is only in the current tab.":
     "ব্রাউজার স্টোরেজ পাওয়া যাচ্ছে না, তাই এই এন্ট্রি শুধু বর্তমান ট্যাবে আছে।",
   "Caption transcript copied.":
@@ -574,8 +582,22 @@ export const BN_STRINGS: Record<string, string> = {
     "{count} অক্ষরের মধ্যে কার্ডের লেখা দিন।",
   "Finished reading the card.":
     "কার্ড পড়া শেষ হয়েছে।",
+  "Ishaara.ai dictionary (external)":
+    "Ishaara.ai অভিধান (বাইরের সাইট)",
+  "Look up {phrase} on Ishaara.ai (external site)":
+    "Ishaara.ai-তে {phrase} দেখুন (বাইরের সাইট)",
+  "Offline — showing pictogram.":
+    "অফলাইন — পিক্টোগ্রাম দেখানো হচ্ছে।",
   "Reading card aloud: {text}":
     "কার্ড পড়ে শোনানো হচ্ছে: {text}",
+  "Reviewed by {reviewer} · Licence: {license}":
+    "পর্যালোচক: {reviewer} · লাইসেন্স: {license}",
+  "Reviewed by {reviewer} · Source: YouTube ({channel}) · Online stream":
+    "পর্যালোচক: {reviewer} · উৎস: YouTube ({channel}) · অনলাইন স্ট্রিম",
+  "Sign captions":
+    "ইশারার ক্যাপশন",
+  "Sign description: {text}":
+    "ইশারার বিবরণ: {text}",
   "Speech playback failed. The card text is still available.":
     "স্পিচ প্লেব্যাক ব্যর্থ হয়েছে। কার্ডের লেখা এখনো দেখা যাচ্ছে।",
   "You can save up to {count} custom cards in this browser.":

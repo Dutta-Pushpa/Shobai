@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePreferences } from "@/components/preferences-provider";
 import {
+  buildYoutubeEmbedUrl,
   filterSigns,
+  hasVerifiedBdslMedia,
+  isVerifiedYoutubeEmbed,
   SIGN_CATEGORIES,
   SIGN_ENTRIES,
   type SignCategory,
@@ -18,7 +21,166 @@ function getSpeechSupport(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
 }
 
-export function SignBoard() {
+function subscribeToOnlineStatus(onStoreChange: () => void) {
+  if (typeof window === "undefined") return () => undefined;
+  window.addEventListener("online", onStoreChange);
+  window.addEventListener("offline", onStoreChange);
+  return () => {
+    window.removeEventListener("online", onStoreChange);
+    window.removeEventListener("offline", onStoreChange);
+  };
+}
+
+function getOnlineStatus(): boolean {
+  if (typeof navigator !== "undefined" && typeof navigator.onLine === "boolean") {
+    return navigator.onLine;
+  }
+  return true;
+}
+
+export function SignCard({
+  entry,
+  language,
+  supported,
+  speakingId,
+  onSpeak,
+}: {
+  entry: SignEntry;
+  language: "bn" | "en";
+  supported: boolean | null;
+  speakingId: string | null;
+  onSpeak: (entry: SignEntry) => void;
+}) {
+  const { t } = usePreferences();
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [iframeFailed, setIframeFailed] = useState(false);
+  const isOnline = useSyncExternalStore<boolean>(
+    subscribeToOnlineStatus,
+    getOnlineStatus,
+    getOnlineStatus,
+  );
+  const hasLocalVideo = hasVerifiedBdslMedia(entry);
+  const hasYoutube = isVerifiedYoutubeEmbed(entry);
+  const showLocalVideo = hasLocalVideo && !videoFailed;
+  const showYoutube = !showLocalVideo && hasYoutube && isOnline && !iframeFailed;
+  const phraseLabel = language === "bn" ? entry.bn : entry.en;
+
+  return (
+    <li className="sign-card">
+      {showLocalVideo ? (
+        <figure className="sign-media">
+          <video
+            controls
+            preload="metadata"
+            playsInline
+            poster={entry.bdslPosterUrl ?? undefined}
+            aria-label={t("Bangla Sign Language video for {phrase}", {
+              phrase: phraseLabel,
+            })}
+            onError={() => setVideoFailed(true)}
+          >
+            <source
+              src={entry.bdslVideoUrl}
+              type="video/mp4"
+              onError={() => setVideoFailed(true)}
+            />
+            {entry.bdslCaptionsVttUrl ? (
+              <track
+                kind="captions"
+                src={entry.bdslCaptionsVttUrl}
+                srcLang={language}
+                label={t("Sign captions")}
+                default
+              />
+            ) : null}
+          </video>
+          <figcaption className="sign-media-caption">
+            {entry.isAiGenerated ? (
+              <p className="sign-ai-warning" role="note">
+                {t("AI-Generated Demo · AI can make mistakes — verify sign on Ishaara.ai")}
+              </p>
+            ) : null}
+            <span className="sign-media-transcript">
+              {t("Sign description: {text}", { text: entry.bdslTranscript })}
+            </span>
+            <span className="sign-media-meta">
+              {t("Reviewed by {reviewer} · Licence: {license}", {
+                reviewer: entry.bdslReviewer,
+                license: entry.bdslLicense,
+              })}
+            </span>
+          </figcaption>
+        </figure>
+      ) : showYoutube ? (
+        <figure className="sign-media">
+          <iframe
+            className="sign-youtube-frame"
+            src={buildYoutubeEmbedUrl(entry)}
+            title={t("Bangla Sign Language video for {phrase}", {
+              phrase: phraseLabel,
+            })}
+            loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="encrypted-media; picture-in-picture"
+            allowFullScreen
+            onError={() => setIframeFailed(true)}
+          />
+          <figcaption className="sign-media-caption">
+            <span className="sign-media-transcript">
+              {t("Sign description: {text}", { text: entry.bdslTranscript })}
+            </span>
+            <span className="sign-media-meta">
+              {t("Reviewed by {reviewer} · Source: YouTube ({channel}) · Online stream", {
+                reviewer: entry.bdslReviewer,
+                channel: entry.youtubeChannelName ?? "YouTube",
+              })}
+            </span>
+          </figcaption>
+        </figure>
+      ) : (
+        <>
+          <span className="sign-pictogram" aria-hidden="true">
+            {entry.pictogram}
+          </span>
+          <p className="field-hint">
+            {hasYoutube && !isOnline
+              ? t("Offline — showing pictogram.")
+              : videoFailed || iframeFailed
+                ? t("BdSL video could not load. Showing pictogram instead.")
+                : t("BdSL clip pending review; showing pictogram.")}
+          </p>
+        </>
+      )}
+      <p className="sign-bangla" lang="bn">
+        {entry.bn}
+      </p>
+      <p className="sign-english" lang="en">
+        {entry.en}
+      </p>
+      <a
+        className="sign-external-link"
+        href={entry.ishaaraReferenceUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t("Look up {phrase} on Ishaara.ai (external site)", {
+          phrase: phraseLabel,
+        })}
+      >
+        {t("Ishaara.ai dictionary (external)")}
+      </a>
+      <button
+        type="button"
+        className="button button-secondary button-small"
+        disabled={!supported || speakingId === entry.id}
+        onClick={() => onSpeak(entry)}
+      >
+        {speakingId === entry.id ? t("Reading…") : t("Read this phrase aloud")}
+      </button>
+    </li>
+  );
+}
+
+export function SignBoard({ entries = SIGN_ENTRIES }: { entries?: SignEntry[] }) {
   const { preferences, t } = usePreferences();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<SignCategory | "all">("all");
@@ -48,8 +210,8 @@ export function SignBoard() {
   }, [supported]);
 
   const visible = useMemo(
-    () => filterSigns(SIGN_ENTRIES, query, category),
-    [query, category],
+    () => filterSigns(entries, query, category),
+    [entries, query, category],
   );
 
   const speak = (entry: SignEntry) => {
@@ -163,32 +325,14 @@ export function SignBoard() {
       ) : (
         <ul className="sign-grid">
           {visible.map((entry) => (
-            <li key={entry.id} className="sign-card">
-              <span className="sign-pictogram" aria-hidden="true">
-                {entry.pictogram}
-              </span>
-              <p className="sign-bangla" lang="bn">
-                {entry.bn}
-              </p>
-              <p className="sign-english" lang="en">
-                {entry.en}
-              </p>
-              <p className="field-hint">
-                {entry.bdslVideoUrl
-                  ? t("BdSL clip reviewed.")
-                  : t("BdSL clip not included in this build.")}
-              </p>
-              <button
-                type="button"
-                className="button button-secondary button-small"
-                disabled={!supported || speakingId === entry.id}
-                onClick={() => speak(entry)}
-              >
-                {speakingId === entry.id
-                  ? t("Reading…")
-                  : t("Read this phrase aloud")}
-              </button>
-            </li>
+            <SignCard
+              key={entry.id}
+              entry={entry}
+              language={preferences.language}
+              supported={supported}
+              speakingId={speakingId}
+              onSpeak={speak}
+            />
           ))}
         </ul>
       )}

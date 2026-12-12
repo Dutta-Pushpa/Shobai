@@ -38,6 +38,7 @@ function buildContentSecurityPolicy(nonce: string, reportOnly: boolean): string 
     `connect-src 'self'${isDevelopment ? " ws: wss:" : ""}${transcriptionSpikeConnect}`,
     "worker-src 'self' blob:",
     "child-src 'self' blob:",
+    "frame-src 'self' https://www.youtube-nocookie.com",
     "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
