@@ -15,17 +15,24 @@ services:
         value: "22.22.0"
       - key: ENABLE_HSTS
         value: "on"
-      # Optional server-only AI adaptation. Values are entered in the Render
-      # dashboard (sync: false) so the provider key is never committed.
-      # All three of AI_API_URL, AI_API_KEY, and AI_MODEL are required to
-      # enable adaptation; AI_VISION_MODEL additionally enables image
-      # description. Without them, /api/ai reports configured: false and
-      # source-only reading still works.
+      # Optional server-only AI adaptation via Groq's OpenAI-compatible API.
+      # AI_API_KEY and GROQ_API_KEY are entered in the Render dashboard
+      # (sync: false) so the key is never committed. Without the AI variables,
+      # /api/ai reports configured: false and source-only reading still works.
+      # Groq's production chat models are text-only, so AI_VISION_MODEL stays
+      # unset and image description reports "not configured".
       - key: AI_API_URL
-        sync: false
+        value: https://api.groq.com/openai/v1/chat/completions
       - key: AI_API_KEY
         sync: false
       - key: AI_MODEL
-        sync: false
+        value: openai/gpt-oss-120b
+      # json_object mode works on every Groq chat model; "schema" is stricter
+      # but only supported by selected models.
+      - key: AI_JSON_MODE
+        value: json
       - key: AI_VISION_MODEL
+        sync: false
+      # Same Groq console key also enables server-side Whisper transcription.
+      - key: GROQ_API_KEY
         sync: false

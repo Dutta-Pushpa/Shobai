@@ -96,10 +96,16 @@ before committing; npm 11 prunes optional peer entries (`@emnapi/*`) that npm 10
 then reports as missing, failing `npm ci` on Render. `package.json` pins
 `packageManager` to `npm@10.9.4` for Corepack users.
 
-The Blueprint declares the optional AI variables (`AI_API_URL`, `AI_API_KEY`,
-`AI_MODEL`, `AI_VISION_MODEL`) with `sync: false`: set their values in the Render
-dashboard, never in the repository. `GET /api/ai` reports
-`ai.configured: true` once the first three are present.
+The Blueprint declares the optional AI variables with `sync: false` for the
+secret (`AI_API_KEY`) and commits the Groq endpoint/model
+(`https://api.groq.com/openai/v1/chat/completions`, `openai/gpt-oss-120b`,
+`AI_JSON_MODE=json`). Enter the key in the Render dashboard, never in the
+repository. `GET /api/ai` reports `ai.configured: true` once the URL, key, and
+model are present. Groq retired `llama-3.3-70b-versatile` for free/developer
+accounts on 16 August 2026; use `openai/gpt-oss-120b` or `openai/gpt-oss-20b`.
+Groq's production chat models are text-only, so leave `AI_VISION_MODEL` unset
+and image description stays "not configured". The same console key in
+`GROQ_API_KEY` enables server-side Whisper transcription.
 
 One service serves both the frontend and the `/api/*` routes. Do not split them
 across two hosts: the browser calls same-origin paths, and splitting would require
