@@ -408,6 +408,7 @@ docs/                   Screenshots and BdSL permission-request templates
 docs/screenshots/       README images captured from the running app
 proxy.ts                Per-request nonce CSP and optional Basic auth
 next.config.ts          Static security headers and Permissions-Policy
+render.yaml             Render Blueprint: one Node web service, health check, auto deploy
 ```
 
 ## Deployment
@@ -420,7 +421,7 @@ npm ci && npm run build && npm run start
 
 One deployment serves both the frontend and the `/api/*` routes, because the browser calls them on the same origin. **Do not split the UI and API across two hosts** unless you also rewrite those calls and configure CORS/cookies.
 
-- **Render (recommended for OCR):** one **Web Service** with build `npm ci && npm run build`, start `npm run start`, health check `/api/health`. The service URL (for example `https://shobai.onrender.com`) is the live demo. Free instances spin down when idle, so the first request may be slow; OCR also needs enough memory.
+- **Render (recommended for OCR):** the repo includes `render.yaml`, so **New → Blueprint** can create one **Web Service** with build `npm ci --include=dev && npm run build`, start `npm run start`, health check `/api/health`, and Node `22.22.0`. The service URL (for example `https://shobai.onrender.com`) is the live demo. The Blueprint uses the free plan for a no-billing demo; switch to `1c-2g` (1 CPU / 2 GB) for reliable OCR. Free instances spin down when idle, so the first request may be slow.
 - **Vercel:** one project is enough, but add Upstash (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`) because serverless instances do not share in-memory rate limits. Confirm the OCR/canvas bundle fits the function size and duration limits.
 - Keep provider keys in the platform's secret store.
 - Configure Upstash for deployments with more than one instance.

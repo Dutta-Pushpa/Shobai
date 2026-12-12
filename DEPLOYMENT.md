@@ -76,6 +76,31 @@ private.
    quality review are accepted.
 7. Run the clean-session checks in the checklist below against the deployed URL.
 
+### Render (Blueprint or Web Service)
+
+The repository includes `render.yaml`, so **New → Blueprint** can create the
+service with the checked-in settings. To configure it manually instead, create one
+**Web Service**:
+
+- **Runtime:** Node
+- **Build command:** `npm ci --include=dev && npm run build`
+- **Start command:** `npm run start`
+- **Health check path:** `/api/health`
+- **Region:** Singapore for South Asian latency
+- **Plan:** `free` for a no-billing demo; `1c-2g` (1 CPU / 2 GB) for reliable OCR
+- **Node version:** `22.22.0` (also declared in `package.json` under `engines`)
+
+One service serves both the frontend and the `/api/*` routes. Do not split them
+across two hosts: the browser calls same-origin paths, and splitting would require
+rewriting those calls plus CORS/cookie work. The public `onrender.com` URL is the
+live demo link; add a custom domain in the Render dashboard if needed.
+
+The Blueprint sets `ENABLE_HSTS=on` because Render terminates TLS. Add optional
+provider keys and Upstash values in the dashboard, never in the repository. Free
+instances spin down after inactivity, so the first request can take 30–60 seconds;
+warm the URL before a demo. The free 512 MB instance may run out of memory on large
+OCR jobs, so use `1c-2g` when testing scanned PDFs.
+
 ### Self-hosted Node behind a reverse proxy
 
 - Terminate TLS at the proxy and forward `Host`, `X-Forwarded-Proto`, and the
