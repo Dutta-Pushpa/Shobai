@@ -96,6 +96,11 @@ before committing; npm 11 prunes optional peer entries (`@emnapi/*`) that npm 10
 then reports as missing, failing `npm ci` on Render. `package.json` pins
 `packageManager` to `npm@10.9.4` for Corepack users.
 
+The Blueprint declares the optional AI variables (`AI_API_URL`, `AI_API_KEY`,
+`AI_MODEL`, `AI_VISION_MODEL`) with `sync: false`: set their values in the Render
+dashboard, never in the repository. `GET /api/ai` reports
+`ai.configured: true` once the first three are present.
+
 One service serves both the frontend and the `/api/*` routes. Do not split them
 across two hosts: the browser calls same-origin paths, and splitting would require
 rewriting those calls plus CORS/cookie work. The public `onrender.com` URL is the

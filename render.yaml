@@ -15,3 +15,17 @@ services:
         value: "22.22.0"
       - key: ENABLE_HSTS
         value: "on"
+      # Optional server-only AI adaptation. Values are entered in the Render
+      # dashboard (sync: false) so the provider key is never committed.
+      # All three of AI_API_URL, AI_API_KEY, and AI_MODEL are required to
+      # enable adaptation; AI_VISION_MODEL additionally enables image
+      # description. Without them, /api/ai reports configured: false and
+      # source-only reading still works.
+      - key: AI_API_URL
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        sync: false
+      - key: AI_VISION_MODEL
+        sync: false
