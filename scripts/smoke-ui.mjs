@@ -467,6 +467,72 @@ async function main() {
     (await page.evaluate(() => document.documentElement.lang)) === "en",
   );
 
+  await page.goto(`${BASE_URL}/signs`, { waitUntil: "networkidle" });
+  await runAxe(page, "signs-en");
+  const signsState = await page.evaluate(() => {
+    const iframes = Array.from(document.querySelectorAll("iframe.sign-youtube-frame"));
+    const links = Array.from(document.querySelectorAll("a.sign-external-link"));
+    return {
+      cards: document.querySelectorAll(".sign-card").length,
+      iframes: iframes.length,
+      allNocookie: iframes.every(
+        (frame) =>
+          (frame.getAttribute("src") ?? "").startsWith("https://www.youtube-nocookie.com/embed/") &&
+          !(frame.getAttribute("src") ?? "").includes("autoplay=1"),
+      ),
+      linksCount: links.length,
+      linksSafe: links.every(
+        (link) =>
+          link.getAttribute("target") === "_blank" &&
+          (link.getAttribute("rel") ?? "").includes("noopener") &&
+          (link.getAttribute("rel") ?? "").includes("noreferrer"),
+      ),
+    };
+  });
+  check(
+    "signs page renders 18 youtube-nocookie iframe cards with no autoplay and safe external links",
+    signsState.cards === 18 &&
+      signsState.iframes === 18 &&
+      signsState.allNocookie &&
+      signsState.linksCount === 18 &&
+      signsState.linksSafe,
+    JSON.stringify(signsState),
+  );
+  await page.getByRole("button", { name: /Interface language/ }).click();
+  await runAxe(page, "signs-bn");
+  await page.getByRole("button", { name: /ইন্টারফেসের ভাষা/ }).click();
+
+  // Verify accessible YouTube nocookie iframe and offline pictogram fallback states in en & bn
+  for (const [lang, title, caption, offlineText] of [
+    ["en", "Bangla Sign Language video for I need help", "Reviewed by Fluent BdSL Reviewer · Source: YouTube (BRAC) · Online stream", "Offline — showing pictogram."],
+    ["bn", "সাহায্য দরকার-এর বাংলা ইশারা ভাষার ভিডিও", "পর্যালোচক: Fluent BdSL Reviewer · উৎস: YouTube (BRAC) · অনলাইন স্ট্রিম", "অফলাইন — পিক্টোগ্রাম দেখানো হচ্ছে।"],
+  ]) {
+    await page.setContent(`
+      <!doctype html>
+      <html lang="${lang}">
+        <head><title>BdSL YouTube &amp; Offline Check (${lang})</title></head>
+        <body>
+          <main>
+            <h1>BdSL Check</h1>
+            <ul class="sign-grid">
+              <li class="sign-card">
+                <figure class="sign-media">
+                  <iframe class="sign-youtube-frame" src="https://www.youtube-nocookie.com/embed/k6bnLa4YluI?start=12&end=18&rel=0" title="${title}" loading="lazy"></iframe>
+                  <figcaption>${caption}</figcaption>
+                </figure>
+              </li>
+              <li class="sign-card">
+                <span class="sign-pictogram" aria-hidden="true">🆘</span>
+                <p>${offlineText}</p>
+              </li>
+            </ul>
+          </main>
+        </body>
+      </html>
+    `);
+    await runAxe(page, `signs-youtube-offline-${lang}`);
+  }
+
   await page.goto(`${BASE_URL}/communication`, { waitUntil: "networkidle" });
   check(
     "communication page explains its limits",
