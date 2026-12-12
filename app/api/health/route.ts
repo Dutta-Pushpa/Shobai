@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { getAiCapability } from "@/lib/ai/capability";
 import { REQUEST_ID_HEADER } from "@/lib/config";
+import { logPing } from "@/lib/ops/ping-log";
 import { getSpeechCapability } from "@/lib/tts/capability";
 
 export const runtime = "nodejs";
@@ -19,7 +20,8 @@ async function moduleCheck(
   }
 }
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
+  logPing("/api/health", request);
   const requestId = randomUUID();
 
   const [pdf, ocr, canvas] = await Promise.all([

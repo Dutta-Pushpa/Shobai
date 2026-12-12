@@ -8,7 +8,8 @@ services:
     branch: main
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run start
-    healthCheckPath: /api/health
+    # Cheap liveness probe; /api/health is the fuller readiness check.
+    healthCheckPath: /api/ping
     autoDeployTrigger: commit
     envVars:
       - key: NODE_VERSION

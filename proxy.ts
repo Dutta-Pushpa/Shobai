@@ -87,7 +87,10 @@ export function proxy(request: NextRequest) {
 
   // Keep the health check available to the hosting platform without exposing
   // any application data. All other paths are gated when basic auth is enabled.
-  if (request.nextUrl.pathname === "/api/health") {
+  if (
+    request.nextUrl.pathname === "/api/health" ||
+    request.nextUrl.pathname === "/api/ping"
+  ) {
     return nextWithNonce(request, nonce);
   }
 

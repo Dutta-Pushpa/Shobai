@@ -320,6 +320,15 @@ text, so clients warn users not to include personal information. Feedback
 responses and errors carry `cache-control: no-store`,
 `x-content-type-options: nosniff`, and `x-request-id`.
 
+### Ping — `GET /api/ping` (also `HEAD`)
+
+A cheap liveness check for uptime monitors and the hosting platform. It returns
+`{ "ok": true, "service": "shobai" }` with `cache-control: no-store`, loads no
+PDF or OCR modules, and needs no credentials even when Basic authentication is on.
+It writes one `[ping]` line (timestamp and truncated user agent, no IP address) to
+the server log at most once a minute, so keep-alive traffic is visible in logs.
+`/api/health` writes the same throttled line.
+
 ### Health — `GET /api/health`
 
 Returns a bounded readiness payload. It verifies that the PDF, OCR, and canvas
@@ -363,7 +372,7 @@ after authentication succeeds.
 
 The deployment may also enable optional whole-app HTTP Basic authentication with
 `SHOBAI_BASIC_AUTH_USER` and `SHOBAI_BASIC_AUTH_PASSWORD`. If only one is set, the
-proxy fails closed with a `503` configuration error. The health endpoint is
+proxy fails closed with a `503` configuration error. The health and ping endpoints are
 excluded from this gate. Basic auth is a deployment control, not part of the JSON
 API contract.
 

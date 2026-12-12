@@ -115,7 +115,28 @@ live demo link; add a custom domain in the Render dashboard if needed.
 The Blueprint sets `ENABLE_HSTS=on` because Render terminates TLS. Add optional
 provider keys and Upstash values in the dashboard, never in the repository. Free
 instances spin down after inactivity, so the first request can take 30–60 seconds;
-warm the URL before a demo. The free 512 MB instance may run out of memory on large
+warm the URL before a demo.
+
+#### Keeping a free instance awake
+
+Free instances spin down after about 15 minutes without inbound traffic. To keep
+one warm, point an uptime monitor such as cron-job.org at the cheap liveness
+endpoint (not the home page, and not `/api/health`, which loads the PDF and OCR
+modules):
+
+- **URL:** `https://<your-service>.onrender.com/api/ping`
+- **Schedule:** every 10 minutes (14 leaves almost no margin before spin-down)
+- **Method / expected status:** `GET`, `200`
+- **Timeout:** 30 seconds or more, since a cold start can take 30–60 seconds
+- Turn on failure notifications, and check the job's history shows `200`.
+
+Render's **Logs** tab shows only what the app prints, and `next start` prints no
+access log. The app therefore writes one `[ping]` line (at most once a minute) for
+`/api/ping` and `/api/health`. The service's **Metrics** tab also charts inbound
+HTTP requests whether or not they are logged. A free service kept awake around the
+clock uses about 744 of the 750 free instance-hours per month, so it leaves room
+for only one such service per account. For a service that must never cold-start,
+use a paid plan. The free 512 MB instance may run out of memory on large
 OCR jobs, so use `1c-2g` when testing scanned PDFs.
 
 ### Self-hosted Node behind a reverse proxy

@@ -81,6 +81,17 @@ async function main() {
       process.env.ENABLE_HSTS === "on",
   );
 
+  const ping = await fetch(`${BASE_URL}/api/ping`);
+  const pingPayload = await ping.json();
+  check(
+    "ping returns a cheap, uncached liveness payload",
+    ping.status === 200 &&
+      pingPayload.ok === true &&
+      ping.headers.get("cache-control") === "no-store",
+  );
+  const pingHead = await fetch(`${BASE_URL}/api/ping`, { method: "HEAD" });
+  check("ping answers HEAD requests", pingHead.status === 200);
+
   const health = await fetch(HEALTH_ENDPOINT);
   const healthPayload = await health.json();
   check(

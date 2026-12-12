@@ -35,3 +35,6 @@ pnpm-debug.log*
 /test-results/
 /tests/artifacts/
 /test-output.txt
+
+# local notes that may hold credentials
+/pass.txt
