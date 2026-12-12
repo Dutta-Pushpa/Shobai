@@ -46,7 +46,7 @@ skipped/unconfigured path.
 | Unsupported/corrupt/empty/oversized file | Rejected safely with a clear next step | Automated tests pass |
 | Provider timeout/rate limit/unavailable | Actionable failure or partial result; no crash or false success | Rate limit, adapter timeout path, invalid output, and no-provider states tested; live provider outage not tested |
 | Invalid model JSON/schema | Output is rejected; safe fallback and status appear | Strict AI schema tests reject unknown fields and preserve source |
-| Ambiguous table/formula/diagram | Uncertainty is disclosed; system does not invent details | Text adaptation can add uncertainty notes; AI image descriptions are not implemented |
+| Ambiguous table/formula/diagram | Uncertainty is disclosed; system does not invent details | Text adaptation can add uncertainty notes; the opt-in AI image description is labelled and reports uncertainty. Live vision quality not tested. |
 | Prompt injection in file | Treated as content only; no policy override or external action | Prompt labels content as untrusted and offers no tools; no live adversarial model test |
 | Keyboard-only core task | All inputs/actions work with visible focus and logical order | Headless Chrome smoke test passes |
 | Screen reader core task | Headings, labels, progress, errors, mode state, and controls are announced | Not manually tested |

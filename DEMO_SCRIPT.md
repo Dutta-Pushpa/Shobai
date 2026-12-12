@@ -6,13 +6,15 @@ including scanned-PDF OCR, optional AI text adaptation, Reading/Cards, and
 Audio-first with optional Azure server speech or browser fallback. AI adaptation
 requires a server-side provider and an explicit checkbox opt-in; server speech
 requires `TTS_*` configuration. Without them, the app uses source-preserving/
-source-derived views and browser speech. A local communication-card board, a
-privacy notice, origin checks, and optional deployment access controls are also
-implemented. AI image descriptions, speech-to-text, voice navigation, editable
-captions, reviewed BdSL resources, and history/download are not. No live AI or
-speech provider has been quality-validated, and no public deployment has been
-verified. Do not record a simulated feature as live. Mark prerecorded or mocked
-output clearly.
+source-derived views and browser speech. Post-submission additions include an
+opt-in AI image description for PNG/JPEG uploads, a deterministic local voice
+ledger, near-live browser captions with a recorded fallback, and a curated
+pictogram lookup. A local communication-card board, a privacy notice, origin
+checks, and optional deployment access controls are also implemented. Reviewed
+BdSL media and sign-language translation are not implemented; the sign page is a
+pictogram lookup. No live AI, vision, or speech provider has been
+quality-validated, and no public deployment has been verified. Do not record a
+simulated feature as live. Mark prerecorded or mocked output clearly.
 
 ## Current build status
 
@@ -31,7 +33,12 @@ output clearly.
 | Cards view | AI-generated key points/definitions when available; otherwise source-derived | Yes, with caveat |
 | Audio-first | Optional Azure server speech + transcript, or browser fallback; no autoplay | Yes, only with a configured server voice or installed browser voice |
 | AI text adaptation | Implemented; requires provider + opt-in; not live-quality-validated | Only if configured and terms reviewed |
-| AI image descriptions | Not implemented | No |
+| AI image descriptions | Implemented; needs `AI_VISION_MODEL` and an explicit button press; not live-quality-validated | Only if configured; otherwise show the "not configured" note |
+| Speech-to-text | Implemented: Groq after consent, or experimental on-device English | Yes, with the consent and accuracy caveat |
+| Near-live captions | Browser Web Speech where supported; recorded fallback | Only if the demo browser supports it; label "near-live" |
+| Voice ledger | Deterministic local parser + browser read-back; stored locally | Yes, with a prepared Bangla or English phrase |
+| Pictogram lookup | Curated pictogram phrases; search, categories, read-aloud | Yes, with the "not sign language" caveat |
+| Reviewed BdSL media / sign translation | Not implemented | No |
 | Validated server-side Bangla speech | Adapter implemented; no live voice/quality validation | Only as unvalidated if configured, with the limitation stated |
 
 ## Preparation
@@ -43,12 +50,17 @@ output clearly.
       the “Generate AI adaptations” checkbox off and show the source-only labels.
       If it is configured, review provider terms first and say the output is
       model-generated and unverified.
-- [ ] Confirm the source views are labelled correctly and that AI image
-      descriptions remain absent before promising them.
+- [ ] Confirm the source views are labelled correctly. If a vision model is
+      configured, describe one diagram and show the AI-generated label and
+      uncertainties; if not, show the "not configured" note instead of promising it.
 - [ ] Confirm whether the demo server has a speech provider configured. If not,
       check whether the demo browser has a Bangla or English speech voice before
       showing audio playback; otherwise show the transcript and no-voice message.
       If it is configured, state that voice quality is not yet reviewed.
+- [ ] Check whether the demo browser supports live captions. Chrome may not
+      support `bn-BD`; if not, use the recorded-transcription fallback and say so.
+- [ ] Prepare a short ledger phrase, for example “দুই কেজি চাল একশো বিশ টাকা
+      বিক্রি করলাম”, and decide whether to demonstrate the microphone or type it.
 - [ ] Prepare a backup recording and disclose any simulated section.
 - [ ] Rehearse the communication-card add/delete flow and confirm whether the
       demo browser has a Bangla voice. If it does not, show the card and the
@@ -109,17 +121,25 @@ translation. Read-aloud uses a browser voice if one is installed.” Stop the de
 rather than claiming a Bangla voice review.
 
 **3:25–3:40 — What is missing**
-“Optional AI text adaptation and server speech are implemented behind server-side
-providers and explicit user actions, but we have not validated a live model’s
-quality or a Bangla voice. AI image descriptions, speech-to-text, voice navigation,
-editable captions, reviewed BdSL resources, and history/download are still missing.
-The privacy notice and security controls are implemented, but this is not a public
-deployment or a WCAG certification. No control pretends otherwise.”
+“Optional AI text adaptation, image description, server speech and transcription
+are implemented behind server-side providers and explicit user actions, but we
+have not validated a live model’s quality or a Bangla voice. Captions are near-live
+where the browser supports them, not certified real-time. The voice ledger is a
+deterministic local notebook, not accounting software or general voice navigation.
+The sign page is a pictogram lookup, not Bangla Sign Language, and reviewed BdSL
+clips and sign-language translation are still missing. The privacy notice and
+security controls are implemented, but this is not a public deployment or a WCAG
+certification. No control pretends otherwise.”
 
 **3:40–3:55 — Close**
 “Shobai makes digital information adapt to people—not the other way around. We
-built the safe extraction flow, honest source views, and local communication cards
-first, and we are clear about what remains unverified.”
+built the safe extraction flow, honest source views, local communication and voice
+tools, and a pictogram lookup, and we are clear about what remains unverified.”
+
+If time allows, show one optional access module after the core flow: type a ledger
+phrase, correct a field, save it, and mention that entries stay in this browser; or
+search a pictogram and read it aloud while repeating that it is not BdSL. Do not
+trade the core extraction story for extra modules.
 
 ## Honesty checklist
 
@@ -135,6 +155,14 @@ first, and we are clear about what remains unverified.”
       live-quality-validated; keep the source visible.
 - [ ] If server speech is shown, say it is provider-generated, user-initiated, and
       not voice-quality-validated; keep the transcript visible.
+- [ ] If AI image description is shown, say it is model-generated, opt-in, and not
+      live-quality-validated; keep the source and the AI-generated label visible.
+- [ ] If captions are shown, say they are near-live, browser-dependent, and not
+      certified real-time or a sign-language translation.
+- [ ] If the voice ledger is shown, say it is a local notebook with deterministic
+      parsing, not accounting software, and that entries stay in the browser.
+- [ ] If the sign lookup is shown, say it is a pictogram phrase board, not Bangla
+      Sign Language, and that no reviewed sign clips are bundled.
 - [ ] If communication cards are shown, say they are local-only quick phrases, not
       a medical device/AAC system, and that no Bangla browser voice was validated.
 - [ ] Include live URL, repository, and AI-tool disclosures only after

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="app/icon.svg" alt="Shobai logo" width="88" height="88" />
+  <img src="public/brand/shobai-mark-128.png" alt="Shobai logo" width="88" height="88" />
 </p>
 
 <h1 align="center">Shobai (সবাই)</h1>
@@ -94,6 +94,13 @@ All screenshots are taken from the running app with the bundled sample documents
   - The transcript can be edited, downloaded as TXT, SRT or VTT, or used as source text.
 - **Communication cards:** preset Bangla and English quick phrases, plus up to 40 custom cards stored only in this browser.
 
+### Access modules
+
+- **AI image description (opt-in):** for a PNG/JPEG upload, the reader can send the image to a configured vision model and show a structured summary, layout notes, spoken equations, visible labels and uncertainty notes. The description is labelled AI-generated, added to the document IR, and never replaces the extracted source text.
+- **Voice ledger:** say a sale or purchase in Bangla or English, check the parsed intent, item, quantity, unit and amount, then save it to a ledger in this browser. Parsing is deterministic, missing fields are listed, and a spoken read-back confirms the save. It is a notebook, not accounting software.
+- **Near-live captions:** the browser's Web Speech API shows large, near-live Bangla or English text where supported. A recorded transcription fallback uses Groq (with consent) or on-device English Whisper. Captions are labelled near-live, not certified real-time.
+- **Sign and pictogram lookup:** 18 curated pictogram phrases with Bangla and English labels, search, category filters and read-aloud. This is a visual phrase lookup, explicitly **not** Bangla Sign Language and **not** a sign-language translator; reviewed sign clips are not bundled.
+
 ### Comfort and accessibility
 
 - **Preferences:** larger text, more spacing, high contrast, reduced clutter, keyboard-first hints, **reduce motion**, a default view, a language, and a System, Light or Dark theme. They are stored locally, and the theme is applied before the first paint so the page never flashes.
@@ -116,11 +123,16 @@ Features were ranked by user value against cost and how well they fit the privac
 | Medium | Share via the system share sheet (Web Share API) | **Shipped** |
 | Medium | Keep the screen awake while audio is read aloud (Screen Wake Lock) | **Shipped** |
 | Medium | Installable app: PNG and maskable icons, theme colour, shortcuts | **Shipped** |
+| High | AI image description for uploaded diagrams and equations (opt-in, vision model) | **Shipped** (requires `AI_VISION_MODEL`) |
+| High | Deterministic voice ledger with confirm-before-save and read-back | **Shipped** |
+| High | Near-live browser captions with recorded transcription fallback | **Shipped** (browser support varies) |
+| Medium | Searchable pictogram phrase lookup, explicitly not sign language | **Shipped** |
 | Medium | Show AI sections as they finish, instead of all at the end | Planned |
 | Medium | Text-to-speech number and unit expansion for Bangla ("৪২ মিগ্রা" → "বিয়াল্লিশ মিলিগ্রাম") | Planned |
 | Medium | Image clean-up before OCR (greyscale, contrast, straightening) | Planned |
 | Low | Offline mode with a service worker | Deferred: extraction needs the server, and caching documents conflicts with the no-storage rule |
-| Low | AI image descriptions and questions about the document | Deferred until a provider passes the evaluation gate in [PROVIDER_EVALUATION.md](PROVIDER_EVALUATION.md) |
+| Low | Reviewed BdSL sign clips and a Deaf-led review workflow | Deferred: needs licensing and a qualified reviewer; no sign clips are bundled |
+| Low | Full-sentence sign-language recognition or translation | Out of scope: technically fragile and ethically risky; not claimed anywhere |
 
 ## Technology stack
 
@@ -143,10 +155,10 @@ Shobai is a small modular monolith. The browser holds everything personal. The s
 ```mermaid
 flowchart TB
   subgraph Browser["Browser (React 19 client)"]
-    UI["Pages: Home · Reader · Communication · Preferences · Privacy"]
+    UI["Pages: Home · Reader · Voice · Captions · Signs · Communication · Preferences · Privacy"]
     Views["Reader views<br/>Source · Reading · Cards · Audio-first"]
-    Local[("localStorage<br/>preferences · custom cards")]
-    BAPI["Browser APIs<br/>MediaRecorder · Clipboard · Web Share<br/>Wake Lock · speechSynthesis"]
+    Local[("localStorage<br/>preferences · cards · voice ledger")]
+    BAPI["Browser APIs<br/>MediaRecorder · Web Speech<br/>Clipboard · Web Share · Wake Lock<br/>speechSynthesis"]
     Whisper["On-device Whisper<br/>(Web Worker, English)"]
     UI --> Views
     UI <--> Local
@@ -165,15 +177,18 @@ flowchart TB
     Adapt["AI pipeline (lib/ai)<br/>batch → retry → repair → quality checks"]
     Speech["/api/speech<br/>escaped SSML, one chunk at a time"]
     Trans["/api/transcribe<br/>audio sniff + duration cap"]
+    Vision["/api/describe-image<br/>image sniff + vision model"]
     Feedback["/api/feedback<br/>no document text"]
     Guard --> Extract --> Adapt
     Guard --> Speech
     Guard --> Trans
+    Guard --> Vision
     Guard --> Feedback
   end
 
   subgraph Providers["Optional external providers (off by default)"]
     LLM["OpenAI-compatible LLM"]
+    VisionModel["OpenAI-compatible vision model"]
     Azure["Azure Speech"]
     Groq["Groq Whisper"]
     Store["Webhook / Upstash<br/>(feedback, rate limits)"]
@@ -181,6 +196,7 @@ flowchart TB
 
   Browser -- "HTTPS JSON / multipart" --> Edge --> Server
   Adapt -. "extracted text only, after opt-in" .-> LLM
+  Vision -. "one image, after an explicit action" .-> VisionModel
   Speech -. "one section, after Play" .-> Azure
   Trans -. "audio, after consent" .-> Groq
   Feedback -.-> Store
@@ -192,8 +208,8 @@ flowchart TB
 1. **Input.** The reader sends pasted text as JSON or a file as multipart form data. Audio goes to `/api/transcribe` first, and the edited transcript comes back as text.
 2. **Guarding.** The request's origin is checked, the client is rate-limited by a hashed key, the body is capped while it streams in, and the file's real type is checked from its first bytes against its extension and declared type.
 3. **Extraction.** The text is split into sections. PDF pages are read from their text layer, and pages that are only images are rendered and run through OCR. The result is one zod-validated `ProcessedDocument`, with source references and warnings.
-4. **Optional adaptation.** When the user opts in, the AI provider receives only the section text, wrapped as data. Its output is validated, merged by section ID, and checked. Source fields can't be changed.
-5. **Presentation.** All four views render from the same document. Speech, copying, sharing and downloads happen in the browser, and nothing is stored on the server.
+4. **Optional adaptation and description.** When the user opts in, the AI provider receives only the section text, wrapped as data. If the user presses **Describe this image with AI**, the uploaded image goes to the configured vision model and its strict JSON result is added to the same document as labelled, non-source content. Output is validated, merged by section ID, and checked.
+5. **Presentation.** All four views render from the same document. Speech, copying, sharing and downloads happen in the browser, and nothing is stored on the server. The voice ledger and communication cards store only in this browser.
 
 The Content IR, error model and data flows are documented in [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -231,10 +247,14 @@ To check the install, open `http://localhost:3000/api/health`. It should report 
    - Choose **Paste text**, **PDF or photo**, or **Audio**.
    - Try **Try Bangla sample**, drop a file, paste a screenshot, take a photo, or record from the microphone.
    - Optionally tick **Generate AI adaptations**, then press the button.
+   - For a PNG/JPEG diagram, press **Describe this image with AI** after extraction when a vision model is configured.
 2. **Switch views.** Use the Source, Reading, Cards and Audio-first tabs, or the arrow keys. **Aa** changes text size and spacing for this document only.
 3. **Take it with you.** Copy, Share, download (Markdown or text), or print. Transcripts can be downloaded as TXT, SRT or VTT.
-4. **Preferences (`/settings`).** Choose the theme, text size, spacing, contrast, reduce motion, AI reading level and default view. Changes apply immediately and are saved on this device.
-5. **Communication (`/communication`).** Show a quick phrase full screen or read it aloud, and add your own cards.
+4. **Voice ledger (`/voice`).** Say or type a sale or purchase, check the parsed fields, save it, and hear the confirmation. Entries stay in this browser.
+5. **Captions (`/captions`).** Start near-live browser captions, or record a phrase and transcribe it when live recognition is unavailable.
+6. **Sign lookup (`/signs`).** Search a pictogram phrase or read it aloud. This is not a sign-language translator.
+7. **Preferences (`/settings`).** Choose the theme, text size, spacing, contrast, reduce motion, AI reading level and default view. Changes apply immediately and are saved on this device.
+8. **Communication (`/communication`).** Show a quick phrase full screen or read it aloud, and add your own cards.
 
 ## Configuration
 
@@ -243,6 +263,7 @@ All variables are server-only. **Never use the `NEXT_PUBLIC_` prefix for secrets
 | Group | Variables | Notes |
 |---|---|---|
 | AI adaptation | `AI_API_URL`, `AI_API_KEY`, `AI_MODEL`, `AI_JSON_MODE` (`on` / `schema` / `off`) | An HTTPS OpenAI-compatible endpoint. If unset, the reader stays source-only. |
+| AI image description | `AI_VISION_MODEL` (reuses `AI_API_URL` and `AI_API_KEY`) | A vision-capable model that accepts OpenAI-compatible `image_url` content. Deliberately separate from `AI_MODEL`. If unset, the reader shows "not configured" and OCR text still works. |
 | Server speech | `TTS_PROVIDER=azure`, `TTS_API_KEY`, `TTS_REGION`, `TTS_VOICE_BN`, `TTS_VOICE_EN`, `TTS_ENDPOINT` | If unset, the browser's voices are used. |
 | Transcription | `GROQ_API_KEY` | Server Whisper, used only after the user consents. |
 | On-device transcription | `SHOBAI_BROWSER_TRANSCRIPTION` (`on` by default) | `off` removes the Whisper model hosts and `wasm-unsafe-eval` from the CSP, and the reader then says no on-device fallback exists. |
@@ -261,6 +282,7 @@ Full schemas and error codes are in [API.md](API.md).
 | `GET` | `/api/ai` | Whether AI adaptation is available (no secrets). |
 | `GET` / `POST` | `/api/speech` | Server speech availability, and synthesis of one section (≤ 4,000 characters) to `audio/mpeg`. |
 | `GET` / `POST` | `/api/transcribe` | Transcription availability (`fallback: browser` or `none`), and transcription of a sniffed audio file (≤ 25 MB, ≤ 10 minutes). |
+| `GET` / `POST` | `/api/describe-image` | Vision availability, and an AI description of one sniffed PNG/JPEG image (≤ 8 MB). Returns a strict summary/details/equations/labels/uncertainties object. |
 | `POST` | `/api/feedback` | Feedback by kind: rating, suggestion, bug, feature or survey. Document text is never accepted. |
 | `GET` | `/api/health` | Readiness probe. Bypasses Basic auth. |
 | `GET` | `/api/admin/feedback` | Aggregated feedback summary. Requires Basic auth. |
@@ -280,6 +302,8 @@ Each browser feature is checked for support before use, and each has a working f
 | Keep screen on during audio | Screen Wake Lock | Playback continues; the device may lock. The lock is requested again when the tab returns. |
 | Read aloud | Azure server speech or `speechSynthesis` | The transcript stays visible, and missing voices are reported. |
 | On-device transcription | Whisper in a Web Worker (WebAssembly) | English only. Bangla is told to use server transcription or paste text. |
+| Live captions | Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) | The page says the browser has no live recognition and offers recorded transcription. Bangla support depends on the browser; Chrome's `bn-BD` support varies. |
+| Voice ledger read-back | `speechSynthesis` | The entry is still saved; a message says no Bangla voice is installed. |
 | Motion | CSS animation | Off with `prefers-reduced-motion` or the **Reduce motion** preference. |
 
 **Permissions-Policy:** `camera=()`, `microphone=(self)`, `geolocation=()`, `payment=()`, `usb=()`.
@@ -297,8 +321,9 @@ Each browser feature is checked for support before use, and each has a working f
 |---|---|
 | Uploaded files, extracted text, generated audio, transcripts | Server memory, for the duration of the request only |
 | Microphone recordings | The browser, until the user presses Transcribe |
-| Preferences and custom cards | Browser `localStorage` only |
+| Preferences, custom cards, and the voice ledger | Browser `localStorage` only |
 | AI adaptation input | Extracted section text only, and only after opt-in |
+| AI image description input | One uploaded image only, and only after the user presses **Describe this image with AI** |
 | Rate-limit keys | A SHA-256 hash of the client key, kept in memory or in Upstash with a 10-minute lifetime |
 
 **Main controls:**
@@ -316,7 +341,7 @@ The plain-language notice is at `/privacy`. Full detail is in [SECURITY_PRIVACY_
 ```bash
 npm run lint          # ESLint
 npm run typecheck     # next typegen + tsc --noEmit
-npm test              # Vitest: 38 files, 240 tests (live deployment checks skip when no server is running)
+npm test              # Vitest: 44 files, 264 tests (live deployment checks skip when no server is running)
 npm run build         # production build
 npm run check-secrets # credential scan
 ```
@@ -334,7 +359,7 @@ Helpers:
 
 ```bash
 node scripts/capture-screenshots.mjs   # regenerate the README screenshots (BASE_URL=…)
-node scripts/generate-icons.mjs        # regenerate PNG app icons from app/icon.svg
+node scripts/generate-icons.mjs        # regenerate PNG app icons from assets/shobai-mark.png
 npm run fixtures:generate              # rebuild the synthetic PDF and image fixtures
 ```
 
@@ -343,21 +368,26 @@ The full verification matrix is in [TESTING.md](TESTING.md) and [ACCESSIBILITY_A
 ## Project structure
 
 ```text
+assets/                 Brand source mark used to regenerate app icons
 app/                    Routes (App Router)
-  api/                  extract · ai · speech · transcribe · feedback · health · admin
+  api/                  extract · ai · speech · transcribe · describe-image · feedback · health · admin
   reader/               Reader page and client (input, recording, paste, results)
-  communication/ settings/ privacy/
-  icon.svg, apple-icon.png, layout.tsx, globals.css
+  voice/ captions/ signs/ communication/ settings/ privacy/
+  icon.png, apple-icon.png, layout.tsx, globals.css
 components/
   reader/               Results, views, AudioReader, AudioRecorder, first-run guide
+  voice/ captions/ signs/  Voice ledger, near-live captions, pictogram lookup
   feedback/             Feedback panel, dialog launcher, survey prompt
   settings/ communication/ privacy/
   ui/                   Logo, icons, notice, disclosure, toast, theme toggle
 lib/
-  ai/                   Prompts (versioned), OpenAI-compatible adapter, adaptation pipeline
+  ai/                   Prompts (versioned), OpenAI-compatible text and vision adapters, adaptation pipeline
   browser/              Clipboard, Web Share, Wake Lock, and paste helpers with fallbacks
+  captions/             Web Speech capability detection and language tags
   processing/           Text, PDF, OCR, language, readability, speech chunking
   stt/ tts/             Groq and on-device Whisper, Azure Speech
+  voice/                Deterministic command parser and local ledger
+  signs/                Curated pictogram data (not BdSL media)
   security/             Origin checks, Basic auth, upload sniffing, rate limiting
   validation/           zod schemas
   i18n/ export/ feedback/ config.ts errors.ts
@@ -386,11 +416,14 @@ The full checklist is in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Known limitations
 
-- **Unverified providers:** the AI, Azure Speech and Groq adapters are tested with mocks. Their live quality, cost and Bangla accuracy haven't been measured yet; [PROVIDER_EVALUATION.md](PROVIDER_EVALUATION.md) is the plan for that.
+- **Unverified providers:** the AI text, AI vision, Azure Speech and Groq adapters are tested with mocks. Their live quality, cost and Bangla accuracy haven't been measured yet; [PROVIDER_EVALUATION.md](PROVIDER_EVALUATION.md) is the plan for that.
 - **OCR limits:** up to 10 pages per request and a 25-second deadline. Handwriting, complex tables and low-quality photos haven't been tested.
 - **On-device transcription:** English only and experimental. Bangla needs Groq.
-- **Not supported:** video input, synchronized captions, sign language and AI image descriptions.
-- **Browser features vary:** browser voices, Web Share and Wake Lock differ by browser and device. Every one has a fallback.
+- **Captions:** near-live at best, browser-dependent, and not certified real-time. Chrome's Bangla recognition is inconsistent; the page says so and offers recorded transcription.
+- **Voice ledger:** deterministic phrase parsing, not general natural-language understanding. Unusual word order or unseen number words may need correction in the confirm form.
+- **Sign lookup:** pictograms and phrases only. No BdSL clips are bundled, and nothing here is a sign-language translation.
+- **Not supported:** video input, full-sentence sign-language recognition/translation, and reviewed BdSL media.
+- **Browser features vary:** browser voices, Web Speech recognition, Web Share and Wake Lock differ by browser and device. Every one has a fallback.
 - **Styles CSP:** `style-src` still allows `'unsafe-inline'` for compatibility with Next.js.
 - **Manual testing:** automated axe and emulation checks pass, but no manual screen-reader or real-device audit has been recorded yet.
 

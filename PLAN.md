@@ -2,25 +2,28 @@
 
 **Status:** Initial sequence, not a progress report. Checkboxes remain open until work is completed and verified.
 
-**Progress (5 Dec 2026):** Phase 0 scope decisions, Phases 1-4, the Phase 5
+**Progress (11 Dec 2026):** Phase 0 scope decisions, Phases 1-4, the Phase 5
 server-speech code path, a selected Phase 7 P1 (communication cards), and
-code-level Phase 8 security/deployment preparation are implemented. Automated
-accessibility checks cover the reader, communication cards, privacy notice,
-settings, and home; manual screen-reader and physical-device review remain open.
-Live provider/voice quality validation remains open. Extraction, OCR, source
-references, optional AI text adaptation, and the Reading, Cards, and Audio-first
-views are present. AI adaptation requires an explicit user opt-in and a
-server-side OpenAI-compatible provider; without either, the
-source-preserving/source-derived views remain available. Audio-first uses an
-optional Azure server voice when `TTS_*` variables are configured and otherwise
-falls back to browser speech. Communication cards are local-only and optional.
-Origin checks, optional basic auth, security headers, a health endpoint, and
-`/privacy` are implemented. A provider desk review is documented, but empirical
-quality/terms validation, a public deployment, a live shared rate-limit store,
-team roles, and theme/category confirmation remain open. AI image descriptions
-remain unimplemented. See [TESTING.md](TESTING.md), [API.md](API.md),
-[DEPLOYMENT.md](DEPLOYMENT.md), [PROVIDER_REVIEW.md](PROVIDER_REVIEW.md), and
-[README.md](README.md).
+code-level Phase 8 security/deployment preparation are implemented. Post-
+submission P1/P2 work added an opt-in AI vision adapter, a deterministic local
+voice ledger, near-live browser captions with a recorded fallback, and a curated
+pictogram lookup. Automated accessibility checks cover the reader, communication
+cards, privacy notice, settings, and home; manual screen-reader and
+physical-device review remain open. Live provider/voice quality validation
+remains open. Extraction, OCR, source references, optional AI text adaptation,
+and the Reading, Cards, and Audio-first views are present. AI adaptation requires
+an explicit user opt-in and a server-side OpenAI-compatible provider; without
+either, the source-preserving/source-derived views remain available. Audio-first
+uses an optional Azure server voice when `TTS_*` variables are configured and
+otherwise falls back to browser speech. Communication cards and the voice ledger
+are local-only and optional. Origin checks, optional basic auth, security
+headers, a health endpoint, and `/privacy` are implemented. A provider desk
+review is documented, but empirical quality/terms validation, a public
+deployment, a live shared rate-limit store, team roles, and theme/category
+confirmation remain open. Reviewed BdSL media remains unimplemented; the sign
+page is a pictogram lookup, not sign language. See [TESTING.md](TESTING.md),
+[API.md](API.md), [DEPLOYMENT.md](DEPLOYMENT.md), [PROVIDER_REVIEW.md](PROVIDER_REVIEW.md),
+and [README.md](README.md).
 
 ## Delivery rule
 
@@ -84,8 +87,10 @@ Ship one complete, reliable upload-to-adaptive-output flow before secondary modu
     `not_configured`; provider failure returns `failed` without failing extraction.
 - [x] Generate simplified language, key points, and definitions when a provider is
   configured and the user opts in.
-  - AI image descriptions require a vision-capable transport and remain
-    unsupported.
+  - AI image descriptions are implemented through a separate, opt-in vision
+    adapter (`AI_VISION_MODEL`, same OpenAI-compatible endpoint). Missing
+    configuration is reported; the description is appended to the IR as labelled,
+    non-source content and cannot overwrite `originalText`.
 - [x] Preserve names, quantities, formulas, warnings, source references, and uncertainty.
   - The model cannot overwrite `originalText`, headings, source references, or
     extraction warnings. A numeric-token check adds an uncertainty note when
@@ -183,9 +188,32 @@ resources and history/download remain out of scope.
       complete AAC system, speech-to-text, or sign-language translation.
 - [x] Keyboard operation, mobile touch targets, 320 px reflow, axe checks, local
       persistence, and deletion covered by the browser smoke test.
-- [ ] Speech-to-text, voice navigation, editable captions, reviewed BdSL resource
-      references, and history/download are not implemented and must not be
+- [x] Post-submission additions: opt-in AI image description, deterministic voice
+      ledger with confirm-before-save, near-live browser captions with a recorded
+      and consent-gated transcription fallback, and a searchable pictogram lookup.
+      Reviewed BdSL media, full sign-language translation, general voice
+      navigation, and history/download remain unimplemented and must not be
       demonstrated as working.
+
+## Phase 9 — Post-submission access modules (11 Dec 2026)
+
+- [x] `POST /api/describe-image` with origin, rate-limit, byte-cap, magic-byte
+      sniffing, strict Zod output, and labelled uncertainty. Reader shows the
+      structured result and appends it to `imageDescriptions`.
+- [x] Deterministic Bangla/English command parser for sale, purchase, stock, and
+      price commands, including Bangla digits and number words. Missing fields are
+      listed, never inferred silently. A local ledger stores only confirmed
+      sale/purchase entries; a spoken read-back confirms the save.
+- [x] Near-live captions with Web Speech capability detection, interim/final text,
+      copy/download, and a recorded transcription fallback.
+- [x] Curated 18-phrase pictogram lookup with search, categories, and read-aloud;
+      explicitly labelled as not BdSL and not translation, with no fabricated
+      sign media.
+- [x] Tests for the vision schema/provider/handler, parser, ledger, caption
+      capability, pictogram data, and Bangla i18n coverage; full suite 264 passing.
+- [ ] Live validation with real provider keys, real Bangla/English microphones,
+      Chrome `bn-BD` recognition, and a Deaf/BdSL reviewer. No live quality or
+      conformance claim is made.
 
 ## Phase 8 — Security, integration, deployment (3–4 Dec)
 

@@ -1,10 +1,10 @@
 # API Contract — Extraction, Adaptation, and Speech (v1)
 
 **Status:** Implemented extraction contract (Phase 2), optional AI text adaptation
-(Phase 3), optional per-section server speech (Phase 5), and Phase 8 code-level
-request controls/health. AI image descriptions are not implemented. The speech
-adapter is implemented but has not been tested with a live provider, Bangla voice,
-or human listening review. No public deployment is verified.
+(Phase 3), optional per-section server speech (Phase 5), opt-in AI image
+description, and Phase 8 code-level request controls/health. The speech, Groq,
+and vision adapters are implemented but have not been tested with a live provider,
+Bangla voice, or human listening review. No public deployment is verified.
 
 `POST /api/extract` validates input, extracts source text (including OCR for
 image-only PDF pages), preserves page/section references, and returns a
@@ -14,7 +14,9 @@ points, and definitions. Extraction still succeeds when the provider is absent o
 fails; the response reports the adaptation status. `GET /api/ai` reports whether
 optional AI adaptation is available, `GET /api/speech` reports whether optional
 server speech is configured, and `POST /api/speech` synthesizes one bounded
-section chunk. No request or audio is stored.
+section chunk. `GET /api/describe-image` reports whether a vision model is
+configured, and `POST /api/describe-image` describes one PNG/JPEG image after an
+explicit user action. No request, image, or audio is stored.
 
 ## Request
 
@@ -83,8 +85,8 @@ server-only variables:
 If any required variable is missing, extraction still succeeds and
 `adaptation.status` is `not_configured`. Provider errors, timeouts, malformed
 responses, and invalid fields also leave the source intact and set a non-success
-adaptation status. AI image descriptions require a vision-capable pipeline and are
-not implemented.
+adaptation status. AI image description is a separate opt-in endpoint; it never
+replaces the extracted source text.
 
 ### AI availability — `GET /api/ai`
 
@@ -197,6 +199,71 @@ failed request is shown as an error with a browser-speech fallback when availabl
 A rate-limit response tells the user to wait or switch to browser speech or the
 transcript. No audio starts automatically.
 
+### AI image description — `GET /api/describe-image`
+
+Returns non-secret capability information for the optional vision provider:
+
+```json
+{
+  "ok": true,
+  "requestId": "7f0c2f6e-2f1b-4d7b-8e3a-2f6c1a9b4d21",
+  "vision": {
+    "configured": true,
+    "provider": "openai-compatible",
+    "model": "vision-model"
+  }
+}
+```
+
+Without a complete configuration, `vision` is `{ "configured": false }`. The
+reader uses this to decide whether to show **Describe this image with AI**.
+
+### AI image description — `POST /api/describe-image`
+
+Accepts `multipart/form-data` with exactly one `file` (PNG or JPEG), a required
+`language` (`bn` or `en`), and an optional `context` hint (≤ 500 characters).
+The request runs only after the user presses the describe button; the image is
+sent to the configured vision model and is not stored.
+
+```json
+{
+  "ok": true,
+  "requestId": "7f0c2f6e-2f1b-4d7b-8e3a-2f6c1a9b4d21",
+  "description": {
+    "summary": "A labelled diagram of a plant cell.",
+    "details": ["The nucleus is in the centre."],
+    "equations": [
+      { "expression": "E = mc^2", "spoken": "E equals m c squared" }
+    ],
+    "labels": ["nucleus", "cell wall"],
+    "uncertainties": ["One label is too blurry to read."]
+  },
+  "model": "vision-model"
+}
+```
+
+The response is validated against a strict schema: unexpected keys, an empty
+summary, or an invalid shape produce `502 VISION_FAILED`. The reader labels the
+description **AI-generated**, keeps the extracted source text unchanged, and
+appends the description to the document's `imageDescriptions` for the Source and
+Audio-first views. The output is never presented as source text.
+
+Vision limits:
+
+| Limit | Value |
+|---|---|
+| Image size | 8 MB |
+| Accepted types | PNG, JPEG |
+| Optional context | 500 characters |
+| Provider timeout | 25 seconds |
+| Provider response body | 60,000 characters |
+| Rate limit | 10 requests per 10 minutes per client, in a separate bucket |
+| Configuration | `AI_API_URL`, `AI_API_KEY`, and a dedicated `AI_VISION_MODEL` |
+
+`AI_VISION_MODEL` is deliberately separate from `AI_MODEL`, so an image is never
+sent to a text-only model. If it is unset, the endpoint returns
+`503 VISION_NOT_CONFIGURED` and the extraction views remain usable.
+
 ### Clarity feedback — `POST /api/feedback`
 
 Accepts one bounded optional-feedback submission after a user action. The
@@ -285,11 +352,12 @@ If a required module cannot load, the response uses HTTP `503` and
 
 ### Origin and access control
 
-`POST /api/extract`, `POST /api/speech`, and `POST /api/feedback` reject a
-supplied browser `Origin` when it is neither the request's public origin nor an
-entry in `ALLOWED_ORIGINS`. A rejected request returns `403 FORBIDDEN_ORIGIN`
-before rate limiting or provider use. Requests without an `Origin` header are
-accepted, so command-line clients and same-origin server calls continue to work.
+`POST /api/extract`, `POST /api/speech`, `POST /api/transcribe`,
+`POST /api/describe-image`, and `POST /api/feedback` reject a supplied browser
+`Origin` when it is neither the request's public origin nor an entry in
+`ALLOWED_ORIGINS`. A rejected request returns `403 FORBIDDEN_ORIGIN` before rate
+limiting or provider use. Requests without an `Origin` header are accepted, so
+command-line clients and same-origin server calls continue to work.
 The optional admin rate-limit reset endpoint also rejects a cross-site origin
 after authentication succeeds.
 
@@ -313,7 +381,7 @@ API contract.
 | Characters per section | 12,000 |
 | Server extraction timeout | 25 seconds |
 | Concurrent file extractions per process | 2 active, 8 waiting; excess requests return `SERVER_BUSY` |
-| Rate limit | 30 extraction/feedback requests per 10 minutes per client; 120 speech requests per 10 minutes in a separate bucket |
+| Rate limit | 30 extraction/feedback requests per 10 minutes per client; 120 speech requests, 10 image-description requests, and 10 transcription requests per 10 minutes in separate buckets |
 
 The rate limiter is in-memory and per process by default. Set
 `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to use a shared
@@ -442,12 +510,16 @@ an `x-request-id` header.
 | 403 | `FORBIDDEN_ORIGIN` | Browser origin is not allowed to call the processing APIs |
 | 429 | `RATE_LIMITED` | Request limit reached; see `retry-after` |
 | 413 | `SPEECH_TOO_LARGE` | Speech text or request body over the limit |
+| 413 | `VISION_TOO_LARGE` | Image-description request or image over the 8 MB limit |
 | 502 | `SPEECH_FAILED` | Speech provider failed or returned invalid audio |
+| 502 | `VISION_FAILED` | Vision provider failed or returned an unusable description |
 | 503 | `OCR_UNAVAILABLE` | OCR worker or language data unavailable |
 | 503 | `SERVER_BUSY` | Too many file extractions are active or queued; retry shortly |
 | 503 | `SPEECH_NOT_CONFIGURED` | Speech requested without a complete provider configuration |
+| 503 | `VISION_NOT_CONFIGURED` | Image description requested without a vision model |
 | 504 | `TIMEOUT` | Extraction exceeded 25 seconds |
 | 504 | `SPEECH_TIMEOUT` | Speech provider exceeded 20 seconds |
+| 504 | `VISION_TIMEOUT` | Vision provider exceeded 25 seconds |
 | 500 | `INTERNAL` | Unexpected failure or invalid internal output |
 
 AI provider failure is not returned as an HTTP error when extraction succeeded.

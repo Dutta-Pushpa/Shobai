@@ -52,6 +52,21 @@ Browser reader/settings
   → client Source / Reading / Cards / Audio-first views
   → if server speech is configured, GET /api/speech status and POST one section
     chunk at a time → Azure Speech → audio/mpeg returned in memory
+  → for a PNG/JPEG only, an explicit "Describe this image with AI" action:
+      GET /api/describe-image status → POST one image → vision model →
+      strict schema validation → labelled, non-source imageDescriptions
+
+Captions page
+  → Web Speech API where the browser supports it (near-live, not certified)
+  → recorded fallback → POST /api/transcribe after consent, or on-device English
+
+Voice ledger page
+  → deterministic Bangla/English parser → confirm/edit fields → browser
+    localStorage (sale/purchase only) → optional browser read-back
+
+Sign page
+  → curated pictogram phrases with search/categories/read-aloud
+  → explicitly not BdSL and not sign-language translation; no clips bundled
 
 Communication-card page
   → preset cards + custom cards in browser localStorage (max 40 × 120 chars)
@@ -72,25 +87,29 @@ never replaces the source.
 ## Module boundaries
 
 - `proxy.ts`: optional whole-app basic auth with a health-endpoint bypass.
-- `app/`: routes, page composition, and the `POST /api/extract`, `GET /api/ai`,
-  `/api/speech`, and `/api/health` route handlers. `/communication` and `/privacy`
-  are static client/server pages.
-- `components/`: accessible UI for input, preferences, source views, communication
-  cards, and server/browser speech.
+- `app/`: routes, page composition, and the `/api/extract`, `/api/ai`,
+  `/api/speech`, `/api/transcribe`, `/api/describe-image`, and `/api/health`
+  route handlers. `/voice`, `/captions`, `/signs`, `/communication`, and
+  `/privacy` are client/server pages.
+- `components/`: accessible UI for input, preferences, source views, voice
+  ledger, captions, pictogram lookup, communication cards, and speech.
 - `lib/api/`: request parsing, error mapping, and response construction.
+- `lib/captions/`: Web Speech capability detection and language tags.
 - `lib/communication/`: card bounds, stored-state validation, defaults, filtering,
   and local serialization.
 - `lib/processing/`: text/PDF/OCR extraction, language detection, readability,
   speech chunking, and orchestration.
 - `lib/ai/`: provider-neutral adaptation interface, OpenAI-compatible text
-  adapter, strict response schema, and source-preserving merge logic. Image
-  descriptions are not implemented.
+  adapter, a separate strict vision adapter for opt-in image descriptions, and
+  source-preserving merge logic.
 - `lib/stt/`: optional Groq Whisper transcription (server) and an English-only
   on-device Whisper worker (browser); audio is signature-checked, rate-limited
   separately, and never stored.
 - `lib/export/`: browser-side Markdown/TXT/SRT/VTT export.
 - `lib/tts/`: optional provider-neutral speech interface and Azure Speech adapter.
-- `lib/validation/`: zod input, output, adaptation, speech, and preference schemas.
+- `lib/voice/`: deterministic Bangla/English command parsing and the local ledger.
+- `lib/signs/`: curated pictogram phrases, explicitly not BdSL media.
+- `lib/validation/`: zod input, output, adaptation, speech, vision, and preference schemas.
 - `lib/security/`: origin/basic-auth checks, upload sniffing, limits, filename
   sanitization, and rate limiting.
 - `types/`: domain, preference, communication, and API types.

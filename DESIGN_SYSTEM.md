@@ -85,7 +85,7 @@ Every asynchronous action must have visible progress and a programmatic status a
 
 ## Brand
 
-The logo is `app/icon.svg`, which is also the favicon. It's rendered inline by `components/ui/logo.tsx` in the header and footer. PNG and maskable icons for installation are generated with `node scripts/generate-icons.mjs`. Keep the three in step whenever the logo changes.
+The brand mark lives in `assets/shobai-mark.png`; the header and footer render `public/brand/shobai-mark-128.png` through `components/ui/logo.tsx`, and the homepage uses the full lockup at `public/brand/shobai-logo.jpeg`. PNG and maskable icons for installation are generated with `node scripts/generate-icons.mjs`; keep the generated favicon and app icons in step whenever the mark changes.
 
 ## Accessibility target and verification
 

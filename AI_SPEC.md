@@ -10,9 +10,9 @@ remain source-preserving/source-derived and Audio-first uses browser speech.
 
 1. Simplify extracted source content in the user's selected language (Bangla-first; English optional after verification).
 2. Produce concise key points and definitions.
-3. Describe supported images/diagrams with uncertainty notes. This requires a
-   vision-capable provider and is not implemented in the current text-only
-   adapter.
+3. Describe supported images/diagrams with uncertainty notes. Implemented as a
+   separate opt-in vision adapter with its own `AI_VISION_MODEL`, strict JSON
+   schema, and labelled non-source output. It is not used to replace extracted text.
 4. Optionally generate speech from approved simplified text, only after Bangla voice quality is tested.
 
 AI outputs are assistive transformations, not source facts or professional advice. They must be visibly labelled as generated.
